@@ -22,3 +22,9 @@ invalid date blocking, phone keyboard + sticky save bar, mobile history (5 + "Xe
 `node e2e/phase1-final.mjs` is the final Phase 1 regression: bottom nav + safe area, keyboard in dialogs, dispatch with a
 3-unit booking at 360/390/768/1366 (search by code/container/plate/driver, supplier + unit-status filters), per-unit status
 updates, booking-vs-unit status notes, two-device sync with a stale dialog, and audit rows only on real saves.
+
+`node e2e/reminders.mjs` is the Phase 2A check (reminders + in-app notifications): create from the reminders page,
+a booking and a unit; filters and tabs; overdue/"due" notifications created once even when phone and laptop reopen
+together; bell count vs red dot on "Thêm"; snooze history; edit / complete + undo / cancel / reopen; sync on focus;
+staff/viewer permissions; 360/390/768/1366 layouts; dashboard counts. Needs migration 0003 applied and
+`e2e/seed-users.sql` (staff + viewer test users). Screenshots: `e2e/screenshots/reminders/`.

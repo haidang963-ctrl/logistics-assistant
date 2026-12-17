@@ -11,7 +11,7 @@ Chạy trên laptop Windows, máy tính bảng và điện thoại; cài đượ
 |---|---|---|
 | 0 | Nền tảng: schema, RLS theo tổ chức, đăng nhập, khung app | Xong (gộp vào Phase 1) |
 | 1 | Booking và Điều xe: nhiều xe/container, trạng thái từng xe, điều xe, tìm kiếm, lịch sử, đồng bộ, responsive | **Đã nghiệm thu** |
-| 2 | Lịch và Nhắc việc | Đang thiết kế: [docs/PHASE2-NHAC-VIEC.md](docs/PHASE2-NHAC-VIEC.md) |
+| 2 | Lịch và Nhắc việc | 2A (nhắc việc + thông báo trong app) xong trên local, chờ nghiệm thu; 2B chưa làm. [docs/PHASE2-NHAC-VIEC.md](docs/PHASE2-NHAC-VIEC.md) |
 | 3 | Báo giá nhà vận tải và khách hàng | Chưa làm (đã có bảng trong DB) |
 | 4 | Xuất Excel, nhập Excel/khôi phục, mẫu Excel khách hàng | Chưa làm |
 | 5 | Báo cáo, phân quyền nhân viên, hoàn thiện quản trị | Chưa làm |

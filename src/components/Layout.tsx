@@ -1,17 +1,32 @@
-import type { ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { useState, type ReactNode } from 'react'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, useOrg } from '../lib/auth'
 import { useMobileKeyboard, useOnline } from '../lib/hooks'
 import { ROLE_LABEL } from '../lib/labels'
+import { NotificationsProvider, useNotifications } from '../lib/notifications'
 import { supabase } from '../lib/supabase'
 import Icon, { type IconName } from './Icon'
+import { BellButton } from './NotificationBell'
+import { Dialog } from './ui'
 
-const NAV: { to: string; label: string; short: string; icon: IconName }[] = [
+interface NavItem { to: string; label: string; short: string; icon: IconName }
+
+/** Desktop sidebar */
+const SIDEBAR: NavItem[] = [
   { to: '/', label: 'Tổng quan', short: 'Tổng quan', icon: 'home' },
   { to: '/bookings', label: 'Booking', short: 'Booking', icon: 'list' },
   { to: '/dispatch', label: 'Vận tải / Điều xe', short: 'Điều xe', icon: 'truck' },
+  { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
   { to: '/quotations', label: 'Báo giá', short: 'Báo giá', icon: 'tag' },
   { to: '/data', label: 'Dữ liệu & Sao lưu', short: 'Dữ liệu', icon: 'db' },
+]
+/** Phone bottom nav: 4 main sections + "Thêm" */
+const BOTTOM = SIDEBAR.filter((n) => ['/', '/bookings', '/dispatch', '/quotations'].includes(n.to))
+/** Inside "Thêm" */
+const MORE: NavItem[] = [
+  { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
+  { to: '/data', label: 'Dữ liệu', short: 'Dữ liệu', icon: 'db' },
+  { to: '/data#sao-luu', label: 'Sao lưu', short: 'Sao lưu', icon: 'history' },
 ]
 
 export function BrandMark() {
@@ -19,21 +34,34 @@ export function BrandMark() {
 }
 
 export default function Layout({ children }: { children: ReactNode }) {
+  return (
+    <NotificationsProvider>
+      <Shell>{children}</Shell>
+    </NotificationsProvider>
+  )
+}
+
+function Shell({ children }: { children: ReactNode }) {
   const { session } = useAuth()
   const org = useOrg()
   const online = useOnline()
+  const { overdue } = useNotifications()
+  const [moreOpen, setMoreOpen] = useState(false)
+  const loc = useLocation()
   useMobileKeyboard()
   const env = import.meta.env.VITE_APP_ENV
   const envBadge = env && env !== 'production' ? <span className="env-badge">{env}</span> : null
+  const moreActive = MORE.some((m) => loc.pathname === m.to.split('#')[0])
 
   return (
     <>
       <aside className="sidebar">
-        <div className="brand"><BrandMark /><span>Logistics Assistant</span>{envBadge}</div>
+        <div className="brand"><BrandMark /><span>Logistics Assistant</span>{envBadge}<BellButton className="on-dark" /></div>
         <nav aria-label="Điều hướng chính">
-          {NAV.map((n) => (
+          {SIDEBAR.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === '/'} title={n.label}>
               <Icon name={n.icon} /><span>{n.label}</span>
+              {n.to === '/reminders' && overdue > 0 && <span className="nav-count" title={`${overdue} việc quá hạn`}>{overdue}</span>}
             </NavLink>
           ))}
         </nav>
@@ -46,7 +74,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
       <header className="topbar">
         <span className="brand"><BrandMark /> Logistics Assistant {envBadge}</span>
-        <button className="btn-icon" onClick={() => supabase.auth.signOut()} aria-label="Đăng xuất"><Icon name="logout" /></button>
+        <BellButton className="on-dark" />
       </header>
 
       <main className="content">
@@ -55,12 +83,43 @@ export default function Layout({ children }: { children: ReactNode }) {
       </main>
 
       <nav className="bottom-nav" aria-label="Điều hướng chính">
-        {NAV.map((n) => (
+        {BOTTOM.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'}>
             <Icon name={n.icon} size={22} /><span>{n.short}</span>
           </NavLink>
         ))}
+        <button type="button" className={moreActive ? 'active' : ''} onClick={() => setMoreOpen(true)}
+          aria-label={overdue ? `Thêm, có ${overdue} nhắc việc quá hạn` : 'Thêm'}>
+          <span className="more-icon"><Icon name="more" size={22} />{overdue > 0 && <span className="dot" data-testid="more-dot" />}</span>
+          <span>Thêm</span>
+        </button>
       </nav>
+      {moreOpen && <MoreSheet overdue={overdue} onClose={() => setMoreOpen(false)} />}
     </>
+  )
+}
+
+function MoreSheet({ overdue, onClose }: { overdue: number; onClose: () => void }) {
+  const nav = useNavigate()
+  const go = (to: string) => { onClose(); nav(to) }
+  return (
+    <Dialog title="Thêm" onClose={onClose}>
+      <ul className="more-list">
+        {MORE.map((m) => (
+          <li key={m.to}>
+            <button type="button" onClick={() => go(m.to)}>
+              <Icon name={m.icon} size={20} /><span>{m.label}</span>
+              {m.to === '/reminders' && overdue > 0 && <span className="more-badge">{overdue} quá hạn</span>}
+              <Icon name="chevron" size={16} />
+            </button>
+          </li>
+        ))}
+        <li>
+          <button type="button" onClick={() => { onClose(); void supabase.auth.signOut() }}>
+            <Icon name="logout" size={20} /><span>Đăng xuất</span><Icon name="chevron" size={16} />
+          </button>
+        </li>
+      </ul>
+    </Dialog>
   )
 }

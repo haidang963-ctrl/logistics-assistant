@@ -91,15 +91,49 @@ export type AuditLogRow = {
   changed_at: string
 }
 
+export type ReminderKind =
+  | 'book_truck' | 'confirm_supplier' | 'cutoff' | 'stuffing' | 'container_drop'
+  | 'empty_return' | 'delivery' | 'free_time' | 'other'
+export type ReminderStatus = 'open' | 'done' | 'cancelled'
+export type ReminderPriority = 'low' | 'normal' | 'high'
+export type ReminderSource = 'manual' | 'booking_transport' | 'unit_pickup' | 'unit_delivery'
+
 export type ReminderRow = Audit & {
   id: string
   org_id: string
-  booking_id: string | null
+  kind: ReminderKind
   title: string
-  due_at: string | null
-  done: boolean
   notes: string | null
+  booking_id: string | null
+  unit_id: string | null
+  customer_id: string | null
+  due_at: string
+  remind_at: string
+  remind_before_min: number | null
+  source: ReminderSource
+  priority: ReminderPriority
+  status: ReminderStatus
+  snooze_count: number
+  snoozed_at: string | null
+  completed_at: string | null
+  completed_by: string | null
+  cancelled_at: string | null
+  cancelled_by: string | null
+  cancel_reason: string | null
   assigned_to: string | null
+}
+
+export type NotificationRow = {
+  id: string
+  org_id: string
+  user_id: string
+  reminder_id: string
+  kind: 'remind' | 'overdue' | 'assigned'
+  trigger_at: string
+  title: string
+  body: string | null
+  created_at: string
+  read_at: string | null
 }
 
 type MasterInsert = { org_id: string; name: string; id?: string; active?: boolean; notes?: string | null } & AuditInsert
@@ -181,9 +215,20 @@ export type Database = {
       }
       reminders: {
         Row: ReminderRow
-        Insert: Partial<ReminderRow> & { org_id: string; title: string }
+        Insert: Partial<ReminderRow> & { org_id: string; title: string; kind: ReminderKind; due_at: string }
         Update: Partial<ReminderRow>
-        Relationships: [OrgFk<'reminders'>]
+        Relationships: [
+          OrgFk<'reminders'>,
+          { foreignKeyName: 'reminders_booking_id_fkey'; columns: ['booking_id']; isOneToOne: false; referencedRelation: 'bookings'; referencedColumns: ['id'] },
+          { foreignKeyName: 'reminders_unit_id_fkey'; columns: ['unit_id']; isOneToOne: false; referencedRelation: 'booking_units'; referencedColumns: ['id'] },
+          { foreignKeyName: 'reminders_customer_id_fkey'; columns: ['customer_id']; isOneToOne: false; referencedRelation: 'customers'; referencedColumns: ['id'] },
+        ]
+      }
+      notifications: {
+        Row: NotificationRow
+        Insert: never
+        Update: { read_at?: string | null }
+        Relationships: [OrgFk<'notifications'>]
       }
     }
     Views: { [_ in never]: never }
@@ -192,6 +237,9 @@ export type Database = {
         Args: { p_org: string; p_booking: Json; p_units?: Json; p_new_master?: Json }
         Returns: Json
       }
+      check_my_reminders: { Args: { p_org: string }; Returns: Json }
+      snooze_reminder: { Args: { p_id: string; p_version: number; p_until: string }; Returns: ReminderRow }
+      set_reminder_status: { Args: { p_id: string; p_version: number; p_status: ReminderStatus; p_reason?: string | null }; Returns: ReminderRow }
     }
     Enums: { [_ in never]: never }
     CompositeTypes: { [_ in never]: never }

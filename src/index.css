@@ -248,7 +248,7 @@ button.list-item { width: 100%; text-align: left; background: none; border: 0; b
 /* =========================================================================
    Dashboard
    ========================================================================= */
-.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-4); }
 .kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow);
   padding: 14px var(--sp-4); display: flex; align-items: center; gap: var(--sp-3); color: inherit; text-decoration: none; }
 a.kpi:hover { border-color: var(--line-strong); text-decoration: none; }
@@ -456,4 +456,128 @@ a.kpi:hover { border-color: var(--line-strong); text-decoration: none; }
 
 @media (max-width: 380px) {
   .summary-facts, .info-grid, .unit-card .info-grid { grid-template-columns: 1fr; }
+}
+
+/* =========================================================================
+   Phase 2A: Nhắc việc, thông báo, "Thêm"
+   ========================================================================= */
+.danger-text { color: var(--error); font-weight: 600; }
+.kpi.danger .kpi-icon { background: var(--error-bg); color: var(--error); }
+.kpi.danger .kpi-value { color: var(--error); }
+
+/* Bell: unread notifications (separate from the overdue count) */
+.bell { position: relative; display: inline-grid; place-items: center; width: 38px; height: 38px; border: 0; border-radius: 8px;
+  background: transparent; color: inherit; cursor: pointer; flex: none; }
+.bell.on-dark { color: #dbe5ee; }
+.bell.on-dark:hover { background: rgba(255,255,255,.1); }
+.sidebar .brand .bell { margin-left: auto; }
+.bell-count { position: absolute; top: 2px; right: 0; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--blue);
+  color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px var(--navy); }
+.nav-count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: #dc2626; color: #fff;
+  font-size: 11px; font-weight: 700; line-height: 20px; text-align: center; }
+.notif-list { list-style: none; margin: 0 calc(-1 * var(--sp-5)); padding: 0; }
+.notif { display: grid; gap: 2px; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line);
+  padding: 12px var(--sp-5); font: inherit; cursor: pointer; color: var(--text-2); }
+.notif:hover { background: var(--hover); }
+.notif.unread { color: var(--text); background: var(--blue-50); }
+.notif.unread .notif-title { font-weight: 700; }
+.notif.k-overdue .notif-title { color: var(--error); }
+.notif-body { font-size: var(--fs-sm); }
+.notif-time { font-size: var(--fs-xs); color: var(--text-3); }
+
+.toast { display: flex; align-items: center; gap: 12px; }
+.toast > span { flex: 1; }
+.toast-action { font: inherit; font-weight: 700; color: #93c5fd; background: none; border: 0; cursor: pointer; padding: 4px 6px; }
+
+/* "Thêm" sheet */
+.more-list { list-style: none; margin: 0 calc(-1 * var(--sp-5)); padding: 0; }
+.more-list button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 var(--sp-5); border: 0;
+  border-bottom: 1px solid var(--line); background: none; font: inherit; font-size: 16px; color: var(--text); cursor: pointer; text-align: left; }
+.more-list button > span:not(.more-badge) { flex: 1; }
+.more-badge { background: var(--error-bg); color: var(--error); font-size: var(--fs-xs); font-weight: 700; border-radius: 10px; padding: 2px 8px; }
+
+/* Reminder form */
+.kind-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 6px 0 var(--sp-4); }
+.kind-grid button { font: inherit; font-size: var(--fs-sm); min-height: 44px; padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
+  background: var(--surface); cursor: pointer; line-height: 1.2; }
+.kind-grid button.active { background: var(--navy); border-color: var(--navy); color: #fff; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { font: inherit; font-size: var(--fs-sm); min-height: 36px; padding: 0 12px; border-radius: 18px; border: 1px solid var(--line-strong);
+  background: var(--surface); cursor: pointer; }
+.chip.active { background: var(--blue-50); border-color: var(--blue); color: var(--blue-700); font-weight: 600; }
+.remind-preview { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; color: var(--text-2); }
+
+/* Badges: status (stored) vs Quá hạn / Đã hoãn (computed) */
+.r-badges { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.rb { font-size: 11px; font-weight: 700; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+.rb-overdue { background: #dc2626; color: #fff; }
+.rb-snoozed { background: #f3e8ff; color: #6b21a8; }
+.rb-high { background: var(--warning-bg); color: var(--warning); }
+.rb-done { background: var(--success-bg); color: var(--success); }
+.rb-cancelled { background: #f3f4f6; color: var(--text-2); }
+.kind-tag { display: inline-block; font-size: 11px; font-weight: 600; color: var(--navy); background: #e8eef4; border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+
+/* Reminders page */
+.r-tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--line); padding: 0 var(--sp-2); }
+.r-tabs button { font: inherit; border: 0; background: none; padding: 12px 12px 10px; color: var(--text-2); border-bottom: 2px solid transparent;
+  white-space: nowrap; cursor: pointer; font-weight: 500; }
+.r-tabs button.active { color: var(--navy); border-bottom-color: var(--blue); font-weight: 600; }
+.r-tab-count { display: inline-block; min-width: 20px; margin-left: 4px; padding: 0 6px; border-radius: 10px; background: #eef1f4; font-size: 12px; text-align: center; }
+.r-tabs button.has-overdue { color: var(--error); }
+.r-tabs button.has-overdue .r-tab-count { background: #dc2626; color: #fff; }
+.overdue-banner { display: flex; align-items: center; gap: 8px; width: 100%; border: 0; border-bottom: 1px solid #fecaca; background: var(--error-bg);
+  color: var(--error); font: inherit; font-weight: 600; padding: 10px var(--sp-4); cursor: pointer; text-align: left; }
+.row-overdue td { background: #fff7f7; }
+.r-title { font-weight: 600; overflow-wrap: anywhere; }
+.r-check { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line-strong);
+  background: var(--surface); color: transparent; cursor: pointer; flex: none; }
+.r-check:hover { border-color: var(--success); color: var(--success); }
+.r-card { display: flex; gap: 10px; align-items: flex-start; padding: 12px var(--sp-4); }
+.r-card .r-check { width: 32px; height: 32px; margin-top: 2px; }
+.r-check-space { width: 32px; flex: none; }
+.r-card-body { flex: 1; min-width: 0; display: grid; gap: 4px; text-align: left; background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.r-card-top { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.r-line { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: var(--fs-sm); color: var(--text-2); }
+.r-card.is-overdue { box-shadow: inset 3px 0 0 #dc2626; background: #fffafa; }
+.r-card.is-closed .r-title { color: var(--text-2); }
+.fab { position: fixed; right: 16px; bottom: calc(var(--bottom-nav-h) + 16px + env(safe-area-inset-bottom)); z-index: 35; width: 56px; height: 56px;
+  border-radius: 50%; border: 0; background: var(--blue); color: #fff; box-shadow: var(--shadow-lg); display: grid; place-items: center; cursor: pointer; }
+body.kb-open .fab { display: none; }
+@media (min-width: 761px) { .fab { display: none; } }
+
+/* Reminder detail */
+.r-detail { display: grid; gap: var(--sp-3); }
+.r-h3 { font-size: var(--fs-md); margin: var(--sp-2) 0 0; }
+.r-actions { display: grid; grid-template-columns: repeat(4, auto); gap: var(--sp-2); width: 100%; justify-content: end; }
+.snooze-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.snooze-options .btn { height: auto; min-height: 52px; flex-direction: column; gap: 2px; }
+.snooze-options .sub { font-size: var(--fs-xs); color: var(--text-2); font-weight: 400; }
+
+/* Booking detail + dashboard */
+.r-mini .li-line { flex-wrap: wrap; gap: 6px; }
+.r-mini.is-overdue { box-shadow: inset 3px 0 0 #dc2626; }
+.attention-item { position: relative; }
+.attention-item .attention-action { position: absolute; right: var(--sp-4); bottom: 10px; }
+.r-dash { display: flex; align-items: center; gap: 4px; padding-left: var(--sp-3); border-bottom: 1px solid var(--line); }
+.r-dash .list-item { flex: 1; min-width: 0; border-bottom: 0; }
+.r-dash .li-line { gap: 6px; flex-wrap: wrap; }
+
+@media (max-width: 1100px) {
+  .sidebar .brand { flex-wrap: wrap; }
+  .sidebar .brand .bell { margin: 6px auto 0; }
+  .nav-count { position: absolute; margin: 0; transform: translate(14px, -10px); min-width: 16px; height: 16px; line-height: 16px; font-size: 10px; padding: 0 4px; }
+  .sidebar nav a { position: relative; }
+}
+@media (max-width: 760px) {
+  .bottom-nav button { height: var(--bottom-nav-h); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font: inherit; font-size: 11px; color: var(--text-2); font-weight: 500; background: none; border: 0; cursor: pointer; }
+  .bottom-nav button.active { color: var(--blue); font-weight: 600; }
+  .more-icon { position: relative; display: inline-grid; }
+  .more-icon .dot { position: absolute; top: -2px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #dc2626; box-shadow: 0 0 0 2px var(--surface); }
+  .r-filters select, .r-filters .search { flex: 1 1 45%; min-width: 0; }
+  .r-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .r-actions .btn { height: 46px; }
+  .r-detail .info-grid { grid-template-columns: 1fr 1fr; }
+  .snooze-options .btn { min-height: 56px; }
+  .attention-item .attention-action { position: static; margin: -4px var(--sp-4) 10px; }
 }

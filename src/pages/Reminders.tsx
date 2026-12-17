@@ -1,0 +1,204 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import Icon from '../components/Icon'
+import ReminderDetail, { ReminderBadges, useCanAct, useComplete } from '../components/ReminderDetail'
+import ReminderForm from '../components/ReminderForm'
+import { useToast } from '../components/toast'
+import { EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui'
+import { useAuth, useOrg } from '../lib/auth'
+import type { ReminderKind, ReminderPriority } from '../lib/database.types'
+import { loadMaster, type MasterItem } from '../lib/master'
+import { useNotifications } from '../lib/notifications'
+import {
+  KINDS, KIND_LABEL, KIND_SHORT, PRIORITY_LABEL, TABS, customerText, isOverdue, linkText, loadMembers, loadReminders, tabOf,
+  type Member, type ReminderItem, type Tab,
+} from '../lib/reminders'
+import { errorText } from '../lib/supabase'
+import { fmtDateTime } from '../lib/time'
+
+const PAGE = 50
+
+export default function Reminders() {
+  const org = useOrg()
+  const me = useAuth().session?.user.id ?? ''
+  const toast = useToast()
+  const { tick, refresh } = useNotifications()
+  const canAct = useCanAct()
+  const [params, setParams] = useSearchParams()
+  const [items, setItems] = useState<ReminderItem[] | null>(null)
+  const [members, setMembers] = useState<Member[]>([])
+  const [customers, setCustomers] = useState<MasterItem[]>([])
+  const [error, setError] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [shown, setShown] = useState(PAGE)
+
+  // Quick successive changes (tab, then a filter) must not overwrite each other: build on the latest URL we set
+  const latest = useRef(params)
+  useEffect(() => { latest.current = params }, [params])
+  const set = (k: string, v: string) => {
+    const p = new URLSearchParams(latest.current)
+    if (v) p.set(k, v); else p.delete(k)
+    latest.current = p
+    setParams(p, { replace: true })
+  }
+  const who = params.get('nguoi') ?? 'me' // "Của tôi" by default
+  const kind = params.get('loai') ?? ''
+  const customer = params.get('kh') ?? ''
+  const bookingQ = params.get('bk') ?? ''
+  const prio = params.get('ut') ?? ''
+  const openId = params.get('r')
+
+  const load = useCallback(() => {
+    loadReminders(org.orgId).then(setItems).catch((e) => setError(errorText(e)))
+  }, [org.orgId])
+  useEffect(() => { load() }, [load, tick]) // tick: every in-app check (≤ 60 s) also refreshes the list
+  useEffect(() => {
+    loadMembers(org.orgId).then(setMembers).catch(() => {})
+    loadMaster(org.orgId, 'customer').then(setCustomers).catch(() => {})
+  }, [org.orgId])
+
+  const filtered = useMemo(() => (items ?? []).filter((r) => {
+    const owner = r.assigned_to ?? r.created_by
+    if (who === 'me' && owner !== me) return false
+    if (who !== 'me' && who !== 'all' && owner !== who) return false
+    if (kind && r.kind !== kind) return false
+    if (prio && r.priority !== prio) return false
+    if (customer && r.customer_id !== customer) return false
+    if (bookingQ && !(r.bookings?.booking_code ?? '').toLowerCase().includes(bookingQ.trim().toLowerCase())) return false
+    return true
+  }), [items, who, kind, prio, customer, bookingQ, me])
+
+  const now = Date.now()
+  const byTab = useMemo(() => {
+    const m: Record<Tab, ReminderItem[]> = { today: [], tomorrow: [], upcoming: [], overdue: [], done: [], cancelled: [] }
+    for (const r of filtered) m[tabOf(r, now)].push(r)
+    const byRemind = (a: ReminderItem, b: ReminderItem) => a.remind_at.localeCompare(b.remind_at)
+    m.today.sort((a, b) => (a.priority === 'high' ? 0 : 1) - (b.priority === 'high' ? 0 : 1) || byRemind(a, b))
+    m.tomorrow.sort(byRemind)
+    m.upcoming.sort(byRemind)
+    m.overdue.sort((a, b) => a.due_at.localeCompare(b.due_at))
+    return m
+  }, [filtered, now])
+
+  // First visit: overdue tab if anything is overdue, otherwise today
+  const tab = (params.get('tab') as Tab | null) ?? (items && byTab.overdue.length ? 'overdue' : 'today')
+  const list = byTab[tab].slice(0, tab === 'done' || tab === 'cancelled' ? shown : undefined)
+
+  const complete = useComplete(load)
+  const closeDetail = () => set('r', '')
+
+  const filtersOn = who !== 'me' || kind || customer || bookingQ || prio
+  return (
+    <section>
+      <PageHeader title="Nhắc việc" subtitle="Deadline, thời điểm nhắc và người phụ trách"
+        actions={org.canEdit && <button className="btn btn-primary only-desktop" onClick={() => setCreating(true)}><Icon name="plus" /> Nhắc việc mới</button>} />
+
+      <div className="card flush">
+        <div className="r-tabs" role="tablist" aria-label="Lọc nhắc việc">
+          {TABS.map((t) => (
+            <button key={t.value} role="tab" aria-selected={tab === t.value}
+              className={`${tab === t.value ? 'active' : ''} ${t.value === 'overdue' && byTab.overdue.length ? 'has-overdue' : ''}`}
+              onClick={() => { set('tab', t.value); setShown(PAGE) }}>
+              {t.label} <span className="r-tab-count">{byTab[t.value].length}</span>
+            </button>
+          ))}
+        </div>
+        <div className="toolbar r-filters">
+          <select aria-label="Người phụ trách" value={who} onChange={(e) => set('nguoi', e.target.value === 'me' ? '' : e.target.value)}>
+            <option value="me">Của tôi</option>
+            <option value="all">Tất cả mọi người</option>
+            {members.filter((m) => m.id !== me).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+          <select aria-label="Loại nhắc việc" value={kind} onChange={(e) => set('loai', e.target.value)}>
+            <option value="">Mọi loại</option>
+            {KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+          </select>
+          <select aria-label="Khách hàng" value={customer} onChange={(e) => set('kh', e.target.value)}>
+            <option value="">Mọi khách hàng</option>
+            {customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <div className="search">
+            <Icon name="search" size={16} />
+            <input type="search" placeholder="Mã booking" aria-label="Booking" value={bookingQ} onChange={(e) => set('bk', e.target.value)} />
+          </div>
+          <select aria-label="Ưu tiên" value={prio} onChange={(e) => set('ut', e.target.value)}>
+            <option value="">Mọi mức ưu tiên</option>
+            {(['high', 'normal', 'low'] as ReminderPriority[]).map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
+          </select>
+          {filtersOn && <button className="btn btn-ghost" onClick={() => setParams(tab ? { tab } : {}, { replace: true })}>Xoá lọc</button>}
+        </div>
+
+        {tab !== 'overdue' && byTab.overdue.length > 0 && (
+          <button className="overdue-banner" onClick={() => set('tab', 'overdue')} data-testid="overdue-banner">
+            <Icon name="alert" size={16} /> {byTab.overdue.length} việc quá hạn, bấm để xem
+          </button>
+        )}
+
+        {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
+        {!items && !error && <div style={{ padding: 16 }}><Loading /></div>}
+        {items && list.length === 0 && (
+          <EmptyState icon="clock" title={`Không có việc trong mục "${TABS.find((t) => t.value === tab)?.label}"`}>
+            {filtersOn ? 'Thử bỏ bớt bộ lọc (đang lọc theo người phụ trách, loại, khách hàng…).' : null}
+          </EmptyState>
+        )}
+
+        {list.length > 0 && (
+          <>
+            <div className="table-scroll only-desktop">
+              <table className="table">
+                <thead><tr><th></th><th>Thời điểm nhắc</th><th>Nhắc việc</th><th>Booking / xe</th><th>Khách hàng</th>
+                  <th>Deadline</th><th>Phụ trách</th><th></th></tr></thead>
+                <tbody>
+                  {list.map((r) => (
+                    <tr key={r.id} className={`clickable ${isOverdue(r) ? 'row-overdue' : ''}`} onClick={() => set('r', r.id)}>
+                      <td className="tight" onClick={(e) => e.stopPropagation()}>
+                        {r.status === 'open' && canAct(r) && (
+                          <button className="r-check" aria-label={`Hoàn thành: ${r.title}`} onClick={() => complete(r)}><Icon name="check" size={14} /></button>
+                        )}
+                      </td>
+                      <td className="tight mono">{fmtDateTime(r.remind_at)}</td>
+                      <td className="cell-2"><span className="r-title">{r.title}</span>
+                        <span className="sub"><span className="kind-tag">{KIND_SHORT[r.kind as ReminderKind]}</span> <ReminderBadges r={r} /></span></td>
+                      <td>{linkText(r) || <span className="muted">—</span>}</td>
+                      <td>{customerText(r) || <span className="muted">—</span>}</td>
+                      <td className={`tight mono ${isOverdue(r) ? 'danger-text' : ''}`}>{fmtDateTime(r.due_at)}</td>
+                      <td>{members.find((m) => m.id === (r.assigned_to ?? r.created_by))?.name ?? '—'}</td>
+                      <td className="tight"><button className="btn btn-sm" onClick={(e) => { e.stopPropagation(); set('r', r.id) }}>Chi tiết</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <ul className="list only-mobile r-cards">
+              {list.map((r) => (
+                <li key={r.id} className={`list-item r-card ${isOverdue(r) ? 'is-overdue' : ''} ${r.status !== 'open' ? 'is-closed' : ''}`}>
+                  {r.status === 'open' && canAct(r)
+                    ? <button className="r-check" aria-label={`Hoàn thành: ${r.title}`} onClick={() => complete(r)}><Icon name="check" size={16} /></button>
+                    : <span className="r-check-space" />}
+                  <button className="r-card-body" onClick={() => set('r', r.id)} aria-label={`Mở nhắc việc: ${r.title}`}>
+                    <span className="r-card-top"><span className="kind-tag">{KIND_SHORT[r.kind]}</span><ReminderBadges r={r} /></span>
+                    <span className="r-title">{r.title}</span>
+                    {(linkText(r) || customerText(r)) && <span className="r-line">{[linkText(r), customerText(r)].filter(Boolean).join(' · ')}</span>}
+                    <span className="r-line"><Icon name="bell" size={13} /> {fmtDateTime(r.remind_at)}
+                      <span className={isOverdue(r) ? 'danger-text' : ''}> · Deadline {fmtDateTime(r.due_at)}</span></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {(tab === 'done' || tab === 'cancelled') && byTab[tab].length > shown && (
+              <div style={{ padding: 12 }}><button className="btn btn-block" onClick={() => setShown((n) => n + PAGE)}>Xem thêm</button></div>
+            )}
+          </>
+        )}
+      </div>
+
+      {org.canEdit && (
+        <button className="fab only-mobile" onClick={() => setCreating(true)} aria-label="Nhắc việc mới"><Icon name="plus" size={26} /></button>
+      )}
+      {creating && <ReminderForm onClose={() => setCreating(false)}
+        onSaved={() => { setCreating(false); toast('Đã tạo nhắc việc.'); load(); void refresh() }} />}
+      {openId && <ReminderDetail id={openId} onClose={closeDetail} onChanged={load} />}
+    </section>
+  )
+}

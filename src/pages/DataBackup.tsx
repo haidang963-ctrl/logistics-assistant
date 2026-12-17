@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useLocation } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { useToast } from '../components/toast'
 import { Card, Dialog, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui'
@@ -10,7 +11,10 @@ const KINDS: MasterKind[] = ['customer', 'supplier', 'location', 'vehicle_type']
 type Tab = MasterKind | 'backup'
 
 export default function DataBackup() {
-  const [tab, setTab] = useState<Tab>('customer')
+  const { hash } = useLocation()
+  const [tab, setTab] = useState<Tab>(hash === '#sao-luu' ? 'backup' : 'customer')
+  // "Thêm → Dữ liệu / Sao lưu" on the phone opens the matching tab
+  useEffect(() => { setTab(hash === '#sao-luu' ? 'backup' : 'customer') }, [hash])
   return (
     <section>
       <PageHeader title="Dữ liệu & Sao lưu" subtitle="Danh mục dùng chung và sao lưu dữ liệu" />

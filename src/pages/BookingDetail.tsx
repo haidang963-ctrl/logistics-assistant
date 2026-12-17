@@ -12,6 +12,10 @@ import { errorText } from '../lib/supabase'
 import { statusCounts, statusMismatch, unitProgress, progressText } from '../lib/status'
 import { fmtDate, fmtDateTime } from '../lib/time'
 import UnitQuickEdit from '../components/UnitQuickEdit'
+import ReminderDetail, { ReminderBadges } from '../components/ReminderDetail'
+import ReminderForm, { type ReminderPreset } from '../components/ReminderForm'
+import { KIND_SHORT, isOverdue, loadBookingReminders, type ReminderItem } from '../lib/reminders'
+import { useNotifications } from '../lib/notifications'
 
 // Link columns are derived from names; showing them in history would only add noise.
 const HIDDEN_FIELDS = new Set(['customer_id', 'supplier_id', 'pickup_location_id', 'delivery_location_id', 'vehicle_type_id', 'seq'])
@@ -44,15 +48,21 @@ export default function BookingDetail() {
   const [statusOpen, setStatusOpen] = useState(false)
   const [allHistory, setAllHistory] = useState(false)
   const [editUnit, setEditUnit] = useState<BookingUnit | null>(null)
+  const [reminders, setReminders] = useState<ReminderItem[]>([])
+  const [newReminder, setNewReminder] = useState<ReminderPreset | null>(null)
+  const [openReminder, setOpenReminder] = useState<string | null>(null)
+  const [showClosed, setShowClosed] = useState(false)
+  const { tick, refresh } = useNotifications()
   const announced = useRef(false)
 
   const load = useCallback(async () => {
     setError('')
     try {
-      const [d, h] = await Promise.all([getBooking(id), getHistory(id)])
+      const [d, h, r] = await Promise.all([getBooking(id), getHistory(id), loadBookingReminders(id)])
       setBooking(d.booking)
       setUnits(d.units)
       setHistory(h)
+      setReminders(r)
     } catch (e) {
       setError(errorText(e))
     }
@@ -61,6 +71,10 @@ export default function BookingDetail() {
   useEffect(() => {
     void load()
   }, [load])
+  // Reminders also change on other devices: refresh them with every in-app check (≤ 60 s)
+  useEffect(() => {
+    if (tick > 1) loadBookingReminders(id).then(setReminders).catch(() => {})
+  }, [tick, id])
 
   // "Saved" confirmation coming from the form (shown once, only after the server confirmed)
   useEffect(() => {
@@ -180,6 +194,8 @@ export default function BookingDetail() {
                   <span className="unit-actions">
                     <StatusBadge status={u.status} />
                     {org.canEdit && <button className="btn btn-sm" onClick={() => setEditUnit(u)} aria-label={`Cập nhật xe ${u.seq}`}>Cập nhật</button>}
+                    {org.canEdit && <button className="btn btn-sm" onClick={() => setNewReminder({ booking_id: b.id, unit_id: u.id })}
+                      aria-label={`Nhắc việc cho xe ${u.seq}`} title="Nhắc việc cho xe này"><Icon name="bell" size={15} /></button>}
                   </span>
                 </div>
                 <InfoGrid items={[
@@ -197,6 +213,11 @@ export default function BookingDetail() {
             ))}
           </div>
         )}
+      </Card>
+
+      <Card title={`Nhắc việc (${reminders.filter((r) => r.status === 'open').length})`} flush
+        actions={org.canEdit && <button className="btn btn-ghost" onClick={() => setNewReminder({ booking_id: b.id })}><Icon name="plus" size={16} /> Thêm nhắc việc</button>}>
+        <BookingReminders items={reminders} showClosed={showClosed} onToggle={() => setShowClosed((x) => !x)} onOpen={setOpenReminder} />
       </Card>
 
       <Card title="Lịch sử cập nhật" flush>
@@ -251,6 +272,12 @@ export default function BookingDetail() {
           }} />
       )}
 
+      {newReminder && (
+        <ReminderForm preset={newReminder} onClose={() => setNewReminder(null)}
+          onSaved={() => { setNewReminder(null); toast('Đã tạo nhắc việc.'); void load(); void refresh() }} />
+      )}
+      {openReminder && <ReminderDetail id={openReminder} onClose={() => setOpenReminder(null)} onChanged={() => void load()} />}
+
       {statusOpen && (
         <Dialog title="Đổi trạng thái booking" onClose={() => !busy && setStatusOpen(false)}>
           <p className="muted small" style={{ marginTop: 0 }}>Hiện tại: <StatusBadge status={b.status} /></p>
@@ -276,4 +303,39 @@ function deletedUnitLabel(oldJson: string | null): string {
   } catch {
     return 'Xe/Cont'
   }
+}
+
+/** Reminders of one booking: overdue first, then open by reminder time; completed / cancelled folded away */
+function BookingReminders({ items, showClosed, onToggle, onOpen }: {
+  items: ReminderItem[]; showClosed: boolean; onToggle: () => void; onOpen: (id: string) => void
+}) {
+  const open = items.filter((r) => r.status === 'open')
+    .sort((a, z) => Number(isOverdue(z)) - Number(isOverdue(a)) || a.remind_at.localeCompare(z.remind_at))
+  const closed = items.filter((r) => r.status !== 'open')
+  if (!items.length) return <EmptyState icon="clock" title="Chưa có nhắc việc" />
+  const row = (r: ReminderItem) => (
+    <li key={r.id}>
+      <button className={`list-item r-mini ${isOverdue(r) ? 'is-overdue' : ''}`} onClick={() => onOpen(r.id)}>
+        <span className="li-top"><span className="li-title">{r.title}</span><ReminderBadges r={r} /></span>
+        <span className="li-line"><span className="kind-tag">{KIND_SHORT[r.kind]}</span>
+          <span>Nhắc {fmtDateTime(r.remind_at)} · <span className={isOverdue(r) ? 'danger-text' : ''}>Deadline {fmtDateTime(r.due_at)}</span>
+            {r.booking_units && ` · Xe ${r.booking_units.seq}`}</span></span>
+      </button>
+    </li>
+  )
+  return (
+    <>
+      <ul className="list" data-testid="booking-reminders">{open.map(row)}</ul>
+      {closed.length > 0 && (
+        <>
+          <div style={{ padding: '8px 16px' }}>
+            <button className="btn btn-ghost btn-sm" onClick={onToggle} aria-expanded={showClosed}>
+              {showClosed ? 'Ẩn' : 'Xem'} {closed.length} nhắc việc đã hoàn thành / huỷ
+            </button>
+          </div>
+          {showClosed && <ul className="list">{closed.map(row)}</ul>}
+        </>
+      )}
+    </>
+  )
 }

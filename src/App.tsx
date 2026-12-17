@@ -11,6 +11,7 @@ import BookingDetail from './pages/BookingDetail'
 import Dispatch from './pages/Dispatch'
 import Quotations from './pages/Quotations'
 import DataBackup from './pages/DataBackup'
+import Reminders from './pages/Reminders'
 
 export default function App() {
   const { session, org, loading, error } = useAuth()
@@ -42,6 +43,7 @@ export default function App() {
         <Route path="/bookings/:id" element={<BookingDetail />} />
         <Route path="/bookings/:id/edit" element={<BookingForm />} />
         <Route path="/dispatch" element={<Dispatch />} />
+        <Route path="/reminders" element={<Reminders />} />
         <Route path="/quotations" element={<Quotations />} />
         <Route path="/data" element={<DataBackup />} />
         <Route path="*" element={<Navigate to="/" replace />} />
