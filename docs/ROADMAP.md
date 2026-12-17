@@ -1,0 +1,21 @@
+# Roadmap Logistics Assistant
+
+Thống nhất với chủ dự án ngày 17/12/2026. Đây là cách đánh số phase **duy nhất** dùng trong code, tài liệu và báo cáo.
+Spec v1.1 gốc đánh số khác (Phase 2 = xuất Excel, Phase 3 = khôi phục, Phase 4 = báo giá/nhắc việc); cách đánh số đó **không còn dùng**.
+
+| Phase | Nội dung | Trạng thái |
+|---|---|---|
+| 1 | **Booking và Điều xe**: booking, khách hàng, nhiều xe/container trong một booking, trạng thái từng xe độc lập với booking, điều xe, tìm kiếm, lọc, lịch sử, đồng bộ điện thoại/laptop, responsive. (Gồm cả nền tảng Phase 0: schema, RLS, đăng nhập.) | Đã nghiệm thu 17/12/2026 |
+| 2 | **Lịch và Nhắc việc**: 7 loại nhắc việc, nhắc nhiều lần trước hạn, quá hạn, lịch ngày/tuần/tháng, thông báo trong app → thông báo trình duyệt → push khi app đóng. | Bước 2: chờ duyệt thiết kế ([PHASE2-NHAC-VIEC.md](PHASE2-NHAC-VIEC.md)) |
+| 3 | **Báo giá** nhà vận tải (giá mua) và khách hàng (giá bán), lưu lịch sử giá. | Chưa làm |
+| 4 | **Excel**: xuất sao lưu đầy đủ (11 sheet), xuất chọn lọc, nhập/khôi phục (Toàn bộ / Gộp) có kiểm tra, xem trước, sao lưu trước khi khôi phục, rollback; quản lý mẫu Excel khách hàng. Ngày giờ trong file: DD/MM/YYYY HH:mm giờ Việt Nam. Không bao giờ xuất giá mua, lợi nhuận, ghi chú nội bộ trong file gửi khách. | Chưa làm |
+| 5 | **Báo cáo, phân quyền nhân viên, hoàn thiện quản trị**: quản lý thành viên và vai trò, báo cáo, kiểm tra nhiều người dùng. | Chưa làm |
+
+## Quy tắc chung cho mọi phase
+
+- Làm từng phase: rà soát → đề xuất thiết kế → **chờ duyệt** → làm từng chức năng → test → báo cáo → nghiệm thu → phase sau.
+- Không sửa phần đã nghiệm thu nếu không có lý do kỹ thuật rõ ràng.
+- Thay đổi database: migration riêng, có file rollback, có test; không chạy trên production khi chưa được đồng ý; không sửa/xoá dữ liệu cũ.
+- Lưu giờ UTC, hiển thị giờ Việt Nam (DD/MM/YYYY, HH:mm 24h), không phụ thuộc ngôn ngữ trình duyệt.
+- Dữ liệu thử chỉ ở DB local và dự án Supabase **dev**, luôn được đánh dấu (tổ chức "Công ty Test", tiêu đề bắt đầu bằng `[TEST]`).
+- Không AI/OCR hoặc tính năng phức tạp ngoài phạm vi khi chưa được duyệt. Ưu tiên ổn định, dễ dùng, chi phí thấp.

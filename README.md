@@ -3,18 +3,18 @@
 Ứng dụng web quản lý booking vận tải: đơn giản, rõ ràng, nhanh và an toàn dữ liệu.
 Chạy trên laptop Windows, máy tính bảng và điện thoại; cài được lên màn hình chính (PWA).
 
-**Công nghệ:** React + TypeScript + Vite · Supabase (PostgreSQL, Auth) · Cloudflare Pages · ExcelJS (Phase 2–3)
+**Công nghệ:** React + TypeScript + Vite · Supabase (PostgreSQL, Auth) · Cloudflare Pages · ExcelJS (Phase 4)
 
-## Trạng thái theo phase (Spec v1.1)
+## Roadmap (thống nhất ngày 17/12/2026, chi tiết: [docs/ROADMAP.md](docs/ROADMAP.md))
 
 | Phase | Nội dung | Trạng thái |
 |---|---|---|
-| 0 | Nền tảng: schema, RLS theo tổ chức, đăng nhập, khung app 5 mục | Code xong, đã test local. Chưa deploy |
-| 1 | Booking: dữ liệu gốc, tạo/sửa, nhiều xe/container, trạng thái, lịch sử, tìm kiếm, điều xe | Code xong, đã test local |
-| 2 | Xuất Excel | Chưa làm |
-| 3 | Khôi phục từ Excel | Chưa làm |
-| 4 | Báo giá, nhắc việc | Chưa làm (đã có bảng trong DB) |
-| 5 | Nhiều người dùng, hoàn thiện | Chưa làm |
+| 0 | Nền tảng: schema, RLS theo tổ chức, đăng nhập, khung app | Xong (gộp vào Phase 1) |
+| 1 | Booking và Điều xe: nhiều xe/container, trạng thái từng xe, điều xe, tìm kiếm, lịch sử, đồng bộ, responsive | **Đã nghiệm thu** |
+| 2 | Lịch và Nhắc việc | Đang thiết kế: [docs/PHASE2-NHAC-VIEC.md](docs/PHASE2-NHAC-VIEC.md) |
+| 3 | Báo giá nhà vận tải và khách hàng | Chưa làm (đã có bảng trong DB) |
+| 4 | Xuất Excel, nhập Excel/khôi phục, mẫu Excel khách hàng | Chưa làm |
+| 5 | Báo cáo, phân quyền nhân viên, hoàn thiện quản trị | Chưa làm |
 
 ## Cấu trúc
 

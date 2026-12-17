@@ -30,8 +30,8 @@ function BackupInfo() {
     <Card title="Sao lưu / Khôi phục">
       <p style={{ marginTop: 0 }}>Các chức năng sau sẽ có ở các phase tiếp theo:</p>
       <ul>
-        <li><strong>Phase 2:</strong> Xuất sao lưu đầy đủ (Excel), xuất dữ liệu chọn lọc, lịch sử xuất file.</li>
-        <li><strong>Phase 3:</strong> Nhập file sao lưu, kiểm tra, xem trước, khôi phục toàn bộ hoặc gộp, tự sao lưu trước khi khôi phục.</li>
+        <li><strong>Phase 4:</strong> Xuất sao lưu đầy đủ (Excel), xuất dữ liệu chọn lọc, lịch sử xuất file, mẫu Excel khách hàng.</li>
+        <li><strong>Phase 4:</strong> Nhập file sao lưu, kiểm tra, xem trước, khôi phục toàn bộ hoặc gộp, tự sao lưu trước khi khôi phục.</li>
       </ul>
       <p className="muted small" style={{ marginBottom: 0 }}>Mọi thay đổi booking hiện đã được ghi lịch sử trong cơ sở dữ liệu.</p>
     </Card>
