@@ -135,7 +135,7 @@ Nhãn "Xác nhận nhà vận tải" đổi thành **"Xác nhận nhà vận t�
 ## 3. Hướng dẫn nghiệm thu trên DEV
 
 Thứ tự: 3.1 xác nhận DEV → 3.2 sao lưu → 3.3 chụp dữ liệu → 3.4 migration → 3.5 kiểm tra PASS/FAIL → 3.6 thử app → 3.7 dọn dẹp.
-Dùng các file trong thư mục `sql-dev-phase2a`, bản ngày 17/12 lúc 18:xx. Đây là bản mới, đã thay bản gửi trước đó.
+Dùng các file trong thư mục `sql-dev-phase2a`, bản theo commit `ccf7f0a`. Đây là bản mới, đã thay bản gửi trước đó.
 
 ### 3.1 Xác nhận đúng project DEV
 
