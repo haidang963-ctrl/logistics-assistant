@@ -49,5 +49,17 @@ wait
 N=$($PSQL -At -d la_dbtest -c "select count(*) from notifications n join reminders r on r.id = n.reminder_id where r.title = '[TEST] song song' and n.kind = 'remind'")
 [ "$N" = "1" ] || { echo "concurrent checks created $N notifications"; exit 1; }
 echo "✓ 12 concurrent checks for the same user -> exactly 1 notification"
+
+# DEV acceptance scripts (snapshot -> migrate -> verify -> rollback -> verify -> migrate -> verify): every line PASS
+fresh la_dbtest
+cat tests/supabase_stub.sql migrations/20261217000001_foundation.sql migrations/20261217000002_booking_save.sql \
+  tests/roundtrip_seed.sql | $PSQL -d la_dbtest >/dev/null
+$PSQL -d la_dbtest -f acceptance/2a_1_snapshot_before.sql >/dev/null
+for f in migrations/20261218000003_reminders.sql rollback/20261218000003_reminders_down.sql migrations/20261218000003_reminders.sql; do
+  $PSQL -d la_dbtest -f $f >/dev/null
+  OUT=$($PSQL -At -F '|' -d la_dbtest -f acceptance/2a_2_verify_after.sql)
+  echo "$OUT" | grep -q '|FAIL|\||CHECK|' && { echo "acceptance verify failed after $f:"; echo "$OUT"; exit 1; }
+done
+echo "✓ DEV acceptance scripts: snapshot + verify after migration, rollback and re-apply all PASS"
 sudo -u postgres dropdb la_dbtest
 echo "ALL DB SUITES DONE"

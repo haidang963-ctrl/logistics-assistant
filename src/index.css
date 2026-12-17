@@ -581,3 +581,9 @@ body.kb-open .fab { display: none; }
   .snooze-options .btn { min-height: 56px; }
   .attention-item .attention-action { position: static; margin: -4px var(--sp-4) 10px; }
 }
+
+/* Phase 2A acceptance: "Sắp tới (7 ngày)" view + server-paged closed lists */
+.week-banner { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); flex-wrap: wrap;
+  padding: 10px var(--sp-4); background: #eff6ff; color: var(--navy); border-bottom: 1px solid var(--line); font-size: 14px; }
+.more-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 12px var(--sp-4); flex-wrap: wrap; }
+@media (max-width: 760px) { .more-row .btn { flex: 1; } }

@@ -77,15 +77,41 @@ export type ReminderItem = Reminder & {
 }
 const SELECT = '*, bookings(booking_code, customer_name), booking_units(seq, container_no, truck_plate), customers(name)'
 
-/** Open reminders (all) + the latest completed / cancelled ones */
-export async function loadReminders(orgId: string, closedLimit = 300): Promise<ReminderItem[]> {
-  const [open, done, cancelled] = await Promise.all([
-    supabase.from('reminders').select(SELECT).eq('org_id', orgId).eq('status', 'open').order('remind_at').limit(2000),
-    supabase.from('reminders').select(SELECT).eq('org_id', orgId).eq('status', 'done').order('completed_at', { ascending: false }).limit(closedLimit),
-    supabase.from('reminders').select(SELECT).eq('org_id', orgId).eq('status', 'cancelled').order('cancelled_at', { ascending: false }).limit(closedLimit),
-  ])
-  for (const r of [open, done, cancelled]) if (r.error) throw r.error
-  return [...(open.data ?? []), ...(done.data ?? []), ...(cancelled.data ?? [])] as unknown as ReminderItem[]
+/** All open reminders (completed / cancelled ones are paged from the server, see loadClosed) */
+export async function loadOpenReminders(orgId: string): Promise<ReminderItem[]> {
+  const { data, error } = await supabase.from('reminders').select(SELECT).eq('org_id', orgId).eq('status', 'open').order('remind_at').limit(5000)
+  if (error) throw error
+  return (data ?? []) as unknown as ReminderItem[]
+}
+
+export interface ReminderFilter { who: string; me: string; kind: string; prio: string; customer: string; bookingQ: string }
+
+/** One page (newest first) of completed or cancelled reminders, filtered on the server, plus the total count */
+export async function loadClosed(orgId: string, status: 'done' | 'cancelled', f: ReminderFilter, limit: number):
+  Promise<{ rows: ReminderItem[]; count: number }> {
+  const q = f.bookingQ.trim()
+  let query = supabase.from('reminders')
+    .select(q ? SELECT.replace('bookings(', 'bookings!inner(') : SELECT, { count: 'exact' })
+    .eq('org_id', orgId).eq('status', status)
+  const owner = f.who === 'me' ? f.me : f.who === 'all' ? '' : f.who
+  if (owner) query = query.or(`assigned_to.eq.${owner},and(assigned_to.is.null,created_by.eq.${owner})`)
+  if (f.kind) query = query.eq('kind', f.kind as ReminderKind)
+  if (f.prio) query = query.eq('priority', f.prio as ReminderPriority)
+  if (f.customer) query = query.eq('customer_id', f.customer)
+  if (q) query = query.ilike('bookings.booking_code', `%${q.replace(/[\\%_]/g, (c) => '\\' + c)}%`)
+  const { data, error, count } = await query
+    .order(status === 'done' ? 'completed_at' : 'cancelled_at', { ascending: false }).order('id')
+    .range(0, limit - 1)
+  if (error) throw error
+  return { rows: (data ?? []) as unknown as ReminderItem[], count: count ?? 0 }
+}
+
+/** Open, reminder time from tomorrow up to the end of the 7th day ahead (Vietnam days) — "Sắp tới (7 ngày)" */
+export function inNext7Days(r: Pick<Reminder, 'status' | 'due_at' | 'remind_at'>, now = Date.now()): boolean {
+  const t = tabOf(r, now)
+  if (t !== 'tomorrow' && t !== 'upcoming') return false
+  const today = new Date(now + 7 * 3600_000).toISOString().slice(0, 10)
+  return Date.parse(r.remind_at) < Date.parse(vnDayStart(addDays(today, 8)))
 }
 
 export async function loadBookingReminders(bookingId: string): Promise<ReminderItem[]> {
@@ -166,3 +192,15 @@ export function linkText(r: ReminderItem): string {
   return parts.join(' · ')
 }
 export const customerText = (r: ReminderItem) => r.customers?.name ?? r.bookings?.customer_name ?? ''
+
+/**
+ * Reminder time to keep when only the deadline changes.
+ * "Nhắc trước X" (time still = deadline − X) follows the deadline, as the user chose a relative time.
+ * A hand-picked or snoozed time is kept as is, unless it would now fall after the new deadline.
+ */
+export function remindAfterDeadlineChange(r: Pick<Reminder, 'due_at' | 'remind_at' | 'remind_before_min'>, newDue: string): string {
+  const relative = r.remind_before_min !== null && remindAtFrom(r.due_at, r.remind_before_min) === new Date(r.remind_at).toISOString()
+  if (relative) return remindAtFrom(newDue, r.remind_before_min!)
+  if (Date.parse(r.remind_at) <= Date.parse(newDue)) return r.remind_at
+  return r.remind_before_min !== null ? remindAtFrom(newDue, r.remind_before_min) : newDue
+}

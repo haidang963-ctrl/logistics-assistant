@@ -10,7 +10,7 @@ import type { AuditLogRow } from '../lib/database.types'
 import { useNotifications } from '../lib/notifications'
 import {
   KIND_LABEL, PRIORITY_LABEL, draftOf, SOURCE_LABEL, STATUS_TEXT, beforeLabel, customerText, getReminder, getReminderHistory, isOverdue,
-  isSnoozed, linkText, loadMembers, remindAtFrom, setReminderStatus, snoozeReminder, updateReminder, type Member, type Reminder,
+  isSnoozed, linkText, loadMembers, remindAfterDeadlineChange, setReminderStatus, snoozeReminder, updateReminder, type Member, type Reminder,
   type ReminderItem,
 } from '../lib/reminders'
 import { errorText, supabase } from '../lib/supabase'
@@ -149,7 +149,7 @@ export default function ReminderDetail({ id, onClose, onChanged }: { id: string;
             <span>{SOURCE_LABEL[r.source]} đã đổi thành <strong>{fmtDateTime(linkedTime)}</strong>. Deadline không tự đổi theo.</span>
             {allowed && r.status === 'open' && (
               <button className="btn btn-sm" disabled={busy} onClick={() => act(() => updateReminder(r, {
-                ...draftOf(r), due_at: linkedTime!, remind_at: r.remind_before_min !== null ? remindAtFrom(linkedTime!, r.remind_before_min) : r.remind_at,
+                ...draftOf(r), due_at: linkedTime!, remind_at: remindAfterDeadlineChange(r, linkedTime!),
               }), 'Đã cập nhật Deadline theo giờ mới.')}>Cập nhật theo giờ mới</button>
             )}
           </div>

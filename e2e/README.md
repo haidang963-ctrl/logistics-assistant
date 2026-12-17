@@ -28,3 +28,9 @@ a booking and a unit; filters and tabs; overdue/"due" notifications created once
 together; bell count vs red dot on "Thêm"; snooze history; edit / complete + undo / cancel / reopen; sync on focus;
 staff/viewer permissions; 360/390/768/1366 layouts; dashboard counts. Needs migration 0003 applied and
 `e2e/seed-users.sql` (staff + viewer test users). Screenshots: `e2e/screenshots/reminders/`.
+
+`node e2e/acceptance-2a.mjs` is the Phase 2A acceptance run: all 9 reminder types created from the UI with their links
+(booking / unit / customer / assignee), Deadline vs reminder time independence (edit, snooze, linked unit time change),
+overdue reminders that stay and notify once across devices, >300 completed/cancelled rows (server paging + filters),
+Vietnam time on devices set to US / Japan time zones, two-device conflict + sync, "Sắp tới (7 ngày)".
+Screenshots: `e2e/screenshots/acceptance-2a/`.

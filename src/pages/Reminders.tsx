@@ -10,7 +10,7 @@ import type { ReminderKind, ReminderPriority } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
 import { useNotifications } from '../lib/notifications'
 import {
-  KINDS, KIND_LABEL, KIND_SHORT, PRIORITY_LABEL, TABS, customerText, isOverdue, linkText, loadMembers, loadReminders, tabOf,
+  KINDS, KIND_LABEL, KIND_SHORT, PRIORITY_LABEL, TABS, customerText, isOverdue, inNext7Days, linkText, loadClosed, loadMembers, loadOpenReminders, tabOf,
   type Member, type ReminderItem, type Tab,
 } from '../lib/reminders'
 import { errorText } from '../lib/supabase'
@@ -31,6 +31,7 @@ export default function Reminders() {
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
   const [shown, setShown] = useState(PAGE)
+  const [closed, setClosed] = useState<Record<'done' | 'cancelled', { rows: ReminderItem[]; count: number } | null>>({ done: null, cancelled: null })
 
   // Quick successive changes (tab, then a filter) must not overwrite each other: build on the latest URL we set
   const latest = useRef(params)
@@ -49,8 +50,21 @@ export default function Reminders() {
   const openId = params.get('r')
 
   const load = useCallback(() => {
-    loadReminders(org.orgId).then(setItems).catch((e) => setError(errorText(e)))
+    loadOpenReminders(org.orgId).then(setItems).catch((e) => setError(errorText(e)))
   }, [org.orgId])
+  // Completed / cancelled: filtered and paged on the server (there can be thousands)
+  const [closedTick, setClosedTick] = useState(0)
+  const reloadAll = useCallback(() => { load(); setClosedTick((n) => n + 1) }, [load])
+  const tabParam = params.get('tab')
+  useEffect(() => {
+    let live = true
+    const f = { who, me, kind, prio, customer, bookingQ }
+    Promise.all([
+      loadClosed(org.orgId, 'done', f, tabParam === 'done' ? shown : 1),
+      loadClosed(org.orgId, 'cancelled', f, tabParam === 'cancelled' ? shown : 1),
+    ]).then(([done, cancelled]) => { if (live) setClosed({ done, cancelled }) }).catch((e) => setError(errorText(e)))
+    return () => { live = false }
+  }, [org.orgId, who, me, kind, prio, customer, bookingQ, tabParam, shown, tick, closedTick])
   useEffect(() => { load() }, [load, tick]) // tick: every in-app check (≤ 60 s) also refreshes the list
   useEffect(() => {
     loadMembers(org.orgId).then(setMembers).catch(() => {})
@@ -72,19 +86,24 @@ export default function Reminders() {
   const byTab = useMemo(() => {
     const m: Record<Tab, ReminderItem[]> = { today: [], tomorrow: [], upcoming: [], overdue: [], done: [], cancelled: [] }
     for (const r of filtered) m[tabOf(r, now)].push(r)
+    m.done = closed.done?.rows ?? []
+    m.cancelled = closed.cancelled?.rows ?? []
     const byRemind = (a: ReminderItem, b: ReminderItem) => a.remind_at.localeCompare(b.remind_at)
     m.today.sort((a, b) => (a.priority === 'high' ? 0 : 1) - (b.priority === 'high' ? 0 : 1) || byRemind(a, b))
     m.tomorrow.sort(byRemind)
     m.upcoming.sort(byRemind)
     m.overdue.sort((a, b) => a.due_at.localeCompare(b.due_at))
     return m
-  }, [filtered, now])
+  }, [filtered, now, closed])
 
   // First visit: overdue tab if anything is overdue, otherwise today
-  const tab = (params.get('tab') as Tab | null) ?? (items && byTab.overdue.length ? 'overdue' : 'today')
-  const list = byTab[tab].slice(0, tab === 'done' || tab === 'cancelled' ? shown : undefined)
+  const week = params.get('xem') === '7ngay' // from Tổng quan: "Sắp tới (7 ngày)"
+  const tab = (tabParam as Tab | null) ?? (items && byTab.overdue.length ? 'overdue' : 'today')
+  const weekList = useMemo(() => filtered.filter((r) => inNext7Days(r, now)).sort((a, b) => a.remind_at.localeCompare(b.remind_at)), [filtered, now])
+  const list = week ? weekList : byTab[tab]
+  const tabCount = (t: Tab) => t === 'done' || t === 'cancelled' ? closed[t]?.count ?? 0 : byTab[t].length
 
-  const complete = useComplete(load)
+  const complete = useComplete(reloadAll)
   const closeDetail = () => set('r', '')
 
   const filtersOn = who !== 'me' || kind || customer || bookingQ || prio
@@ -96,10 +115,10 @@ export default function Reminders() {
       <div className="card flush">
         <div className="r-tabs" role="tablist" aria-label="Lọc nhắc việc">
           {TABS.map((t) => (
-            <button key={t.value} role="tab" aria-selected={tab === t.value}
-              className={`${tab === t.value ? 'active' : ''} ${t.value === 'overdue' && byTab.overdue.length ? 'has-overdue' : ''}`}
-              onClick={() => { set('tab', t.value); setShown(PAGE) }}>
-              {t.label} <span className="r-tab-count">{byTab[t.value].length}</span>
+            <button key={t.value} role="tab" aria-selected={!week && tab === t.value}
+              className={`${!week && tab === t.value ? 'active' : ''} ${t.value === 'overdue' && byTab.overdue.length ? 'has-overdue' : ''}`}
+              onClick={() => { if (week) set('xem', ''); set('tab', t.value); setShown(PAGE) }}>
+              {t.label} <span className="r-tab-count">{tabCount(t.value)}</span>
             </button>
           ))}
         </div>
@@ -128,8 +147,14 @@ export default function Reminders() {
           {filtersOn && <button className="btn btn-ghost" onClick={() => setParams(tab ? { tab } : {}, { replace: true })}>Xoá lọc</button>}
         </div>
 
-        {tab !== 'overdue' && byTab.overdue.length > 0 && (
-          <button className="overdue-banner" onClick={() => set('tab', 'overdue')} data-testid="overdue-banner">
+        {week && (
+          <div className="week-banner" data-testid="week-banner">
+            <span><b>Sắp tới (7 ngày)</b>: {weekList.length} việc có thời điểm nhắc từ ngày mai đến hết ngày thứ 7</span>
+            <button className="btn btn-sm btn-ghost" onClick={() => set('xem', '')}>Bỏ, xem theo mục</button>
+          </div>
+        )}
+        {(week || tab !== 'overdue') && byTab.overdue.length > 0 && (
+          <button className="overdue-banner" onClick={() => { if (week) set('xem', ''); set('tab', 'overdue') }} data-testid="overdue-banner">
             <Icon name="alert" size={16} /> {byTab.overdue.length} việc quá hạn, bấm để xem
           </button>
         )}
@@ -137,7 +162,7 @@ export default function Reminders() {
         {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
         {!items && !error && <div style={{ padding: 16 }}><Loading /></div>}
         {items && list.length === 0 && (
-          <EmptyState icon="clock" title={`Không có việc trong mục "${TABS.find((t) => t.value === tab)?.label}"`}>
+          <EmptyState icon="clock" title={`Không có việc trong mục "${week ? 'Sắp tới (7 ngày)' : TABS.find((t) => t.value === tab)?.label}"`}>
             {filtersOn ? 'Thử bỏ bớt bộ lọc (đang lọc theo người phụ trách, loại, khách hàng…).' : null}
           </EmptyState>
         )}
@@ -186,8 +211,11 @@ export default function Reminders() {
                 </li>
               ))}
             </ul>
-            {(tab === 'done' || tab === 'cancelled') && byTab[tab].length > shown && (
-              <div style={{ padding: 12 }}><button className="btn btn-block" onClick={() => setShown((n) => n + PAGE)}>Xem thêm</button></div>
+            {!week && (tab === 'done' || tab === 'cancelled') && (closed[tab]?.count ?? 0) > list.length && (
+              <div className="more-row">
+                <span className="muted">Đang hiện {list.length} / {closed[tab]?.count} việc</span>
+                <button className="btn" onClick={() => setShown((n) => n + PAGE)}>Xem thêm {Math.min(PAGE, (closed[tab]?.count ?? 0) - list.length)}</button>
+              </div>
             )}
           </>
         )}
@@ -197,8 +225,8 @@ export default function Reminders() {
         <button className="fab only-mobile" onClick={() => setCreating(true)} aria-label="Nhắc việc mới"><Icon name="plus" size={26} /></button>
       )}
       {creating && <ReminderForm onClose={() => setCreating(false)}
-        onSaved={() => { setCreating(false); toast('Đã tạo nhắc việc.'); load(); void refresh() }} />}
-      {openId && <ReminderDetail id={openId} onClose={closeDetail} onChanged={load} />}
+        onSaved={() => { setCreating(false); toast('Đã tạo nhắc việc.'); reloadAll(); void refresh() }} />}
+      {openId && <ReminderDetail id={openId} onClose={closeDetail} onChanged={reloadAll} />}
     </section>
   )
 }

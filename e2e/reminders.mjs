@@ -109,6 +109,7 @@ try {
     if (!r || r.booking_id || r.created_by !== OWNER.id || r.assigned_to !== OWNER.id || r.status !== 'open' || r.kind !== 'other')
       fail(`standalone row wrong: ${JSON.stringify(r)}`)
     if (Date.parse(r.due_at) - Date.parse(r.remind_at) !== 30 * 60e3) fail('remind_at should be deadline − 30 min')
+    await page.getByRole('tab', { name: /^Hôm nay/ }).click() // other runs may have left overdue items (the default tab then)
     await page.locator('.r-card', { hasText: T1 }).waitFor()
     await page.context().close()
   }

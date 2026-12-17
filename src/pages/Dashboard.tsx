@@ -8,7 +8,7 @@ import { useToast } from '../components/toast'
 import ReminderForm from '../components/ReminderForm'
 import { ReminderBadges, useCanAct, useComplete } from '../components/ReminderDetail'
 import { useNotifications } from '../lib/notifications'
-import { KIND_SHORT, linkText, tabOf, type ReminderItem } from '../lib/reminders'
+import { KIND_SHORT, inNext7Days, linkText, tabOf, type ReminderItem } from '../lib/reminders'
 import { route, type Booking, type BookingListRow } from '../lib/bookings'
 import { FLOW, statusMismatch, unitProgress } from '../lib/status'
 import type { BookingStatus } from '../lib/database.types'
@@ -135,8 +135,7 @@ export default function Dashboard() {
   const mine = data?.myReminders ?? []
   const overdueR = mine.filter((r) => tabOf(r, now) === 'overdue')
   const todayR = mine.filter((r) => tabOf(r, now) === 'today')
-  const in7 = Date.parse(vnDayStart(addDays(vnToday(), 8)))
-  const soonR = mine.filter((r) => ['tomorrow', 'upcoming'].includes(tabOf(r, now)) && Date.parse(r.remind_at) < in7)
+  const soonR = mine.filter((r) => inNext7Days(r, now))
 
   return (
     <section>
@@ -152,7 +151,7 @@ export default function Dashboard() {
             <Kpi icon="truck" value={data.vehiclesToday} label="Xe chạy hôm nay" to="/dispatch" />
             <Kpi icon="alert" value={overdueR.length} label="Nhắc việc quá hạn" to="/reminders?tab=overdue" danger />
             <Kpi icon="clock" value={todayR.length} label="Nhắc việc hôm nay" to="/reminders?tab=today" />
-            <Kpi icon="bell" value={soonR.length} label="Sắp tới (7 ngày)" to="/reminders?tab=tomorrow" />
+            <Kpi icon="bell" value={soonR.length} label="Sắp tới (7 ngày)" to="/reminders?xem=7ngay" />
           </div>
 
           <div className="dash-grid">
