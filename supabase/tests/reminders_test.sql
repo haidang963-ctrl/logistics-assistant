@@ -263,6 +263,100 @@ do $$ begin
 end $$;
 \echo ✓ 8. notifications: users can only mark their own as read
 
+-- ===== 10. Old reminder without a deadline: "Chưa thiết lập Deadline", never overdue, never notified
+reset role;
+alter table reminders disable trigger reminders_before_write;   -- simulate a row converted from Phase 0
+insert into reminders (org_id, title, due_at, remind_at, created_by, assigned_to, status)
+  values (:'org_a', '[TEST] Cũ không hạn', null, null, :'OWNER', :'OWNER', 'open') returning id as r_old \gset
+alter table reminders enable trigger reminders_before_write;
+select set_config('t.r_old', :'r_old', true);
+set local role authenticated;
+set local request.jwt.claim.sub = :'OWNER';
+select (public.check_my_reminders(:'org_a'))->>'overdue' as ov_before \gset
+do $$ declare v_old uuid := current_setting('t.r_old')::uuid; ok int := 0; begin
+  perform public.check_my_reminders(current_setting('t.org_a')::uuid);
+  assert (select count(*) from notifications where reminder_id = v_old and kind in ('remind', 'overdue')) = 0, 'no notification without a deadline';
+  -- new reminders still need a deadline
+  begin insert into reminders (org_id, title) values (current_setting('t.org_a')::uuid, '[TEST] Không hạn mới');
+  exception when check_violation then ok := ok + 1; end;
+  -- snooze needs a deadline
+  begin perform public.snooze_reminder(v_old, (select version from reminders where id = v_old), now() + interval '1 hour');
+  exception when invalid_parameter_value then ok := ok + 1; end;
+  assert ok = 2, 'insert without deadline / snooze without deadline refused';
+  -- other edits are fine while the deadline is still empty
+  update reminders set notes = 'ghi chú' where id = v_old;
+  assert (select due_at is null and status = 'open' from reminders where id = v_old), 'still no deadline, still open';
+  -- set the deadline: becomes a normal reminder; it cannot be cleared again
+  update reminders set due_at = now() + interval '2 day' where id = v_old;
+  assert (select remind_at = due_at from reminders where id = v_old), 'reminder time defaults to the new deadline';
+  begin update reminders set due_at = null, remind_at = null where id = v_old;
+  exception when check_violation then ok := ok + 1; end;
+  assert ok = 3, 'deadline cannot be cleared';
+end $$;
+select pg_temp.ok(((public.check_my_reminders(:'org_a'))->>'overdue')::int = :ov_before, 'overdue count unchanged by no-deadline reminder');
+\echo ✓ 10. old reminder without deadline: not overdue, no notification, cannot snooze; deadline can be set, not cleared; new ones need a deadline
+
+-- ===== 11. Snooze several times: each time only the reminder time; one notification per reminder time
+do $$ declare v_id uuid; v_due timestamptz; i int; begin
+  insert into reminders (org_id, kind, title, due_at, remind_at)
+    values (current_setting('t.org_a')::uuid, 'delivery', '[TEST] Hoãn nhiều lần', now() + interval '3 day', now() - interval '1 minute')
+    returning id, due_at into v_id, v_due;
+  for i in 1..3 loop
+    perform public.check_my_reminders(current_setting('t.org_a')::uuid);
+    perform public.check_my_reminders(current_setting('t.org_a')::uuid);
+    perform public.snooze_reminder(v_id, (select version from reminders where id = v_id), now() + interval '1 hour');
+    -- simulate "the new reminder time has come": move it back a little (as the time passing would)
+    perform set_config('app.snoozing', 'off', true);
+    update reminders set remind_at = now() - make_interval(secs => i) where id = v_id;
+  end loop;
+  perform public.check_my_reminders(current_setting('t.org_a')::uuid);
+  perform public.check_my_reminders(current_setting('t.org_a')::uuid);
+  assert (select due_at = v_due and snooze_count = 3 from reminders where id = v_id), 'deadline untouched after 3 snoozes';
+  assert (select count(*) from audit_logs where record_id = v_id and field = 'snooze_count') = 3, 'each snooze in history';
+  assert (select count(*) from notifications where reminder_id = v_id and kind = 'remind') = 4, 'one notification per reminder time (start + 3)';
+  assert (select count(*) = count(distinct trigger_at) from notifications where reminder_id = v_id), 'no duplicate';
+  -- completing it: no more notifications, even if checked again
+  perform public.set_reminder_status(v_id, (select version from reminders where id = v_id), 'done');
+  update reminders set notes = 'x' where id = v_id;
+  perform public.check_my_reminders(current_setting('t.org_a')::uuid);
+  assert (select count(*) from notifications where reminder_id = v_id and kind = 'remind') = 4, 'nothing new after completion';
+end $$;
+\echo ✓ 11. snooze 3 times: deadline unchanged, history per snooze, exactly one notification per reminder time, none after completion
+
+-- ===== 12. Booking level vs each unit: never mixed up, also when a unit is removed from the booking
+set local request.jwt.claim.sub = :'OWNER';
+select id as unit2 from booking_units where booking_id = :'bk_a' and seq = 2 \gset
+insert into reminders (org_id, kind, title, due_at, booking_id) values
+  (:'org_a', 'book_truck', '[TEST] Cấp booking', now() + interval '2 day', :'bk_a') returning id as rb_book \gset
+insert into reminders (org_id, kind, title, due_at, unit_id) values
+  (:'org_a', 'delivery', '[TEST] Giao xe 1', now() + interval '2 day', :'unit1') returning id as rb_u1 \gset
+insert into reminders (org_id, kind, title, due_at, unit_id, assigned_to) values
+  (:'org_a', 'empty_return', '[TEST] Trả rỗng xe 2', now() + interval '2 day', :'unit2', :'S2') returning id as rb_u2 \gset
+select pg_temp.ok((select unit_id is null and booking_id = :'bk_a' from reminders where id = :'rb_book'), 'booking level: no unit');
+select pg_temp.ok((select unit_id = :'unit1' from reminders where id = :'rb_u1'), 'unit 1 reminder on unit 1');
+select pg_temp.ok((select unit_id = :'unit2' from reminders where id = :'rb_u2'), 'unit 2 reminder on unit 2');
+-- moving a unit reminder to a unit of ANOTHER booking is refused
+select (public.save_booking(:'org_a', '{"transport_type":"Export","customer_name":"[TEST] Khách A2","status":"New"}',
+  '[{"container_no":"TEST0000009"}]'))->>'id' as bk_a2 \gset
+select id as unit_other from booking_units where booking_id = :'bk_a2' \gset
+do $$ declare ok int := 0; begin
+  begin update reminders set unit_id = (select id from booking_units where container_no = 'TEST0000009')
+        where title = '[TEST] Giao xe 1';
+  exception when check_violation then ok := 1; end;
+  assert ok = 1, 'unit of another booking refused';
+end $$;
+-- forging the "removed unit" note is ignored
+update reminders set unit_removed = 'Xe 9' where id = :'rb_u1';
+select pg_temp.ok((select unit_removed is null from reminders where id = :'rb_u1'), 'unit_removed cannot be forged');
+-- the owner edits the booking and removes unit 2 (S2's reminder: the owner could not normally edit it — still noted)
+select (public.save_booking(:'org_a', (select to_jsonb(b) from bookings b where id = :'bk_a'),
+  (select jsonb_build_array(to_jsonb(u)) from booking_units u where id = :'unit1')))->>'id' is not null as saved \gset
+select pg_temp.ok((select unit_id is null and booking_id = :'bk_a' and unit_removed = 'Xe 2 · TEST0000002' and status = 'open'
+  from reminders where id = :'rb_u2'), 'removed unit: reminder kept, on the booking, remembers "Xe 2 · TEST0000002"');
+select pg_temp.ok((select unit_id = :'unit1' and unit_removed is null from reminders where id = :'rb_u1'), 'unit 1 reminder untouched');
+select pg_temp.ok((select count(*) from audit_logs where record_id = :'rb_u2' and field = 'unit_removed') = 1, 'removal in history');
+\echo ✓ 12. booking-level and per-unit reminders stay on the right unit; unit of another booking refused; removed unit noted, reminder kept
+
 -- ===== 9. Anonymous visitors
 set local role anon;
 do $$ declare ok int := 0; begin

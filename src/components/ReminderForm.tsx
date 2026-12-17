@@ -41,7 +41,8 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
   const [source, setSource] = useState<ReminderSource>(existing?.source ?? 'manual')
   // After a snooze (or a hand-picked time) the reminder time no longer equals "deadline − nhắc trước": keep it as is
   const [before, setBefore] = useState<number | null>(!existing ? 120 :
-    existing.remind_before_min !== null && remindAtFrom(existing.due_at, existing.remind_before_min) === new Date(existing.remind_at).toISOString()
+    existing.due_at === null ? 120 : // old reminder without a deadline: start with the usual "nhắc trước"
+    existing.remind_before_min !== null && existing.remind_at !== null && remindAtFrom(existing.due_at, existing.remind_before_min) === new Date(existing.remind_at).toISOString()
       ? existing.remind_before_min : null)
   const [customRemind, setCustomRemind] = useState<string | null>(existing?.remind_at ?? null)
   const [assignee, setAssignee] = useState<string | null>(existing?.assigned_to ?? me)

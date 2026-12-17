@@ -10,7 +10,7 @@ import type { ReminderKind, ReminderPriority } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
 import { useNotifications } from '../lib/notifications'
 import {
-  KINDS, KIND_LABEL, KIND_SHORT, PRIORITY_LABEL, TABS, customerText, isOverdue, inNext7Days, linkText, loadClosed, loadMembers, loadOpenReminders, tabOf,
+  KINDS, KIND_LABEL, KIND_SHORT, PRIORITY_LABEL, TABS, customerText, isOverdue, inNext7Days, linkText, loadClosed, NO_DEADLINE, loadMembers, loadOpenReminders, tabOf,
   type Member, type ReminderItem, type Tab,
 } from '../lib/reminders'
 import { errorText } from '../lib/supabase'
@@ -84,22 +84,23 @@ export default function Reminders() {
 
   const now = Date.now()
   const byTab = useMemo(() => {
-    const m: Record<Tab, ReminderItem[]> = { today: [], tomorrow: [], upcoming: [], overdue: [], done: [], cancelled: [] }
+    const m: Record<Tab, ReminderItem[]> = { today: [], tomorrow: [], upcoming: [], overdue: [], nodeadline: [], done: [], cancelled: [] }
     for (const r of filtered) m[tabOf(r, now)].push(r)
     m.done = closed.done?.rows ?? []
     m.cancelled = closed.cancelled?.rows ?? []
-    const byRemind = (a: ReminderItem, b: ReminderItem) => a.remind_at.localeCompare(b.remind_at)
+    const byRemind = (a: ReminderItem, b: ReminderItem) => (a.remind_at ?? '').localeCompare(b.remind_at ?? '')
     m.today.sort((a, b) => (a.priority === 'high' ? 0 : 1) - (b.priority === 'high' ? 0 : 1) || byRemind(a, b))
     m.tomorrow.sort(byRemind)
     m.upcoming.sort(byRemind)
-    m.overdue.sort((a, b) => a.due_at.localeCompare(b.due_at))
+    m.overdue.sort((a, b) => (a.due_at ?? '').localeCompare(b.due_at ?? ''))
+    m.nodeadline.sort((a, b) => a.created_at.localeCompare(b.created_at))
     return m
   }, [filtered, now, closed])
 
   // First visit: overdue tab if anything is overdue, otherwise today
   const week = params.get('xem') === '7ngay' // from Tổng quan: "Sắp tới (7 ngày)"
   const tab = (tabParam as Tab | null) ?? (items && byTab.overdue.length ? 'overdue' : 'today')
-  const weekList = useMemo(() => filtered.filter((r) => inNext7Days(r, now)).sort((a, b) => a.remind_at.localeCompare(b.remind_at)), [filtered, now])
+  const weekList = useMemo(() => filtered.filter((r) => inNext7Days(r, now)).sort((a, b) => (a.remind_at ?? '').localeCompare(b.remind_at ?? '')), [filtered, now])
   const list = week ? weekList : byTab[tab]
   const tabCount = (t: Tab) => t === 'done' || t === 'cancelled' ? closed[t]?.count ?? 0 : byTab[t].length
 
@@ -114,7 +115,7 @@ export default function Reminders() {
 
       <div className="card flush">
         <div className="r-tabs" role="tablist" aria-label="Lọc nhắc việc">
-          {TABS.map((t) => (
+          {TABS.filter((t) => t.value !== 'nodeadline' || byTab.nodeadline.length > 0 || tab === 'nodeadline').map((t) => (
             <button key={t.value} role="tab" aria-selected={!week && tab === t.value}
               className={`${!week && tab === t.value ? 'active' : ''} ${t.value === 'overdue' && byTab.overdue.length ? 'has-overdue' : ''}`}
               onClick={() => { if (week) set('xem', ''); set('tab', t.value); setShown(PAGE) }}>
@@ -181,12 +182,12 @@ export default function Reminders() {
                           <button className="r-check" aria-label={`Hoàn thành: ${r.title}`} onClick={() => complete(r)}><Icon name="check" size={14} /></button>
                         )}
                       </td>
-                      <td className="tight mono">{fmtDateTime(r.remind_at)}</td>
+                      <td className="tight mono">{r.remind_at ? fmtDateTime(r.remind_at) : <span className="muted">—</span>}</td>
                       <td className="cell-2"><span className="r-title">{r.title}</span>
                         <span className="sub"><span className="kind-tag">{KIND_SHORT[r.kind as ReminderKind]}</span> <ReminderBadges r={r} /></span></td>
                       <td>{linkText(r) || <span className="muted">—</span>}</td>
                       <td>{customerText(r) || <span className="muted">—</span>}</td>
-                      <td className={`tight mono ${isOverdue(r) ? 'danger-text' : ''}`}>{fmtDateTime(r.due_at)}</td>
+                      <td className={`tight mono ${isOverdue(r) ? 'danger-text' : ''}`}>{r.due_at ? fmtDateTime(r.due_at) : <span className="muted">{NO_DEADLINE}</span>}</td>
                       <td>{members.find((m) => m.id === (r.assigned_to ?? r.created_by))?.name ?? '—'}</td>
                       <td className="tight"><button className="btn btn-sm" onClick={(e) => { e.stopPropagation(); set('r', r.id) }}>Chi tiết</button></td>
                     </tr>
@@ -205,8 +206,10 @@ export default function Reminders() {
                     <span className="r-card-top"><span className="kind-tag">{KIND_SHORT[r.kind]}</span><ReminderBadges r={r} /></span>
                     <span className="r-title">{r.title}</span>
                     {(linkText(r) || customerText(r)) && <span className="r-line">{[linkText(r), customerText(r)].filter(Boolean).join(' · ')}</span>}
-                    <span className="r-line"><Icon name="bell" size={13} /> {fmtDateTime(r.remind_at)}
-                      <span className={isOverdue(r) ? 'danger-text' : ''}> · Deadline {fmtDateTime(r.due_at)}</span></span>
+                    {r.due_at ? (
+                      <span className="r-line"><Icon name="bell" size={13} /> {fmtDateTime(r.remind_at)}
+                        <span className={isOverdue(r) ? 'danger-text' : ''}> · Deadline {fmtDateTime(r.due_at)}</span></span>
+                    ) : <span className="r-line muted">{NO_DEADLINE}</span>}
                   </button>
                 </li>
               ))}

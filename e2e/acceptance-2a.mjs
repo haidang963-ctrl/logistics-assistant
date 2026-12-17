@@ -405,6 +405,119 @@ try {
   }
   ok('"Sắp tới (7 ngày)" trên Tổng quan mở đúng danh sách 7 ngày tới (từ ngày mai), cùng con số, trên laptop và điện thoại')
 
+  // ---------- 9. Old reminder without a deadline (converted from before Phase 2)
+  const TL = `[TEST] Nhắc việc cũ không hạn ${uniq}`
+  {
+    execSync(`sudo -u postgres psql -X -q -v ON_ERROR_STOP=1 -d ${process.env.PGDB ?? 'la_e2e'} -c "
+      alter table reminders disable trigger reminders_before_write;
+      insert into reminders (org_id, title, due_at, remind_at, created_by, assigned_to, status, created_at)
+        values ('${org}', '${TL}', null, null, '${OWNER.id}', '${OWNER.id}', 'open', now() - interval '30 day');
+      alter table reminders enable trigger reminders_before_write;"`)
+    const old = await byTitle(TL)
+    await rpc('check_my_reminders', { p_org: org })
+    if ((await notifs(old.id)).some((n) => n.kind !== 'assigned')) fail('no reminder/overdue notification without a deadline')
+    const page = await open(390, OWNER, 844, VN, 'vi-VN')
+    await page.goto(`${BASE}/reminders?tab=overdue`)
+    await page.locator('.r-tabs').waitFor()
+    await page.waitForTimeout(400)
+    if (await page.locator('.r-card', { hasText: TL }).count()) fail('old reminder without deadline shown as overdue')
+    await page.getByRole('tab', { name: /^Chưa thiết lập Deadline/ }).click()
+    await page.locator('.r-card', { hasText: TL }).getByText('Chưa thiết lập Deadline').first().waitFor()
+    await page.locator('.r-card', { hasText: TL }).locator('.r-card-body').click()
+    const dlg = page.getByRole('dialog', { name: TL })
+    await dlg.getByTestId('no-deadline-note').waitFor()
+    if (await dlg.getByRole('button', { name: 'Hoãn' }).count()) fail('no snooze without a deadline')
+    await page.screenshot({ path: `${SHOTS}/390-no-deadline.png` })
+    await dlg.getByRole('button', { name: 'Sửa' }).click()
+    const form = page.getByRole('dialog', { name: 'Sửa nhắc việc' })
+    await fillDT(form, 'Deadline', Date.parse(at(d4, '10:00')))
+    await form.getByRole('radio', { name: '2 giờ', exact: true }).click()
+    await form.getByRole('button', { name: 'Lưu thay đổi' }).click()
+    await page.getByText('Đã lưu lên máy chủ.').waitFor()
+    const e = await reminder(old.id)
+    if (!same(e.due_at, at(d4, '10:00')) || !same(e.remind_at, at(d4, '08:00')) || e.title !== TL) fail('setting the deadline later')
+    await page.context().close()
+  }
+  ok('Nhắc việc cũ không có Deadline: nằm ở mục riêng "Chưa thiết lập Deadline", không bị tính quá hạn, không thông báo, không hoãn được; bấm Sửa đặt Deadline thì thành nhắc việc bình thường, dữ liệu cũ giữ nguyên')
+
+  // ---------- 10. Transport time of the booking changes; a unit is removed from the booking
+  {
+    const b = (await api(`/bookings?id=eq.${booking.id}`))[0]
+    const newTransport = new Date(Date.parse(b.transport_at) + 2 * H).toISOString()
+    await api(`/bookings?id=eq.${b.id}&version=eq.${b.version}`, { method: 'PATCH', body: JSON.stringify({ transport_at: newTransport }) })
+    if (!same((await reminder(R.book_truck.id)).due_at, R.book_truck.due_at)) fail('deadline followed the booking by itself')
+    const page = await open(1366, OWNER, 900, VN, 'vi-VN')
+    await page.goto(`${BASE}/reminders?r=${R.book_truck.id}`)
+    let dlg = page.getByRole('dialog', { name: R.book_truck.title })
+    await dlg.getByText('Deadline không tự đổi theo').waitFor()
+    await dlg.getByRole('button', { name: 'Cập nhật theo giờ mới' }).click()
+    await page.getByText('Đã cập nhật Deadline theo giờ mới.').waitFor()
+    let e = await reminder(R.book_truck.id)
+    if (!same(e.due_at, newTransport) || !same(e.remind_at, new Date(Date.parse(newTransport) - 24 * H).toISOString())) fail('update to new transport time')
+    // unit-level reminders of unit 1 are not affected by the booking's time
+    await page.goto(`${BASE}/reminders?r=${R.delivery.id}`)
+    dlg = page.getByRole('dialog', { name: R.delivery.title })
+    await dlg.getByText(`Xe 1 · ${units[0].container_no}`).first().waitFor()
+    if (await dlg.getByText('Deadline không tự đổi theo').count()) fail('unit 1 reminder must not react to the booking time')
+    // remove unit 2 from the booking (the way the booking form saves): its reminders stay, marked
+    const bk = (await api(`/bookings?id=eq.${booking.id}`))[0]
+    const u1 = (await api(`/booking_units?id=eq.${units[0].id}`))[0]
+    await rpc('save_booking', { p_org: org, p_booking: bk, p_units: [u1] })
+    for (const k of ['stuffing', 'container_drop']) {
+      const x = await reminder(R[k].id)
+      if (x.unit_id !== null || x.booking_id !== booking.id || x.unit_removed !== `Xe 2 · ${units[1].container_no}` || x.status !== 'open')
+        fail(`${k} after unit 2 removed: ${JSON.stringify({ u: x.unit_id, r: x.unit_removed })}`)
+    }
+    if ((await reminder(R.delivery.id)).unit_id !== units[0].id) fail('unit 1 reminder must stay on unit 1')
+    await page.goto(`${BASE}/reminders?r=${R.container_drop.id}`)
+    dlg = page.getByRole('dialog', { name: R.container_drop.title })
+    await dlg.getByTestId('unit-removed-note').getByText(`Xe 2 · ${units[1].container_no}`).waitFor()
+    await page.screenshot({ path: `${SHOTS}/1366-unit-removed.png` })
+    await page.context().close()
+  }
+  ok('Đổi giờ vận chuyển: Deadline "Đặt xe" không tự đổi, có nút cập nhật (nhắc trước 1 ngày đi theo); nhắc việc của Xe 1 không bị ảnh hưởng; xoá Xe 2 khỏi booking → nhắc việc của Xe 2 vẫn còn, ghi rõ "Xe 2 · container (đã xoá khỏi booking)", không nhảy sang xe khác')
+
+  // ---------- 11. Snooze several times from the phone; complete / cancel overdue reminders
+  {
+    const page = await open(390, OWNER, 844, VN, 'vi-VN')
+    const r0 = await reminder(R.free_time.id)
+    for (const opt of ['1 giờ', '3 giờ', '8:00 sáng mai']) {
+      await page.goto(`${BASE}/reminders?r=${r0.id}`)
+      await page.getByRole('dialog', { name: r0.title }).getByRole('button', { name: 'Hoãn' }).click()
+      await page.getByRole('dialog', { name: 'Hoãn nhắc việc' }).getByRole('button', { name: new RegExp(`^${opt}`) }).click()
+      await page.getByText(/Đã hoãn, sẽ nhắc lại lúc/).last().waitFor()
+    }
+    const e = await reminder(r0.id)
+    if (!same(e.due_at, r0.due_at) || e.snooze_count !== 3 || !same(e.remind_at, at(vnDate(Date.now() + 24 * H), '08:00'))) fail('3 snoozes')
+    const logs = await api(`/audit_logs?record_id=eq.${r0.id}&field=eq.remind_at`)
+    if (logs.length !== 3) fail(`snooze history ${logs.length}`)
+    await page.getByRole('dialog', { name: r0.title }).getByTestId('reminder-history').getByText('Hoãn nhắc: Thời điểm nhắc').nth(2).waitFor()
+    await page.screenshot({ path: `${SHOTS}/390-snoozed-3x.png`, fullPage: true })
+    // overdue: complete one, cancel another → they leave "Quá hạn"; nothing new is notified afterwards
+    const mk = async (t) => (await api('/reminders', { method: 'POST', body: JSON.stringify({ org_id: org, kind: 'cutoff', title: t,
+      due_at: new Date(Date.now() - 20 * 60e3).toISOString(), remind_at: new Date(Date.now() - 60 * 60e3).toISOString() }) }))[0]
+    const a = await mk(`[TEST] Quá hạn sẽ hoàn thành ${uniq}`), c = await mk(`[TEST] Quá hạn sẽ huỷ ${uniq}`)
+    await rpc('check_my_reminders', { p_org: org })
+    const before = (await rpc('check_my_reminders', { p_org: org })).overdue
+    await page.goto(`${BASE}/reminders?tab=overdue`)
+    await page.getByRole('button', { name: `Hoàn thành: ${a.title}` }).click()
+    await page.getByText('Đã hoàn thành nhắc việc.').waitFor()
+    await page.goto(`${BASE}/reminders?r=${c.id}`)
+    await page.getByRole('dialog', { name: c.title }).getByRole('button', { name: 'Huỷ', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Huỷ nhắc việc' }).getByRole('button', { name: 'Huỷ nhắc việc' }).click()
+    await page.getByText('Đã huỷ nhắc việc.').waitFor()
+    for (let i = 0; i < 3; i++) await rpc('check_my_reminders', { p_org: org })
+    const after = (await rpc('check_my_reminders', { p_org: org })).overdue
+    if (after !== before - 2) fail(`overdue count ${before} → ${after}`)
+    for (const x of [a, c]) {
+      const n = await notifs(x.id)
+      if (n.length !== 1 || n[0].kind !== 'overdue') fail(`notifications after close: ${n.map((y) => y.kind)}`)
+    }
+    if ((await reminder(a.id)).status !== 'done' || (await reminder(c.id)).status !== 'cancelled') fail('status')
+    await page.context().close()
+  }
+  ok('Hoãn 3 lần trên điện thoại: chỉ giờ nhắc đổi, Deadline giữ nguyên, lịch sử 3 lần hoãn; hoàn thành / huỷ việc quá hạn → rời mục Quá hạn, số quá hạn giảm đúng, không thêm thông báo')
+
   console.log('\nALL PHASE 2A ACCEPTANCE CHECKS PASSED')
 } finally {
   await browser.close()

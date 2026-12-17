@@ -5,6 +5,8 @@
 -- Before running on a real project: export public.reminders to CSV.
 begin;
 
+drop trigger if exists booking_units_reminders_unit_removed on public.booking_units;
+drop function if exists public.reminders_unit_removed();
 drop trigger if exists reminders_notify_assignee on public.reminders;
 drop trigger if exists reminders_before_write on public.reminders;
 drop function if exists public.reminders_notify_assignee();
@@ -31,7 +33,7 @@ alter table public.reminders
   drop column kind, drop column unit_id, drop column customer_id, drop column remind_at,
   drop column remind_before_min, drop column source, drop column priority, drop column status,
   drop column snooze_count, drop column snoozed_at, drop column completed_at, drop column completed_by,
-  drop column cancelled_at, drop column cancelled_by, drop column cancel_reason;
+  drop column cancelled_at, drop column cancelled_by, drop column cancel_reason, drop column unit_removed;
 alter table public.reminders alter column due_at drop not null;
 
 alter table public.reminders drop constraint reminders_booking_id_fkey;

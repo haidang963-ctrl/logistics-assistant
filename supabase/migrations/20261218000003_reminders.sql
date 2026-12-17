@@ -4,6 +4,8 @@
 -- * Upgrades the existing (unused) public.reminders table. No Phase 1 table or row is changed.
 -- * Deadline (due_at) and reminder time (remind_at) are separate. Snoozing changes remind_at ONLY.
 -- * Status: open / done / cancelled. "Quá hạn" is derived (open and due_at < now()), never stored.
+-- * Old reminders without a deadline keep due_at NULL ("Chưa thiết lập Deadline", derived, never overdue,
+--   never notified) until someone sets one. New reminders always need a deadline.
 -- * Reminders are never deleted (no DELETE policy).
 -- * Notifications are created by check_my_reminders(), called by the app on open/focus/every 60 s.
 --   A unique key (reminder_id, user_id, kind, trigger_at) makes repeated or concurrent checks harmless.
@@ -32,18 +34,18 @@ alter table public.reminders
   add column completed_by      uuid references public.profiles(id),
   add column cancelled_at      timestamptz,
   add column cancelled_by      uuid references public.profiles(id),
-  add column cancel_reason     text;
+  add column cancel_reason     text,
+  add column unit_removed      text;   -- "Xe 3 · TSTU1234567" when that unit was removed from the booking
 
--- Existing rows (none expected): keep their meaning
+-- Existing rows (none expected): keep their meaning. A missing deadline stays missing:
+-- it is NOT replaced by the creation date (that would wrongly make the reminder overdue).
 update public.reminders set status = case when done then 'done' else 'open' end,
                             completed_at = case when done then updated_at end;
-update public.reminders set due_at = coalesce(due_at, created_at);
 update public.reminders set remind_at = due_at;
 
 alter table public.reminders
-  alter column due_at set not null,
-  alter column remind_at set not null,
-  add constraint reminders_title_not_blank check (btrim(title) <> '');
+  add constraint reminders_title_not_blank check (btrim(title) <> ''),
+  add constraint reminders_remind_needs_deadline check (due_at is not null or remind_at is null);
 drop index if exists public.reminders_org_id_done_due_at_idx;
 alter table public.reminders drop column done;
 
@@ -75,6 +77,11 @@ begin
     new.org_id := old.org_id;
     new.created_at := old.created_at;
     new.created_by := old.created_by;
+  end if;
+  -- Deadline: required for every new reminder; an old reminder without one keeps it empty until it is set,
+  -- and once set it cannot be cleared again.
+  if new.due_at is null and (tg_op = 'INSERT' or old.due_at is not null) then
+    raise exception 'Cần nhập Deadline.' using errcode = '23514';
   end if;
   new.remind_at := coalesce(new.remind_at, new.due_at);
 
@@ -108,6 +115,13 @@ begin
     new.completed_at := old.completed_at;  new.completed_by := old.completed_by;
     new.cancelled_at := old.cancelled_at;  new.cancelled_by := old.cancelled_by;
   end if;
+  if tg_op = 'INSERT' then
+    new.unit_removed := null;
+  elsif new.unit_id is not null and new.unit_id is distinct from old.unit_id then
+    new.unit_removed := null;   -- linked to a unit again
+  elsif current_setting('app.unit_removing', true) is distinct from 'on' then
+    new.unit_removed := old.unit_removed;  -- only reminders_unit_removed() writes it
+  end if;
   if tg_op = 'UPDATE' and (new.snooze_count is distinct from old.snooze_count or new.snoozed_at is distinct from old.snoozed_at)
      and current_setting('app.snoozing', true) is distinct from 'on' then
     new.snooze_count := old.snooze_count;  -- only snooze_reminder() may change these
@@ -118,6 +132,21 @@ end $$;
 
 create trigger reminders_before_write before insert or update on public.reminders
 for each row execute function public.reminders_before_write();
+
+-- A unit removed from its booking: the reminder stays (now on the whole booking) but remembers which unit it
+-- was for, so nobody mistakes it for a reminder about another unit. Security definer: the person editing the
+-- booking may not be allowed to edit someone else's reminder, but this note must always be written.
+create function public.reminders_unit_removed() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  perform set_config('app.unit_removing', 'on', true);
+  update reminders set unit_removed = 'Xe ' || old.seq || coalesce(' · ' || old.container_no, '')
+  where unit_id = old.id;
+  perform set_config('app.unit_removing', 'off', true);
+  return old;
+end $$;
+create trigger booking_units_reminders_unit_removed before delete on public.booking_units
+for each row execute function public.reminders_unit_removed();
 
 -- ---------- 3. reminders: RLS (replace the generic Phase 0 write policies) ------
 
@@ -167,7 +196,7 @@ grant update (read_at) on public.notifications to authenticated;
 
 create function public.reminder_kind_label(p_kind text) returns text language sql immutable as $$
   select case p_kind
-    when 'book_truck' then 'Đặt xe' when 'confirm_supplier' then 'Xác nhận nhà vận tải'
+    when 'book_truck' then 'Đặt xe' when 'confirm_supplier' then 'Xác nhận nhà vận tải / tài xế'
     when 'cutoff' then 'Cut-off' when 'stuffing' then 'Hạn đóng hàng' when 'container_drop' then 'Hạn hạ container'
     when 'empty_return' then 'Hạn trả container rỗng' when 'delivery' then 'Hạn giao hàng'
     when 'free_time' then 'Hết miễn phí neo container' else 'Nhắc việc' end
@@ -196,7 +225,7 @@ begin
     -- reminder time reached (only while the deadline has not passed yet: otherwise "overdue" says it all)
     select m.id, 'remind'::text as kind, m.remind_at as trigger_at,
            'Nhắc việc: ' || m.title as title, 'Deadline ' || vn_time(m.due_at) as body
-    from mine m where m.remind_at <= now() and m.due_at > now()
+    from mine m where m.remind_at <= now() and m.due_at > now()   -- no deadline: never notified
     union all
     select m.id, 'overdue', m.due_at, 'Quá hạn: ' || m.title, 'Deadline ' || vn_time(m.due_at)
     from mine m where m.due_at <= now()
@@ -223,6 +252,9 @@ declare v reminders;
 begin
   if p_until is null or p_until <= now() then
     raise exception 'Giờ nhắc lại phải ở tương lai.' using errcode = '22023';
+  end if;
+  if exists (select 1 from reminders where id = p_id and due_at is null) then
+    raise exception 'Nhắc việc chưa có Deadline: hãy đặt Deadline trước khi hoãn.' using errcode = '22023';
   end if;
   perform set_config('app.snoozing', 'on', true);
   update reminders set remind_at = p_until, snooze_count = snooze_count + 1, snoozed_at = now()
@@ -262,7 +294,7 @@ begin
      and (tg_op = 'INSERT' or new.assigned_to is distinct from old.assigned_to) then
     insert into notifications (org_id, user_id, reminder_id, kind, trigger_at, title, body)
     values (new.org_id, new.assigned_to, new.id, 'assigned', new.updated_at,
-            'Bạn được giao: ' || new.title, 'Deadline ' || vn_time(new.due_at))
+            'Bạn được giao: ' || new.title, coalesce('Deadline ' || vn_time(new.due_at), 'Chưa thiết lập Deadline'))
     on conflict on constraint notifications_once do nothing;
   end if;
   return null;
@@ -314,5 +346,6 @@ grant execute on function public.snooze_reminder(uuid, integer, timestamptz) to 
 revoke execute on function public.set_reminder_status(uuid, integer, text, text) from public, anon;
 grant execute on function public.set_reminder_status(uuid, integer, text, text) to authenticated;
 revoke execute on function public.reminders_notify_assignee() from public, anon, authenticated;
+revoke execute on function public.reminders_unit_removed() from public, anon, authenticated;
 
 commit;

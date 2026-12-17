@@ -6,7 +6,7 @@ export type Reminder = ReminderRow
 
 export const KIND_LABEL: Record<ReminderKind, string> = {
   book_truck: 'Đặt xe',
-  confirm_supplier: 'Xác nhận nhà vận tải',
+  confirm_supplier: 'Xác nhận nhà vận tải / tài xế',
   cutoff: 'Cut-off',
   stuffing: 'Hạn đóng hàng',
   container_drop: 'Hạn hạ container',
@@ -36,24 +36,32 @@ export function beforeLabel(min: number | null): string {
   return BEFORE_OPTIONS.find((o) => o.min === min)?.label ?? `${min} phút`
 }
 
-export type Tab = 'today' | 'tomorrow' | 'upcoming' | 'overdue' | 'done' | 'cancelled'
+export type Tab = 'today' | 'tomorrow' | 'upcoming' | 'overdue' | 'nodeadline' | 'done' | 'cancelled'
 export const TABS: { value: Tab; label: string }[] = [
   { value: 'today', label: 'Hôm nay' },
   { value: 'tomorrow', label: 'Ngày mai' },
   { value: 'upcoming', label: 'Sắp tới' },
   { value: 'overdue', label: 'Quá hạn' },
+  { value: 'nodeadline', label: 'Chưa thiết lập Deadline' }, // only old reminders; tab shown only when not empty
   { value: 'done', label: 'Đã hoàn thành' },
   { value: 'cancelled', label: 'Đã huỷ' },
 ]
 
 /** "Quá hạn" is computed, never stored: not completed and the deadline has passed */
 export const isOverdue = (r: Pick<Reminder, 'status' | 'due_at'>, now = Date.now()) =>
-  r.status === 'open' && Date.parse(r.due_at) < now
+  r.status === 'open' && r.due_at !== null && Date.parse(r.due_at) < now
+
+/** Deadline for display: old reminders may have none */
+export const NO_DEADLINE = 'Chưa thiết lập Deadline'
+
+/** Old reminder (from before Phase 2) that never had a deadline: never overdue, never notified, until one is set */
+export const noDeadline = (r: Pick<Reminder, 'status' | 'due_at'>) => r.status === 'open' && r.due_at === null
 
 /** Every reminder belongs to exactly one tab (days in Vietnam time) */
 export function tabOf(r: Pick<Reminder, 'status' | 'due_at' | 'remind_at'>, now = Date.now()): Tab {
   if (r.status === 'done') return 'done'
   if (r.status === 'cancelled') return 'cancelled'
+  if (r.due_at === null || r.remind_at === null) return 'nodeadline'
   if (isOverdue(r, now)) return 'overdue'
   const today = new Date(now + 7 * 3600_000).toISOString().slice(0, 10) // Vietnam date (UTC+7, no DST)
   const remind = Date.parse(r.remind_at)
@@ -64,7 +72,7 @@ export function tabOf(r: Pick<Reminder, 'status' | 'due_at' | 'remind_at'>, now 
 
 /** Snoozed and the new reminder time is still ahead */
 export const isSnoozed = (r: Reminder, now = Date.now()) =>
-  r.status === 'open' && r.snooze_count > 0 && Date.parse(r.remind_at) > now
+  r.status === 'open' && r.snooze_count > 0 && r.remind_at !== null && Date.parse(r.remind_at) > now
 
 export const remindAtFrom = (dueIso: string, beforeMin: number) => new Date(Date.parse(dueIso) - beforeMin * 60_000).toISOString()
 
@@ -111,7 +119,7 @@ export function inNext7Days(r: Pick<Reminder, 'status' | 'due_at' | 'remind_at'>
   const t = tabOf(r, now)
   if (t !== 'tomorrow' && t !== 'upcoming') return false
   const today = new Date(now + 7 * 3600_000).toISOString().slice(0, 10)
-  return Date.parse(r.remind_at) < Date.parse(vnDayStart(addDays(today, 8)))
+  return Date.parse(r.remind_at!) < Date.parse(vnDayStart(addDays(today, 8)))
 }
 
 export async function loadBookingReminders(bookingId: string): Promise<ReminderItem[]> {
@@ -136,7 +144,8 @@ export const draftOf = (r: Reminder): ReminderDraft => ({
 })
 
 export async function createReminder(orgId: string, d: ReminderDraft): Promise<Reminder> {
-  const { data, error } = await supabase.from('reminders').insert({ ...d, org_id: orgId }).select().single()
+  if (!d.due_at) throw new Error('Cần nhập Deadline.')
+  const { data, error } = await supabase.from('reminders').insert({ ...d, due_at: d.due_at, org_id: orgId }).select().single()
   if (error) throw error
   return data
 }
@@ -189,6 +198,7 @@ export function linkText(r: ReminderItem): string {
   const parts: string[] = []
   if (r.bookings) parts.push(r.bookings.booking_code)
   if (r.booking_units) parts.push(`Xe ${r.booking_units.seq}${r.booking_units.container_no ? ` · ${r.booking_units.container_no}` : ''}`)
+  else if (r.unit_removed) parts.push(`${r.unit_removed} (đã xoá khỏi booking)`)
   return parts.join(' · ')
 }
 export const customerText = (r: ReminderItem) => r.customers?.name ?? r.bookings?.customer_name ?? ''
@@ -199,6 +209,7 @@ export const customerText = (r: ReminderItem) => r.customers?.name ?? r.bookings
  * A hand-picked or snoozed time is kept as is, unless it would now fall after the new deadline.
  */
 export function remindAfterDeadlineChange(r: Pick<Reminder, 'due_at' | 'remind_at' | 'remind_before_min'>, newDue: string): string {
+  if (r.due_at === null || r.remind_at === null) return remindAtFrom(newDue, r.remind_before_min ?? 0)
   const relative = r.remind_before_min !== null && remindAtFrom(r.due_at, r.remind_before_min) === new Date(r.remind_at).toISOString()
   if (relative) return remindAtFrom(newDue, r.remind_before_min!)
   if (Date.parse(r.remind_at) <= Date.parse(newDue)) return r.remind_at

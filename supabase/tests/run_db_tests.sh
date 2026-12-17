@@ -11,10 +11,14 @@ PSQL="sudo -u postgres psql -q -v ON_ERROR_STOP=1 -X"
 fresh() { sudo -u postgres dropdb --if-exists "$1" >/dev/null 2>&1; sudo -u postgres createdb "$1"; }
 
 fresh la_dbtest
-cat tests/supabase_stub.sql migrations/*.sql tests/rls_and_booking_test.sql | $PSQL -d la_dbtest | grep -E "PASSED|ERROR" || true
+OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/rls_and_booking_test.sql | $PSQL -d la_dbtest 2>&1 || true)
+echo "$OUT" | grep -E "PASSED|ERROR" || true
+echo "$OUT" | grep -q "ALL DATABASE TESTS PASSED" || { echo "Phase 1 database test FAILED"; exit 1; }
 
 fresh la_dbtest
-cat tests/supabase_stub.sql migrations/*.sql tests/reminders_test.sql | $PSQL -d la_dbtest | grep -E "✓|PASSED|ERROR" || true
+OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/reminders_test.sql | $PSQL -d la_dbtest 2>&1 || true)
+echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
+echo "$OUT" | grep -q "ALL REMINDER DATABASE TESTS PASSED" || { echo "Reminder database test FAILED"; exit 1; }
 
 fresh la_dbtest
 cat tests/supabase_stub.sql migrations/20261217000001_foundation.sql migrations/20261217000002_booking_save.sql \
@@ -27,6 +31,8 @@ $PSQL -d la_dbtest -f migrations/20261218000003_reminders.sql
 [ "$(snap)" = "$before" ] || { echo "Phase 1 data changed by migration"; exit 1; }
 $PSQL -At -d la_dbtest -c "select string_agg(title || ':' || status, ',' order by title) from reminders" | grep -qx "Cũ chưa xong:open,Cũ đã xong:done" \
   || { echo "old reminders not converted"; exit 1; }
+$PSQL -At -d la_dbtest -c "select due_at is null and remind_at is null from reminders where title = 'Cũ chưa xong'" | grep -qx t \
+  || { echo "old reminder without deadline got a made-up deadline"; exit 1; }
 $PSQL -d la_dbtest -f rollback/20261218000003_reminders_down.sql
 [ "$(snap)" = "$before" ] || { echo "Phase 1 data changed by rollback"; exit 1; }
 $PSQL -At -d la_dbtest -c "select string_agg(title || ':' || done, ',' order by title) from reminders" | grep -qx "Cũ chưa xong:false,Cũ đã xong:true" \

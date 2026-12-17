@@ -587,3 +587,4 @@ body.kb-open .fab { display: none; }
   padding: 10px var(--sp-4); background: #eff6ff; color: var(--navy); border-bottom: 1px solid var(--line); font-size: 14px; }
 .more-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 12px var(--sp-4); flex-wrap: wrap; }
 @media (max-width: 760px) { .more-row .btn { flex: 1; } }
+.rb-nodeadline { background: #fef3c7; color: #92400e; }

@@ -310,7 +310,7 @@ function BookingReminders({ items, showClosed, onToggle, onOpen }: {
   items: ReminderItem[]; showClosed: boolean; onToggle: () => void; onOpen: (id: string) => void
 }) {
   const open = items.filter((r) => r.status === 'open')
-    .sort((a, z) => Number(isOverdue(z)) - Number(isOverdue(a)) || a.remind_at.localeCompare(z.remind_at))
+    .sort((a, z) => Number(isOverdue(z)) - Number(isOverdue(a)) || (a.remind_at ?? '').localeCompare(z.remind_at ?? ''))
   const closed = items.filter((r) => r.status !== 'open')
   if (!items.length) return <EmptyState icon="clock" title="Chưa có nhắc việc" />
   const row = (r: ReminderItem) => (
@@ -318,7 +318,7 @@ function BookingReminders({ items, showClosed, onToggle, onOpen }: {
       <button className={`list-item r-mini ${isOverdue(r) ? 'is-overdue' : ''}`} onClick={() => onOpen(r.id)}>
         <span className="li-top"><span className="li-title">{r.title}</span><ReminderBadges r={r} /></span>
         <span className="li-line"><span className="kind-tag">{KIND_SHORT[r.kind]}</span>
-          <span>Nhắc {fmtDateTime(r.remind_at)} · <span className={isOverdue(r) ? 'danger-text' : ''}>Deadline {fmtDateTime(r.due_at)}</span>
+          <span>{r.due_at ? <>Nhắc {fmtDateTime(r.remind_at)} · <span className={isOverdue(r) ? 'danger-text' : ''}>Deadline {fmtDateTime(r.due_at)}</span></> : 'Chưa thiết lập Deadline'}
             {r.booking_units && ` · Xe ${r.booking_units.seq}`}</span></span>
       </button>
     </li>

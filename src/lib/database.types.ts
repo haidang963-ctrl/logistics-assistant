@@ -107,8 +107,8 @@ export type ReminderRow = Audit & {
   booking_id: string | null
   unit_id: string | null
   customer_id: string | null
-  due_at: string
-  remind_at: string
+  due_at: string | null  // null only for old reminders converted from Phase 0 ("Chưa thiết lập Deadline")
+  remind_at: string | null
   remind_before_min: number | null
   source: ReminderSource
   priority: ReminderPriority
@@ -120,6 +120,7 @@ export type ReminderRow = Audit & {
   cancelled_at: string | null
   cancelled_by: string | null
   cancel_reason: string | null
+  unit_removed: string | null  // "Xe 3 · TSTU…" when its unit was removed from the booking (set by the server)
   assigned_to: string | null
 }
 

@@ -11,7 +11,7 @@ import { useNotifications } from '../lib/notifications'
 import {
   KIND_LABEL, PRIORITY_LABEL, draftOf, SOURCE_LABEL, STATUS_TEXT, beforeLabel, customerText, getReminder, getReminderHistory, isOverdue,
   isSnoozed, linkText, loadMembers, remindAfterDeadlineChange, setReminderStatus, snoozeReminder, updateReminder, type Member, type Reminder,
-  type ReminderItem,
+  type ReminderItem, NO_DEADLINE, noDeadline,
 } from '../lib/reminders'
 import { errorText, supabase } from '../lib/supabase'
 import { addDays, fmtDateTime, vnToday } from '../lib/time'
@@ -29,6 +29,7 @@ export function ReminderBadges({ r }: { r: Reminder }) {
     <span className="r-badges">
       {r.status !== 'open' && <span className={`rb rb-${r.status}`}>{STATUS_TEXT[r.status]}</span>}
       {isOverdue(r) && <span className="rb rb-overdue">Quá hạn</span>}
+      {noDeadline(r) && <span className="rb rb-nodeadline">{NO_DEADLINE}</span>}
       {isSnoozed(r) && <span className="rb rb-snoozed">Đã hoãn đến {fmtDateTime(r.remind_at)}</span>}
       {r.priority === 'high' && r.status === 'open' && <span className="rb rb-high">Ưu tiên cao</span>}
     </span>
@@ -57,7 +58,7 @@ export function useComplete(after: () => void) {
 const FIELD: Record<string, string> = {
   title: 'Tiêu đề', kind: 'Loại', notes: 'Nội dung', due_at: 'Deadline', remind_at: 'Thời điểm nhắc', status: 'Trạng thái',
   priority: 'Ưu tiên', assigned_to: 'Người phụ trách', booking_id: 'Booking', unit_id: 'Xe/container', customer_id: 'Khách hàng',
-  cancel_reason: 'Lý do huỷ',
+  cancel_reason: 'Lý do huỷ', unit_removed: 'Xe đã bị xoá khỏi booking',
 }
 
 export default function ReminderDetail({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
@@ -125,7 +126,7 @@ export default function ReminderDetail({ id, onClose, onChanged }: { id: string;
       onCancel={(reason) => act(() => setReminderStatus(r, 'cancelled', reason), 'Đã huỷ nhắc việc.')} />
 
   const allowed = canAct(r)
-  const timeChanged = linkedTime && Date.parse(linkedTime) !== Date.parse(r.due_at)
+  const timeChanged = linkedTime && r.due_at !== null && Date.parse(linkedTime) !== Date.parse(r.due_at)
   const snoozeIds = new Set(history.filter((h) => h.field === 'snooze_count').map((h) => h.changed_at))
   const rows = history.filter((h) => h.action === 'INSERT' || (h.field && h.field in FIELD))
 
@@ -134,7 +135,7 @@ export default function ReminderDetail({ id, onClose, onChanged }: { id: string;
       footer={allowed ? (r.status === 'open' ? (
         <div className="r-actions">
           <button className="btn btn-primary" onClick={() => complete(r)} disabled={busy}><Icon name="check" size={16} /> Hoàn thành</button>
-          <button className="btn" onClick={() => setMode('snooze')} disabled={busy}><Icon name="snooze" size={16} /> Hoãn</button>
+          {r.due_at !== null && <button className="btn" onClick={() => setMode('snooze')} disabled={busy}><Icon name="snooze" size={16} /> Hoãn</button>}
           <button className="btn" onClick={() => setMode('edit')} disabled={busy}><Icon name="edit" size={16} /> Sửa</button>
           <button className="btn btn-danger" onClick={() => setMode('cancel')} disabled={busy}>Huỷ</button>
         </div>
@@ -143,6 +144,18 @@ export default function ReminderDetail({ id, onClose, onChanged }: { id: string;
       )) : <span className="muted small">Bạn chỉ xem được nhắc việc này (không phải người tạo hoặc người phụ trách).</span>}>
       <div className="r-detail">
         <ReminderBadges r={r} />
+        {r.unit_removed && !r.unit_id && (
+          <div className="status-note warn" role="status" data-testid="unit-removed-note">
+            <Icon name="alert" size={16} />
+            <span>Nhắc việc này được tạo cho <strong>{r.unit_removed}</strong>, nhưng xe này đã bị xoá khỏi booking. Nhắc việc vẫn được giữ và nay thuộc cả booking. {allowed && r.status === 'open' ? 'Bấm "Sửa" để chọn lại xe nếu cần.' : ''}</span>
+          </div>
+        )}
+        {noDeadline(r) && (
+          <div className="status-note" role="status" data-testid="no-deadline-note">
+            <Icon name="alert" size={16} />
+            <span>Nhắc việc cũ này chưa có Deadline nên không bị tính quá hạn và chưa được nhắc. {allowed ? 'Bấm "Sửa" để đặt Deadline.' : ''}</span>
+          </div>
+        )}
         {timeChanged && (
           <div className="status-note warn" role="status">
             <Icon name="alert" size={16} />
@@ -157,8 +170,8 @@ export default function ReminderDetail({ id, onClose, onChanged }: { id: string;
         <InfoGrid items={[
           { label: 'Loại', value: KIND_LABEL[r.kind] },
           { label: 'Trạng thái', value: isOverdue(r) ? 'Chưa hoàn thành · Quá hạn' : STATUS_TEXT[r.status] },
-          { label: 'Deadline', value: <strong className={isOverdue(r) ? 'danger-text' : ''}>{fmtDateTime(r.due_at)}</strong> },
-          { label: 'Thời điểm nhắc', value: `${fmtDateTime(r.remind_at)}${r.remind_before_min !== null && !r.snooze_count ? ` (trước ${beforeLabel(r.remind_before_min).toLowerCase()})` : ''}` },
+          { label: 'Deadline', value: r.due_at ? <strong className={isOverdue(r) ? 'danger-text' : ''}>{fmtDateTime(r.due_at)}</strong> : <span className="muted">{NO_DEADLINE}</span> },
+          { label: 'Thời điểm nhắc', value: r.remind_at === null ? '' : `${fmtDateTime(r.remind_at)}${r.remind_before_min !== null && !r.snooze_count ? ` (trước ${beforeLabel(r.remind_before_min).toLowerCase()})` : ''}` },
           { label: 'Booking / xe', value: r.booking_id ? <Link to={`/bookings/${r.booking_id}`} onClick={onClose}>{linkText(r)}</Link> : '' },
           { label: 'Khách hàng', value: customerText(r) },
           { label: 'Người phụ trách', value: name(r.assigned_to) },
@@ -214,7 +227,7 @@ function SnoozeDialog({ r, busy, onClose, onSnooze }: { r: Reminder; busy: boole
     { label: '3 giờ', at: new Date(now + 3 * 3600_000).toISOString() },
     { label: '8:00 sáng mai', at: new Date(`${addDays(vnToday(), 1)}T08:00:00+07:00`).toISOString() },
   ]
-  const choose = (at: string) => (Date.parse(at) > Date.parse(r.due_at) ? setPending(at) : onSnooze(at))
+  const choose = (at: string) => (r.due_at && Date.parse(at) > Date.parse(r.due_at) ? setPending(at) : onSnooze(at))
   return (
     <Dialog title="Hoãn nhắc việc" onClose={() => !busy && onClose()}
       footer={<button type="button" className="btn" onClick={onClose} disabled={busy}>Đóng</button>}>

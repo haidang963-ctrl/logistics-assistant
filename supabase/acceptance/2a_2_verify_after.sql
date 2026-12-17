@@ -48,10 +48,18 @@ begin
          or r.title is distinct from b.title or r.booking_id is distinct from b.booking_id
          or r.notes is distinct from b.notes or r.assigned_to is distinct from b.assigned_to
          or (b.due_at is not null and r.due_at <> b.due_at)$q$ into changed;
-    execute 'select count(*) from la_backup_2a.reminders where due_at is null' into x;
     insert into la_check (item, result, detail) values ('Nhắc việc cũ chuyển đúng (xong → Đã hoàn thành, chưa xong → Chưa hoàn thành)',
-      case when changed = 0 then 'PASS' else 'FAIL' end,
-      format('%s dòng sai; %s nhắc việc cũ không có hạn → Deadline = ngày tạo (sẽ hiện Quá hạn nếu chưa xong)', changed, x));
+      case when changed = 0 then 'PASS' else 'FAIL' end, format('%s dòng sai', changed));
+    execute $q$select count(*) from la_backup_2a.reminders where due_at is null$q$ into x;
+    execute $q$select count(*) from la_backup_2a.reminders b join public.reminders r using (id)
+      where b.due_at is null and (r.due_at is not null or r.remind_at is not null
+        or exists (select 1 from public.notifications n where n.reminder_id = r.id and n.kind in ('remind', 'overdue')))$q$ into lost;
+    insert into la_check (item, result, detail) values ('Nhắc việc cũ không có hạn → "Chưa thiết lập Deadline" (không bị gán ngày tạo, không quá hạn, không thông báo)',
+      case when lost = 0 then 'PASS' else 'FAIL' end, format('%s nhắc việc không có hạn, %s bị gán Deadline hoặc có thông báo', x, lost));
+    select count(*) into x from information_schema.columns
+      where table_schema = 'public' and table_name = 'reminders' and column_name = 'due_at' and is_nullable = 'YES';
+    insert into la_check (item, result, detail) values ('Đúng bản migration 0003 mới nhất (cho phép nhắc việc cũ chưa có Deadline)',
+      case when x = 1 then 'PASS' else 'FAIL' end, case when x = 1 then 'OK' else 'Đang chạy bản 0003 cũ: báo Claude' end);
     execute $q$select count(*) from (select 1 from public.notifications group by reminder_id, user_id, kind, trigger_at having count(*) > 1) d$q$ into dup;
     insert into la_check (item, result, detail) values ('Không có thông báo trùng', case when dup = 0 then 'PASS' else 'FAIL' end, format('%s nhóm trùng', dup));
   else
@@ -78,8 +86,8 @@ begin
       where table_schema = 'public' and table_name = 'notifications' and grantee = 'authenticated' and privilege_type = 'UPDATE' and column_name <> 'read_at';
     insert into la_check (item, result, detail) values ('Thông báo: người dùng chỉ sửa được read_at', case when x = 0 then 'PASS' else 'FAIL' end, format('%s cột khác', x));
     select count(*) into x from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'public' and p.proname in ('check_my_reminders', 'snooze_reminder', 'set_reminder_status', 'reminders_before_write', 'reminders_notify_assignee');
-    insert into la_check (item, result, detail) values ('Đủ 5 hàm Phase 2A', case when x = 5 then 'PASS' else 'FAIL' end, format('%s / 5', x));
+      where n.nspname = 'public' and p.proname in ('check_my_reminders', 'snooze_reminder', 'set_reminder_status', 'reminders_before_write', 'reminders_notify_assignee', 'reminders_unit_removed');
+    insert into la_check (item, result, detail) values ('Đủ 6 hàm Phase 2A', case when x = 6 then 'PASS' else 'FAIL' end, format('%s / 6', x));
   end if;
 end $$;
 

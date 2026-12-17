@@ -50,4 +50,11 @@ describe('reminder tabs (Vietnam days)', () => {
     // kept time would be after an earlier new deadline: fall back to "nhắc trước"
     expect(remindAfterDeadlineChange({ due_at: due, remind_at: '2026-12-20T07:00:00.000Z', remind_before_min: 120 }, '2026-12-19T08:00:00.000Z')).toBe('2026-12-19T06:00:00.000Z')
   })
+  it('old reminder without deadline: own tab, never overdue', () => {
+    const old = { status: 'open' as const, due_at: null, remind_at: null }
+    expect(tabOf(old, NOW)).toBe('nodeadline')
+    expect(isOverdue(old, NOW)).toBe(false)
+    expect(inNext7Days(old, NOW)).toBe(false)
+    expect(tabOf({ ...old, status: 'done' }, NOW)).toBe('done')
+  })
 })

@@ -1,110 +1,232 @@
-# Phase 2A — Hướng dẫn nghiệm thu trên Supabase DEV
+# Phase 2A — Nghiệm thu: kết quả local và hướng dẫn chạy trên Supabase DEV
 
-Tài liệu này dành cho chủ dự án (Dang). Môi trường làm việc của Claude không truy cập được `*.supabase.co`,
-nên các bước trên DEV do bạn chạy trong Supabase Dashboard. Mọi script đã được chạy thử trên database local
-(có dữ liệu Phase 1), kể cả rollback và chạy lại.
+Cập nhật 17/12/2026 (vòng rà soát nghiệp vụ thứ 2). Người chạy trên DEV: Dang.
+Môi trường làm việc của Claude không truy cập được `*.supabase.co`. Vì vậy mọi bước trên DEV do bạn chạy trong Supabase Dashboard.
 
-**Không làm gì trên Production.** Hiện chưa có project Production. Khi có, cũng không chạy các bước dưới đây trên đó nếu chưa duyệt riêng.
-
-Thứ tự: (1) xác nhận đúng DEV → (2) sao lưu → (3) chụp dữ liệu → (4) chạy migration → (5) kiểm tra PASS/FAIL → (6) thử app trên iPhone và laptop → (7) dọn bản chụp.
+**Không làm gì trên Production.** Không chạy bất kỳ bước nào trên một project chưa được xác nhận đúng là DEV (xem mục 3.1).
+Tài khoản Supabase của bạn có project HUESA SMART FARM. **Không chạy gì trong project đó.**
 
 ---
 
-## 1. Xác nhận đúng project DEV
+## 1. Tổng hợp trạng thái
 
-1. Mở https://supabase.com/dashboard. Trong danh sách project, chọn project DEV (nên đặt tên có chữ `dev`, ví dụ `logistics-assistant-dev`).
-2. Ghi lại **Project ref**: là đoạn mã trong địa chỉ trình duyệt `supabase.com/dashboard/project/<ref>`, cũng có ở *Project Settings → General*.
-3. Mở file `.env.development.local` trên laptop. Dòng `VITE_SUPABASE_URL` phải là `https://<ref>.supabase.co` với **cùng ref**, và `VITE_APP_ENV=development`.
-4. Chạy app (`npm run dev`). Cạnh logo phải có nhãn vàng **development**. Bản Production không có nhãn này.
-5. Nếu tổ chức Supabase có nhiều project: kiểm tra lại tên và ref ở góc trên bên trái của SQL Editor trước **mỗi** lần bấm Run.
+| Nhóm | PASS trên local | PASS trên Supabase DEV |
+|---|---|---|
+| Migration 0003 + rollback + chạy lại, dữ liệu Phase 1 giữ nguyên | ✅ | ⏳ chưa chạy |
+| Nhắc việc cũ không có Deadline giữ nguyên, không bị coi là quá hạn | ✅ | ⏳ |
+| RLS, phân quyền, không xoá được nhắc việc, khách ẩn danh không truy cập được | ✅ | ⏳ (script mục 3.5 kiểm tra) |
+| Chống trùng thông báo (12 lần kiểm tra cùng lúc, 2 máy mở lại cùng lúc) | ✅ | ⏳ |
+| 9 loại nhắc việc, cấp booking và cấp từng xe | ✅ | ⏳ (mục 3.6) |
+| Giờ vận chuyển / giờ xe đổi, đổi Deadline, hoãn nhiều lần, hoàn thành, huỷ | ✅ | ⏳ |
+| iPhone ↔ laptop (đồng bộ, sửa trùng bị từ chối) | ✅ (giả lập 2 trình duyệt) | ⏳ (thiết bị thật) |
+| Giờ Việt Nam khi máy để múi giờ khác | ✅ | ⏳ |
+| Trên 300 việc đã hoàn thành / đã huỷ | ✅ (648 / 620 việc) | ⏳ |
+| Test Phase 1 (smoke, polish, phase1-final, responsive) | ✅ | ⏳ |
 
-Nếu chưa có project DEV: tạo project mới (gói Free, region Singapore). Chạy lần lượt `supabase/migrations/20261217000001_foundation.sql` và `20261217000002_booking_save.sql`, tạo tài khoản như hướng dẫn trong README, nhập vài booking `[TEST]`. Sau đó làm tiếp từ bước 2, để kiểm tra luôn việc migration không làm hỏng dữ liệu có sẵn.
+Khi chạy xong trên DEV, bạn điền cột cuối. Mình sẽ cập nhật tài liệu này theo kết quả bạn gửi.
 
-## 2. Sao lưu trước khi chạy migration
+### 1.1 Đã PASS trên local
 
-Gói Free của Supabase **không có** bản sao lưu hằng ngày để tải về hoặc khôi phục từ Dashboard. Supabase khuyên tự xuất dữ liệu bằng CLI. Vì vậy cần tự sao lưu.
+Môi trường local gồm PostgreSQL 16 + PostgREST và app thật chạy trên Chrome. Trình duyệt được đặt tiếng Anh và giờ Mỹ/Nhật để bắt lỗi múi giờ.
 
-**Cách A (khuyên dùng): tải bản dump về máy.**
-1. Cài PostgreSQL client bản 17 cho Windows, chỉ cần phần *Command Line Tools*.
-2. Trong Dashboard, bấm **Connect**. Copy chuỗi **Session pooler** (cổng 5432) và thay `[YOUR-PASSWORD]` bằng mật khẩu database. Nếu quên mật khẩu, đặt lại ở *Database Settings*.
-3. Trong PowerShell:
+**Database** (`supabase/tests/run_db_tests.sh`)
+- Test Phase 1.
+- 12 phần test nhắc việc:
+  - tạo mới;
+  - chặn liên kết sang tổ chức khác;
+  - RLS theo vai trò;
+  - giao việc;
+  - chống trùng;
+  - hoãn (kể cả 3 lần liên tiếp);
+  - hoàn thành / huỷ / mở lại;
+  - thông báo riêng tư;
+  - nhắc việc cũ không Deadline;
+  - cấp booking / cấp xe / xe bị xoá khỏi booking;
+  - khách ẩn danh.
+- Chạy vòng migration → rollback → migration trên dữ liệu Phase 1 có sẵn: dữ liệu Phase 1 giống hệt từng byte.
+- Script nghiệm thu DEV (mục 3) đã chạy thử cả 3 lượt: sau migration, sau rollback, sau khi chạy lại. Tất cả PASS.
+
+**Giao diện và nghiệp vụ** (`e2e/acceptance-2a.mjs`, 11 bước)
+1. Tạo đủ 9 loại trên giao diện, kiểm tra từng trường trong database: loại, booking, xe, khách hàng, người phụ trách, nguồn Deadline, Deadline, thời điểm nhắc.
+2. Người phụ trách:
+   - nhân viên thấy việc được giao ở "Của tôi";
+   - nhân viên nhận đúng 1 thông báo giao việc.
+3. Deadline và Thời điểm nhắc độc lập:
+   - sửa riêng Deadline thì giữ giờ nhắc tự chọn;
+   - sửa riêng giờ nhắc thì giữ Deadline;
+   - hoãn chỉ đổi giờ nhắc;
+   - đổi giờ xe thì Deadline không tự đổi, có nút "Cập nhật theo giờ mới", và nút này giữ giờ đã hoãn.
+4. Việc quá hạn:
+   - 2 máy mở lại 3 lần + kiểm tra lặp → đúng 1 thông báo;
+   - đã đọc thông báo hay đã hoãn thì việc vẫn ở mục Quá hạn, chấm đỏ vẫn còn.
+5. Trên 300 việc đã xong / đã huỷ:
+   - số trên tab là tổng thật;
+   - mỗi trang 50 việc;
+   - lọc trên toàn bộ dữ liệu.
+6. Múi giờ: điện thoại để giờ Mỹ nhập 08:00 thì lưu đúng; laptop để giờ Nhật vẫn hiện 08:00 giờ Việt Nam.
+7. Hai thiết bị:
+   - lưu từ bản cũ bị từ chối, không ghi đè;
+   - hoàn thành trên điện thoại thì laptop tự cập nhật.
+8. "Sắp tới (7 ngày)" mở đúng danh sách, đúng con số.
+9. Nhắc việc cũ không Deadline:
+   - nằm ở mục riêng;
+   - không quá hạn, không thông báo, không hoãn được;
+   - đặt Deadline sau thì thành nhắc việc bình thường.
+10. Đổi giờ vận chuyển:
+    - nhắc "Đặt xe" không tự đổi, có nút cập nhật;
+    - nhắc việc của Xe 1 không bị ảnh hưởng;
+    - xoá Xe 2 khỏi booking thì nhắc việc của Xe 2 vẫn còn và ghi rõ "Xe 2 · số container (đã xoá khỏi booking)".
+11. Hoãn 3 lần trên điện thoại:
+    - Deadline giữ nguyên, có 3 dòng lịch sử;
+    - hoàn thành hoặc huỷ việc quá hạn thì việc rời mục Quá hạn, không có thông báo mới.
+
+**Các bộ khác**
+- `e2e/reminders.mjs`: 11 bước.
+- Phase 1: smoke 11, polish 5, phase1-final 8, responsive ở 5 khổ màn hình.
+- Unit test: 30/30, typecheck và build đạt.
+
+### 1.2 Đã PASS trên Supabase DEV
+
+Chưa có mục nào. Chưa có project DEV, và Claude không truy cập được Supabase. Mục 3 hướng dẫn bạn chạy.
+
+### 1.3 Chưa kiểm tra được (cần bạn làm trên DEV hoặc thiết bị thật)
+
+- Chạy migration bằng SQL Editor của Supabase thật (Postgres bản Supabase, quyền và cấu hình mặc định của Supabase).
+- Đăng nhập thật bằng Supabase Auth. Ở local dùng token giả lập.
+- iPhone thật (Safari, bàn phím, vùng tai thỏ, mạng 4G) và laptop Windows thật. Ở local là Chrome giả lập kích thước.
+- Độ trễ mạng thật giữa Việt Nam và máy chủ Singapore.
+- Dữ liệu thật của bạn trên DEV (nếu có), với script so sánh trước/sau.
+
+### 1.4 Việc còn tồn tại
+
+- **Thông báo chỉ hiện khi app đang mở.** App kiểm tra khi mở, khi quay lại và mỗi 60 giây. Push khi app đóng thuộc giai đoạn sau.
+- **Booking chưa có trường riêng** cho cut-off, hạn đóng hàng, hạn trả rỗng, hạn miễn phí neo. Các loại này phải nhập Deadline bằng tay, và lần sau đổi lịch cũng không có nút "Cập nhật theo giờ mới". Đề xuất cho giai đoạn sau: thêm các trường này vào booking (đã ghi trong thiết kế, mục 8).
+- **Tiêu đề tự điền chứa "Xe 3/3".** Nếu sau đó xoá một xe khác, số thứ tự xe đổi theo (Xe 3 thành Xe 2) nhưng tiêu đề đã lưu thì không đổi. Liên kết xe vẫn đúng: dòng "Booking / xe" luôn hiện số xe và số container hiện tại.
+- **"Nhắc trước X" đi theo Deadline khi sửa Deadline.** Có dòng "Sẽ nhắc lúc…" để xem trước. Muốn giữ cố định thì chọn "Tự chọn".
+- Mỗi lần mở trang, danh sách việc chưa hoàn thành tải tối đa 5.000 việc. Với quy mô hiện tại là đủ.
+- Số trên Tổng quan và chấm đỏ chỉ tính việc "của tôi".
+
+## 2. Rà soát 9 loại nhắc việc
+
+| Loại | Cấp nên dùng | Deadline lấy từ | Nhắc trước gợi ý | Kết quả |
+|---|---|---|---|---|
+| Đặt xe | Booking | Chip "Giờ vận chuyển" | 1 ngày | PASS. Đổi giờ vận chuyển thì có cảnh báo và nút cập nhật |
+| Xác nhận nhà vận tải / tài xế | Từng xe | Chip "Giờ lấy hàng xe N" | 2 giờ | PASS. Gắn đúng xe; giao được cho nhân viên |
+| Cut-off | Booking | Nhập tay (booking chưa có trường cut-off) | 1 ngày | PASS |
+| Hạn đóng hàng | Từng xe | Chip "Giờ lấy hàng xe N" | 2 giờ | PASS. Đổi giờ xe thì có cảnh báo; giờ đã hoãn được giữ |
+| Hạn giao hàng | Từng xe | Chip "Giờ giao hàng xe N" | 2 giờ | PASS |
+| Hạn hạ container | Từng xe | Chip "Giờ giao hàng xe N" hoặc nhập tay | 1 ngày | PASS |
+| Hạn trả container rỗng | Từng xe | Nhập tay | Tự chọn hoặc 1 ngày | PASS. Giờ nhắc tự chọn được giữ khi sửa Deadline |
+| Hết miễn phí neo container | Booking hoặc từng xe | Nhập tay | 2 ngày | PASS. Hoãn 3 lần, Deadline giữ nguyên |
+| Khác (phát sinh) | Khách hàng, booking hoặc độc lập | Nhập tay | Tuỳ việc | PASS. Gắn riêng khách hàng được |
+
+**Chống nhầm xe trong cùng booking**
+- Nút chuông ở từng dòng xe tạo nhắc việc cho đúng xe đó.
+- Ô "Xe / container" ghi "Xe n/N · số container · biển số".
+- Database chặn gắn nhắc việc vào xe của booking khác.
+- Đổi giờ của xe này không làm nhắc việc của xe khác báo động.
+- Xe bị xoá khỏi booking:
+  - nhắc việc của xe đó được giữ và chuyển về cấp booking;
+  - dòng thông tin ghi rõ "Xe 2 · số container (đã xoá khỏi booking)", có cảnh báo vàng;
+  - nhắc việc không tự nhảy sang xe khác.
+
+Nhãn "Xác nhận nhà vận tải" đổi thành **"Xác nhận nhà vận tải / tài xế"** cho đúng nghiệp vụ.
+
+## 3. Hướng dẫn nghiệm thu trên DEV
+
+Thứ tự: 3.1 xác nhận DEV → 3.2 sao lưu → 3.3 chụp dữ liệu → 3.4 migration → 3.5 kiểm tra PASS/FAIL → 3.6 thử app → 3.7 dọn dẹp.
+Dùng các file trong thư mục `sql-dev-phase2a`, bản ngày 17/12 lúc 18:xx. Đây là bản mới, đã thay bản gửi trước đó.
+
+### 3.1 Xác nhận đúng project DEV
+
+1. Nên tạo một **tổ chức riêng** "Logistics Assistant" trong Supabase, tách khỏi HUESA SMART FARM. Trong đó tạo project `logistics-assistant-dev` ở region Singapore, gói Free.
+   - Gói Free cho tối đa 2 project đang hoạt động, tính chung mọi tổ chức. HUESA đã dùng 1.
+2. Ghi lại **Project ref**: đoạn mã trong địa chỉ `supabase.com/dashboard/project/<ref>`.
+3. Ở thư mục dự án, tạo **file mới** `.env.development.local` từ `.env.example`. Không sửa file `.env` đang có.
+   - `VITE_SUPABASE_URL=https://<ref>.supabase.co`, đúng ref vừa ghi.
+   - `VITE_SUPABASE_ANON_KEY`: khoá anon hoặc publishable. **Không** dùng service_role hoặc secret.
+   - `VITE_APP_ENV=development`.
+4. Chạy `npm run dev`. Cạnh logo phải có nhãn vàng **development**.
+5. Trước **mỗi** lần bấm Run trong SQL Editor, nhìn tên project ở góc trên bên trái phải là `logistics-assistant-dev`.
+
+Nếu project DEV mới tạo (chưa có dữ liệu):
+- Chạy lần lượt `20261217000001_foundation.sql` và `20261217000002_booking_save.sql`.
+- Tạo tài khoản theo README.
+- Nhập vài booking `[TEST]` (có booking nhiều xe) để bước so sánh dữ liệu có ý nghĩa.
+
+### 3.2 Sao lưu (bắt buộc)
+
+Gói Free không có bản sao lưu tải về được trong Dashboard. Bạn tự xuất như sau:
+1. Cài PostgreSQL 17 *Command Line Tools* cho Windows.
+2. Dashboard → **Connect** → copy chuỗi **Session pooler**. Thay `[YOUR-PASSWORD]` bằng mật khẩu database.
+3. Chạy trong PowerShell:
 
 ```powershell
 pg_dump "postgresql://postgres.<ref>:<mật-khẩu>@<host-pooler>:5432/postgres" `
-  --schema=public --format=custom --no-owner --file="la_dev_truoc_phase2a_17-12-2026.dump"
+  --schema=public --format=custom --no-owner --file="la_dev_truoc_phase2a.dump"
 ```
 
-4. Kiểm tra file vừa tạo lớn hơn 0 KB, rồi cất vào một thư mục an toàn. Không gửi file này hay mật khẩu cho ai, kể cả vào khung chat.
+4. Kiểm tra file lớn hơn 0 KB rồi cất giữ. Không gửi file này hay mật khẩu vào chat.
 
-Nếu đã cài Supabase CLI và Docker, có thể dùng cách chính thức: `supabase db dump --db-url "<chuỗi kết nối>" -f schema.sql`, sau đó `... -f data.sql --use-copy --data-only`.
+### 3.3 Chụp dữ liệu (2a_1)
 
-**Cách B (lớp bảo vệ thêm, bắt buộc cho bước 5): chụp dữ liệu ngay trong database.** Xem bước 3.
+SQL Editor → dán `2a_1_snapshot_before.sql` → Run.
+- Script tạo schema riêng `la_backup_2a` chứa bản sao mọi bảng, kèm số dòng và md5 của từng bảng.
+- Script không sửa gì trong `public`.
+- Script tự dừng nếu đã chụp rồi, hoặc nếu migration 0003 đã chạy.
+- Chụp màn hình bảng kết quả.
 
-Chỉ khôi phục từ dump khi có sự cố nghiêm trọng và sau khi đã thống nhất với nhau. Lệnh khôi phục sẽ ghi đè dữ liệu.
+### 3.4 Chạy migration 0003
 
-## 3. Chụp dữ liệu hiện có
+Dán **toàn bộ** `20261218000003_reminders.sql` → Run → kết quả đúng là `Success. No rows returned`.
+- Cả file chạy trong một transaction: nếu báo lỗi thì không có gì thay đổi. Gửi mình nội dung lỗi.
 
-SQL Editor → New query → dán toàn bộ `supabase/acceptance/2a_1_snapshot_before.sql` → Run.
+### 3.5 Kiểm tra PASS/FAIL (2a_2)
 
-- Script sao chép mọi bảng `public` sang schema riêng `la_backup_2a`, kèm số dòng và dấu vân tay (md5) của từng bảng. Schema này không mở ra API.
-- Script không sửa và không xoá gì trong `public`.
-- Script tự dừng nếu đã chụp trước đó hoặc nếu migration 0003 đã chạy rồi.
-- Kết quả là một bảng liệt kê từng bảng kèm số dòng. Chụp màn hình bảng này.
+Dán `2a_2_verify_after.sql` → Run. Script chỉ đọc. Mọi dòng phải là **PASS** (dòng đầu là INFO). Script kiểm tra:
+- từng bảng Phase 1 không mất, không sai, không nhân đôi dữ liệu;
+- lịch sử cũ còn nguyên;
+- nhắc việc cũ chuyển đúng trạng thái;
+- nhắc việc cũ không có hạn vẫn để trống Deadline và không có thông báo quá hạn;
+- không có thông báo trùng;
+- RLS bật trên mọi bảng;
+- khách ẩn danh không có quyền;
+- không ai xoá được nhắc việc;
+- người dùng chỉ sửa được trạng thái đã đọc của thông báo;
+- đủ 6 hàm;
+- đúng bản migration mới nhất.
 
-## 4. Chạy migration 0003
+Gửi mình ảnh chụp bảng kết quả.
 
-SQL Editor → New query → dán **toàn bộ** `supabase/migrations/20261218000003_reminders.sql` → Run.
+### 3.6 Thử app trên laptop và iPhone (dữ liệu ghi `[TEST]`)
 
-- Kết quả mong đợi: `Success. No rows returned`.
-- Cả file nằm trong một transaction. Nếu báo lỗi, **không có gì thay đổi**. Hãy gửi mình nội dung lỗi, đừng sửa tay.
+Laptop chạy `npm run dev -- --host`. iPhone dùng cùng Wi-Fi, mở `http://<IP-laptop>:5173` bằng Safari. Đăng nhập cùng một tài khoản trên hai máy.
 
-## 5. Kiểm tra PASS/FAIL bằng SQL
-
-Dán `supabase/acceptance/2a_2_verify_after.sql` → Run. Script chỉ đọc, không ghi gì. Mọi dòng phải là **PASS**, riêng dòng đầu là INFO.
-
-Script kiểm tra:
-- Mọi bảng Phase 1 giữ nguyên số dòng và nội dung so với bản chụp.
-- Lịch sử cũ không mất dòng nào.
-- Nhắc việc cũ còn đủ, không trùng, và được chuyển đúng trạng thái.
-- Không có thông báo trùng.
-- RLS bật trên mọi bảng.
-- Người chưa đăng nhập không có quyền gì.
-- Không ai xoá được nhắc việc.
-- Người dùng chỉ sửa được trạng thái đã đọc của thông báo.
-- Đủ các hàm của Phase 2A.
-
-Một dòng **CHECK** nghĩa là số dòng khớp nhưng nội dung khác. Trường hợp này thường do có người sửa dữ liệu trên DEV sau khi chụp. Gửi mình ảnh chụp để xem cùng.
-
-## 6. Thử app trên laptop và iPhone (dữ liệu thử ghi `[TEST]`)
-
-Trên laptop chạy `npm run dev -- --host`. Laptop mở `http://localhost:5173`. iPhone dùng cùng Wi-Fi, mở `http://<IP-laptop>:5173` bằng Safari. Đăng nhập cùng một tài khoản trên cả hai máy.
-
-| # | Hạng mục | Cách làm | Kết quả đúng |
+| # | Việc cần làm | Kết quả đúng | PASS/FAIL |
 |---|---|---|---|
-| 1 | Phase 1 vẫn chạy | Mở 2–3 booking cũ, Điều xe, tạo 1 booking `[TEST]` có 2 xe, đổi trạng thái 1 xe | Như trước; trạng thái booking không tự đổi theo xe |
-| 2 | Đặt xe | Booking `[TEST]` → Thêm nhắc việc → Đặt xe → chip "Giờ vận chuyển" → Nhắc trước 1 ngày | Tiêu đề tự điền; "Sẽ nhắc lúc" = giờ vận chuyển − 1 ngày |
-| 3 | Xác nhận NVT và tài xế | Chuông ở dòng Xe 1 → Xác nhận NVT → chip "Giờ lấy hàng xe 1" → giao cho nhân viên | Gắn Xe 1; nhân viên nhận 1 thông báo giao việc |
-| 4 | Cut-off, đóng hàng, giao hàng, hạ cont, trả rỗng | Mỗi loại một nhắc việc, gắn booking hoặc từng xe | Đúng loại, đúng xe, đúng khách hàng |
-| 5 | Neo container, phát sinh | Loại "Miễn phí neo"; loại "Khác" chỉ gắn khách hàng | Hiện đúng ở tab theo thời điểm nhắc |
-| 6 | Deadline và Thời điểm nhắc độc lập | Hoãn 1 giờ; sửa riêng Deadline; sửa riêng Thời điểm nhắc | Hoãn chỉ đổi giờ nhắc; sửa cái nào chỉ đổi cái đó; lịch sử ghi giờ cũ → mới |
-| 7 | Đổi giờ xe | Sửa giờ lấy hàng của Xe 1 trong booking | Deadline không tự đổi; chi tiết nhắc việc báo giờ đã đổi, có nút "Cập nhật theo giờ mới" |
-| 8 | Quá hạn | Tạo nhắc việc có Deadline đã qua vài phút, đóng app 2 phút rồi mở lại trên cả 2 máy | Đúng 1 thông báo "Quá hạn"; chấm đỏ ở "Thêm"; đọc thông báo hay hoãn đều vẫn nằm ở tab Quá hạn |
-| 9 | Đồng bộ | Hoàn thành trên iPhone, quay lại laptop (hoặc chờ ≤ 60 giây) | Laptop tự cập nhật, không cần tải lại |
-| 10 | Sửa trùng | Mở cùng nhắc việc trên 2 máy, lưu ở máy này rồi lưu ở máy kia | Máy lưu sau bị từ chối, dữ liệu máy trước giữ nguyên |
-| 11 | Giờ Việt Nam | Đổi múi giờ laptop sang Tokyo hoặc Mỹ, tải lại | Mọi giờ vẫn là giờ Việt Nam, DD/MM/YYYY 24h |
-| 12 | Sắp tới (7 ngày) | Bấm ô này trên Tổng quan | Mở danh sách 7 ngày tới, cùng con số |
-| 13 | Đã hoàn thành / Đã huỷ | Mở 2 tab này | Số trên tab là tổng thật; mỗi lần hiện 50 mục, có "Xem thêm" |
+| 1 | Mở booking cũ, Điều xe; tạo booking `[TEST]` có 3 xe; đổi trạng thái 1 xe | Phase 1 như trước; trạng thái booking không tự đổi theo xe | |
+| 2 | Booking `[TEST]` → Thêm nhắc việc → **Đặt xe** → chip "Giờ vận chuyển" → 1 ngày | "Sẽ nhắc lúc" = giờ vận chuyển − 1 ngày | |
+| 3 | Chuông ở dòng **Xe 1** → Xác nhận NVT → "Giờ lấy hàng xe 1" → giao cho nhân viên | Hiện "Xe 1/3 · container"; nhân viên nhận 1 thông báo | |
+| 4 | Chuông ở **Xe 2** → Hạn đóng hàng; chuông ở **Xe 3** → Hạn giao hàng | Mỗi nhắc việc ghi đúng xe của mình | |
+| 5 | Cut-off (cấp booking), Hạ cont, Trả rỗng (Tự chọn giờ nhắc), Miễn phí neo, Khác (chỉ gắn khách) | Đúng loại, đúng liên kết, đúng mục | |
+| 6 | Sửa giờ vận chuyển của booking | "Đặt xe" báo giờ đã đổi, Deadline chưa đổi; bấm "Cập nhật theo giờ mới" thì đổi | |
+| 7 | Sửa giờ lấy hàng **Xe 2** | Chỉ nhắc việc của Xe 2 báo; Xe 1 và Xe 3 không bị ảnh hưởng | |
+| 8 | Hoãn một nhắc việc 3 lần (1 giờ → 3 giờ → 8:00 sáng mai) | Deadline giữ nguyên; lịch sử có 3 lần hoãn | |
+| 9 | Sửa riêng Deadline, rồi sửa riêng Thời điểm nhắc (Tự chọn) | Sửa cái nào chỉ cái đó đổi | |
+| 10 | Tạo việc có Deadline đã qua 5 phút; đóng app 2 phút rồi mở lại trên cả 2 máy | Đúng 1 thông báo "Quá hạn"; chấm đỏ ở "Thêm" | |
+| 11 | Hoàn thành việc quá hạn trên iPhone; quay lại laptop | Việc rời mục Quá hạn trên cả 2 máy; không có thông báo mới | |
+| 12 | Huỷ một việc (ghi lý do), rồi Mở lại | Nằm ở "Đã huỷ" kèm lý do; mở lại thì về chỗ cũ | |
+| 13 | Mở cùng một nhắc việc trên 2 máy; lưu ở máy A rồi lưu ở máy B | Máy B bị từ chối, dữ liệu của A giữ nguyên | |
+| 14 | Sửa booking, bớt Xe 3 | Nhắc việc của Xe 3 còn, ghi "Xe 3 · … (đã xoá khỏi booking)" | |
+| 15 | Đổi múi giờ laptop sang Tokyo, tải lại | Mọi giờ vẫn là giờ Việt Nam, DD/MM/YYYY 24h | |
+| 16 | Tổng quan → "Sắp tới (7 ngày)"; tab Đã hoàn thành / Đã huỷ | Đúng danh sách; "Xem thêm" mỗi lần 50 việc | |
+| 17 | Nếu DEV có nhắc việc cũ không có hạn: mở mục "Chưa thiết lập Deadline" | Không nằm trong Quá hạn; bấm Sửa đặt Deadline được | |
 
-Ghi PASS hoặc FAIL cho từng dòng. Dòng nào FAIL, gửi mình ảnh chụp màn hình kèm giờ xảy ra.
+Dòng nào FAIL, gửi mình ảnh chụp kèm giờ xảy ra.
 
-## 7. Sau khi nghiệm thu
+### 3.7 Sau khi nghiệm thu
 
-- Đạt: chạy `supabase/acceptance/2a_9_drop_snapshot.sql` để xoá bản chụp. Giữ file dump ít nhất đến khi lên Production.
-- Cần quay lại: chạy `supabase/rollback/20261218000003_reminders_down.sql`, rồi chạy lại `2a_2_verify_after.sql`. Mục "Sau rollback" phải PASS.
+- Đạt: chạy `2a_9_drop_snapshot.sql` để xoá bản chụp. Giữ file dump đến khi lên Production.
+- Cần quay lại: chạy `20261218000003_reminders_down.sql`, rồi chạy lại `2a_2_verify_after.sql`. Dòng "Sau rollback" phải PASS.
   - Dữ liệu Phase 1 giữ nguyên.
-  - Phần chỉ có ở Phase 2A sẽ mất khi rollback: loại, ưu tiên, giờ nhắc, liên kết xe/khách hàng, thông báo.
-
-## Lưu ý
-
-- Nhắc việc cũ không có hạn sẽ lấy Deadline bằng ngày tạo. Nếu chưa xong, chúng sẽ hiện Quá hạn. Script ở bước 5 báo số lượng những nhắc việc này. Trong Phase 1 app chưa có chỗ tạo nhắc việc, nên con số này thường là 0.
-- Thông báo chỉ xuất hiện khi app đang mở (theo thiết kế 2A).
+  - Phần chỉ có ở 2A sẽ mất khi rollback: loại, ưu tiên, giờ nhắc, liên kết xe/khách hàng, thông báo.
