@@ -44,7 +44,14 @@ Môi trường local gồm PostgreSQL 16 + PostgREST và app thật chạy trên
   - cấp booking / cấp xe / xe bị xoá khỏi booking;
   - khách ẩn danh.
 - Chạy vòng migration → rollback → migration trên dữ liệu Phase 1 có sẵn: dữ liệu Phase 1 giống hệt từng byte.
-- Script nghiệm thu DEV (mục 3) đã chạy thử cả 3 lượt: sau migration, sau rollback, sau khi chạy lại. Tất cả PASS.
+- Script nghiệm thu DEV (mục 3) đã chạy thử 4 lượt: sau migration, sau rollback, sau khi chạy lại, và chạy lại lần nữa. Không có FAIL, phần RLS chạy hết, không để lại dữ liệu thử.
+- Script cũng được thử với 10 kiểu cố tình làm hỏng database, và lần nào cũng báo FAIL đúng mục:
+  - bản 0003 khác;
+  - cấp quyền qua PUBLIC: bảng, hàm, quyền xoá;
+  - thừa quyền trên thông báo;
+  - tắt RLS;
+  - chính sách lộ dữ liệu khi đọc, sửa, thêm;
+  - mất ràng buộc chống trùng.
 
 **Giao diện và nghiệp vụ** (`e2e/acceptance-2a.mjs`, 11 bước)
 1. Tạo đủ 9 loại trên giao diện, kiểm tra từng trường trong database: loại, booking, xe, khách hàng, người phụ trách, nguồn Deadline, Deadline, thời điểm nhắc.
@@ -183,20 +190,32 @@ Dán **toàn bộ** `20261218000003_reminders.sql` → Run → kết quả đún
 
 ### 3.5 Kiểm tra PASS/FAIL (2a_2)
 
-Dán `2a_2_verify_after.sql` → Run. Script chỉ đọc. Mọi dòng phải là **PASS** (dòng đầu là INFO). Script kiểm tra:
-- từng bảng Phase 1 không mất, không sai, không nhân đôi dữ liệu;
-- lịch sử cũ còn nguyên;
-- nhắc việc cũ chuyển đúng trạng thái;
-- nhắc việc cũ không có hạn vẫn để trống Deadline và không có thông báo quá hạn;
-- không có thông báo trùng;
-- RLS bật trên mọi bảng;
-- khách ẩn danh không có quyền;
-- không ai xoá được nhắc việc;
-- người dùng chỉ sửa được trạng thái đã đọc của thông báo;
-- đủ 6 hàm;
-- đúng bản migration mới nhất.
+Dán `2a_2_verify_after.sql` → Run. Kết quả là một bảng gồm các cột: Hạng mục / Kết quả / Chi tiết / **Cách xử lý nếu không PASS**. Dòng FAIL được xếp lên đầu.
 
-Gửi mình ảnh chụp bảng kết quả.
+**An toàn khi chạy:**
+- Chạy lại bao nhiêu lần cũng được. Script không sửa, không xoá dữ liệu.
+- Phần D (RLS thực tế) tạm tạo 3 user thử có email `la-rls-…@example.invalid` và 2 tổ chức "[TEST] RLS …", rồi huỷ toàn bộ ngay trong cùng lần chạy. Không có gì được để lại.
+
+| Phần | Kiểm tra |
+|---|---|
+| A. Phiên bản | Migration 0003 đã áp dụng đủ. Đúng **bản mới nhất (commit ccf7f0a)**: so dấu vân tay của 9 hàm, toàn bộ cột, ràng buộc, chính sách, trigger, chỉ mục. Sau rollback: kiểm tra không còn sót gì của 2A |
+| B. Dữ liệu | Từng bảng Phase 1 không mất, không sai, không nhân đôi so với bản chụp; nhắc việc cũ chuyển đúng; nhắc việc không có hạn vẫn "Chưa thiết lập Deadline" |
+| C. Quyền | Tính **quyền thực tế**, gồm quyền cấp thẳng, quyền kế thừa từ `PUBLIC` và từ vai trò cha. Cụ thể: RLS bật trên mọi bảng; anon không có quyền trên bảng nào; anon không gọi được hàm nghiệp vụ nào; hàm nội bộ không ai gọi được; hàm của app chỉ dành cho user đã đăng nhập; không ai có quyền xoá nhắc việc; thông báo chỉ sửa được `read_at`; bản chụp không lộ qua API |
+| D. RLS thực tế | User chủ tổ chức A: thấy dữ liệu của mình (đối chứng); không đọc được dòng nào của tổ chức khác ở mọi bảng, kể cả dữ liệu thật trên DEV; 15 thao tác sửa/xoá dữ liệu B không chạm dòng nào; 7 thao tác thêm/gắn vào B đều bị từ chối; 5 lệnh gọi hàm nhắm vào B đều bị từ chối. Người chỉ xem của A đọc được nhưng không sửa được. Chưa đăng nhập thì không đọc/gọi được gì |
+| E. Thông báo | Không có thông báo trùng; ràng buộc chống trùng còn hiệu lực |
+
+**Kết quả đúng: không có dòng FAIL.** Có 2 dòng **CẢNH BÁO** là bình thường. Cả hai đều là mặc định của Supabase, không khai thác được từ trình duyệt, và không chặn việc nghiệm thu:
+- C3: anon dùng được bộ đếm id của lịch sử.
+- C10: user đã đăng nhập có quyền TRUNCATE trên các bảng.
+
+Mình đề xuất chặn hẳn hai quyền này trong một bước riêng. Bước đó cần bạn duyệt, vì nó đổi quyền của các bảng Phase 1.
+
+**Nếu có FAIL:**
+1. Dừng lại, chưa đưa dữ liệu thật vào DEV.
+2. Không sửa tay.
+3. Làm theo cột "Cách xử lý" của dòng đó, rồi gửi mình ảnh chụp.
+
+Dữ liệu gốc vẫn còn trong `la_backup_2a` và trong file dump.
 
 ### 3.6 Thử app trên laptop và iPhone (dữ liệu ghi `[TEST]`)
 

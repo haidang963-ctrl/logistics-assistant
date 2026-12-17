@@ -9,8 +9,17 @@ do $$ begin
   if exists (select 1 from information_schema.schemata where schema_name = 'la_backup_2a') then
     raise exception 'Schema la_backup_2a đã tồn tại: đã chụp trước đó. Không chạy lại để giữ bản chụp gốc.';
   end if;
-  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'notifications') then
-    raise exception 'Bảng notifications đã có: migration 0003 có vẻ đã chạy rồi. Dừng lại.';
+  -- Phase 1 must be there (right project), and nothing of migration 0003 yet (checked on several objects, not one)
+  if not exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname = 'save_booking')
+     or not exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'booking_units') then
+    raise exception 'Không thấy database Phase 1 (save_booking, booking_units). Có thể đang mở nhầm project: dừng lại, kiểm tra tên project.';
+  end if;
+  if exists (select 1 from information_schema.tables where table_schema = 'public' and table_name = 'notifications')
+     or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'reminders' and column_name in ('kind', 'status', 'remind_at'))
+     or exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public'
+                and p.proname in ('check_my_reminders', 'snooze_reminder', 'set_reminder_status', 'reminders_before_write', 'reminders_unit_removed'))
+     or exists (select 1 from information_schema.triggers where trigger_name in ('reminders_before_write', 'booking_units_reminders_unit_removed')) then
+    raise exception 'Đã có một phần của migration 0003 trên database này. Không chụp nữa: chạy 2a_2_verify_after.sql để xem trạng thái, rồi báo Claude.';
   end if;
 end $$;
 

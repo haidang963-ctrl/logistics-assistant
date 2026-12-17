@@ -56,16 +56,40 @@ N=$($PSQL -At -d la_dbtest -c "select count(*) from notifications n join reminde
 [ "$N" = "1" ] || { echo "concurrent checks created $N notifications"; exit 1; }
 echo "✓ 12 concurrent checks for the same user -> exactly 1 notification"
 
-# DEV acceptance scripts (snapshot -> migrate -> verify -> rollback -> verify -> migrate -> verify): every line PASS
+# DEV acceptance scripts (snapshot -> migrate -> verify -> rollback -> verify -> migrate -> verify x2):
+# no FAIL anywhere (CẢNH BÁO allowed), the RLS part (D) ran, and its test data left nothing behind.
 fresh la_dbtest
 cat tests/supabase_stub.sql migrations/20261217000001_foundation.sql migrations/20261217000002_booking_save.sql \
   tests/roundtrip_seed.sql | $PSQL -d la_dbtest >/dev/null
 $PSQL -d la_dbtest -f acceptance/2a_1_snapshot_before.sql >/dev/null
-for f in migrations/20261218000003_reminders.sql rollback/20261218000003_reminders_down.sql migrations/20261218000003_reminders.sql; do
-  $PSQL -d la_dbtest -f $f >/dev/null
+leftovers() { $PSQL -At -d la_dbtest -c "select (select count(*) from organizations where name like '[TEST] RLS %')
+  + (select count(*) from auth.users where email like 'la-rls-%@example.invalid') + (select count(*) from bookings where customer_name like '[TEST] RLS%')"; }
+verify() {  # $1 = label, $2 = min number of PASS lines from part D
   OUT=$($PSQL -At -F '|' -d la_dbtest -f acceptance/2a_2_verify_after.sql)
-  echo "$OUT" | grep -q '|FAIL|\||CHECK|' && { echo "acceptance verify failed after $f:"; echo "$OUT"; exit 1; }
-done
-echo "✓ DEV acceptance scripts: snapshot + verify after migration, rollback and re-apply all PASS"
+  echo "$OUT" | grep -q '|FAIL|' && { echo "acceptance verify FAILED ($1):"; echo "$OUT" | grep '|FAIL|'; exit 1; }
+  [ "$(echo "$OUT" | grep -c '|D[0-9]\. .*|PASS|')" -ge "$2" ] || { echo "RLS part did not run ($1)"; echo "$OUT"; exit 1; }
+  [ "$(leftovers)" = "0" ] || { echo "RLS test data left behind ($1)"; exit 1; }
+}
+$PSQL -d la_dbtest -f migrations/20261218000003_reminders.sql >/dev/null;   verify "after migration" 7
+$PSQL -d la_dbtest -f rollback/20261218000003_reminders_down.sql >/dev/null; verify "after rollback" 7
+$PSQL -d la_dbtest -f migrations/20261218000003_reminders.sql >/dev/null;   verify "after re-apply" 7; verify "run again" 7
+echo "✓ DEV acceptance scripts: PASS after migration, after rollback, after re-apply and on a second run; RLS test data fully undone"
+
+# The checks must also CATCH problems: break things one at a time (each in a rolled-back transaction)
+catch() {  # $1 = sabotage SQL, $2 = item expected to FAIL
+  OUT=$( { echo "begin;"; echo "$1"; cat acceptance/2a_2_verify_after.sql; echo "rollback;"; } | $PSQL -At -F '|' -d la_dbtest 2>&1 )
+  echo "$OUT" | grep -q "|$2[^|]*|FAIL|" || { echo "verify did NOT catch: $1 (expected $2 FAIL)"; echo "$OUT" | head -40; exit 1; }
+}
+catch "create or replace function public.vn_time(p timestamptz) returns text language sql stable as \$\$ select p::text \$\$;" "A2"
+catch "grant select on public.bookings to public;" "C2"
+catch "grant execute on function public.save_booking(uuid, jsonb, jsonb, jsonb) to public;" "C4"
+catch "grant delete on public.reminders to public;" "C7"
+catch "grant insert on public.notifications to authenticated;" "C8"
+catch "alter table public.customers disable row level security;" "C1"
+catch "create policy leak on public.bookings for select to authenticated using (true);" "D1"
+catch "create policy leak_r on public.customers for select to authenticated using (true); create policy leak on public.customers for update to authenticated using (true) with check (true);" "D2"
+catch "create policy leak on public.customers for insert to authenticated with check (true);" "D3"
+catch "alter table public.notifications drop constraint notifications_once;" "E2"
+echo "✓ verify catches: wrong 0003 version, grants via PUBLIC (table / function / delete), extra notification rights, RLS off, leaking read / update / insert policies, missing unique key"
 sudo -u postgres dropdb la_dbtest
 echo "ALL DB SUITES DONE"
