@@ -15,3 +15,6 @@ The stub is only for testing. Never run it on a real Supabase project.
 
 Also: `node e2e/responsive.mjs` checks every main screen at 360, 390, 768, 1366 and 1920 px
 (no horizontal overflow, save button not covered, nothing hidden behind the bottom navigation).
+
+`node e2e/polish.mjs` runs regression checks for Vietnamese date/time format (browser forced to en-US / New York),
+invalid date blocking, phone keyboard + sticky save bar, mobile history (5 + "Xem toàn bộ"), and mobile dispatch cards.

@@ -28,3 +28,67 @@ export function useUnsavedWarning(dirty: boolean) {
     return () => window.removeEventListener('beforeunload', h)
   }, [dirty])
 }
+
+const TEXT_INPUT = /^(text|search|tel|email|number|password|url|date|time|datetime-local)$/
+
+/**
+ * Phone keyboard handling (iPhone priority):
+ * - while a text field has focus, add `kb-open` to <body> (CSS hides the bottom nav and docks the save bar)
+ * - track how much of the layout viewport the keyboard covers (`--kb-offset`) so the save bar stays above it
+ * - after the keyboard opens, scroll the focused field so the sticky save bar never covers it
+ */
+export function useMobileKeyboard() {
+  useEffect(() => {
+    const root = document.documentElement
+    const vv = window.visualViewport
+    const isPhone = () => window.innerWidth <= 760
+    const isText = (el: Element | null): el is HTMLElement =>
+      !!el && ((el instanceof HTMLInputElement && TEXT_INPUT.test(el.type)) || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)
+
+    const updateOffset = () => {
+      const off = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0
+      root.style.setProperty('--kb-offset', `${Math.round(off)}px`)
+    }
+    const keepVisible = (el: HTMLElement) => {
+      const r = el.getBoundingClientRect()
+      const bar = document.querySelector('.save-bar')
+      const barTop = bar ? bar.getBoundingClientRect().top : (vv?.height ?? window.innerHeight)
+      const topbar = document.querySelector('.topbar')
+      const top = topbar ? topbar.getBoundingClientRect().bottom : 0
+      if (r.bottom > barTop - 12) window.scrollBy({ top: r.bottom - barTop + 24 })
+      else if (r.top < top + 8) window.scrollBy({ top: r.top - top - 24 })
+    }
+    let blurTimer = 0
+    const onFocusIn = (e: FocusEvent) => {
+      if (!isPhone() || !isText(e.target as Element)) return
+      window.clearTimeout(blurTimer)
+      document.body.classList.add('kb-open')
+      const el = e.target as HTMLElement
+      window.setTimeout(() => { updateOffset(); keepVisible(el) }, 320) // after the keyboard animation
+    }
+    const onFocusOut = () => {
+      blurTimer = window.setTimeout(() => {
+        if (!isText(document.activeElement)) {
+          document.body.classList.remove('kb-open')
+          root.style.setProperty('--kb-offset', '0px')
+        }
+      }, 120)
+    }
+    document.addEventListener('focusin', onFocusIn)
+    document.addEventListener('focusout', onFocusOut)
+    vv?.addEventListener('resize', updateOffset)
+    vv?.addEventListener('scroll', updateOffset)
+    return () => {
+      document.removeEventListener('focusin', onFocusIn)
+      document.removeEventListener('focusout', onFocusOut)
+      vv?.removeEventListener('resize', updateOffset)
+      vv?.removeEventListener('scroll', updateOffset)
+      document.body.classList.remove('kb-open')
+    }
+  }, [])
+}
+
+/** True on phone-sized screens (evaluated once per mount) */
+export function isPhoneWidth(): boolean {
+  return typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches
+}

@@ -23,6 +23,9 @@ function showValue(field: string | null, v: string | null): string {
   return v
 }
 
+/** Phones show the newest entries first; the full history stays in the database and one tap away */
+const MOBILE_HISTORY = 5
+
 interface HistoryRow { id: number; at: string; who: string; what: string; oldV: string | null; newV: string | null }
 
 export default function BookingDetail() {
@@ -37,6 +40,7 @@ export default function BookingDetail() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
+  const [allHistory, setAllHistory] = useState(false)
   const announced = useRef(false)
 
   const load = useCallback(async () => {
@@ -190,7 +194,7 @@ export default function BookingDetail() {
               </table>
             </div>
             <ol className="timeline only-mobile">
-              {rows.map((r) => (
+              {(allHistory ? rows : rows.slice(0, MOBILE_HISTORY)).map((r) => (
                 <li key={r.id}>
                   <div className="tl-head">{fmtDateTime(r.at)} · {r.who}</div>
                   <div className="tl-change"><strong>{r.what}</strong></div>
@@ -200,6 +204,13 @@ export default function BookingDetail() {
                 </li>
               ))}
             </ol>
+            {rows.length > MOBILE_HISTORY && (
+              <div className="only-mobile history-more">
+                <button type="button" className="btn btn-block" onClick={() => setAllHistory((x) => !x)} aria-expanded={allHistory}>
+                  {allHistory ? 'Thu gọn lịch sử' : `Xem toàn bộ lịch sử (${rows.length})`}
+                </button>
+              </div>
+            )}
           </>
         )}
       </Card>

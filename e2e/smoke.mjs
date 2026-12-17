@@ -18,7 +18,7 @@ function jwt() {
 }
 
 async function device(browser, viewport, name) {
-  const ctx = await browser.newContext({ viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500 })
+  const ctx = await browser.newContext({ viewport, isMobile: viewport.width < 500, hasTouch: viewport.width < 500, locale: 'en-US', timezoneId: 'America/New_York' })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => console.error(`[${name}] page error:`, e.message))
   const { token, exp } = jwt()
@@ -47,12 +47,13 @@ try {
   await phone.getByRole('link', { name: /BOOKING MỚI/ }).click()
   await phone.getByRole('heading', { name: 'Booking mới' }).waitFor()
   const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+  const todayVn = today.split('-').reverse().join('/')
   await phone.getByLabel(/^Loại vận chuyển/).selectOption('Export')
   await phone.getByRole('combobox', { name: /^Khách hàng/ }).fill('Công ty Alpha')
   await phone.getByRole('combobox', { name: 'Điểm lấy hàng', exact: true }).fill('Cảng Cát Lái')
   await phone.getByRole('combobox', { name: 'Điểm giao hàng', exact: true }).fill('KCN Sóng Thần')
-  await phone.getByLabel('Ngày vận chuyển', { exact: true }).fill(today)
-  await phone.getByLabel('Giờ lấy hàng', { exact: true }).first().fill('23:00')
+  await phone.getByLabel('Ngày vận chuyển', { exact: true }).pressSequentially(todayVn.replaceAll('/', ''))
+  await phone.getByLabel('Giờ lấy hàng', { exact: true }).pressSequentially('2300')
   await phone.getByRole('combobox', { name: 'Loại xe/container', exact: true }).first().fill('40HC')
   await phone.getByRole('combobox', { name: 'Nhà vận tải', exact: true }).fill('Vận tải Bình Minh')
   await phone.getByRole('button', { name: /Thêm xe \/ container/ }).click()
@@ -64,6 +65,7 @@ try {
   const code = (await phone.getByRole('heading', { level: 1 }).textContent()).match(/BK-\d{4}-\d{4}/)?.[0] ?? ''
   if (!/^BK-\d{4}-\d{4}$/.test(code)) throw new Error(`bad code ${code}`)
   const detailUrl = phone.url()
+  await phone.getByText(`${todayVn} 23:00`).first().waitFor()  // DD/MM/YYYY HH:mm even with an en-US browser in New York
   await shot(phone, '03-phone-booking-saved')
   ok(`Phone: booking ${code} created with 1 unit (confirmation shown after server save)`)
 
@@ -89,6 +91,11 @@ try {
   ok('Laptop: edited supplier and status; history shows old and new value')
 
   // ---- Phone: stale form must not overwrite
+  // Notes are collapsed by default on phones; sections 1-3 are open
+  if (await phone.getByLabel('Ghi chú nội bộ', { exact: true }).isVisible()) throw new Error('notes should be collapsed on phone')
+  for (const n of ['Thông tin chung', 'Tuyến vận chuyển', 'Phương tiện và nhà vận tải'])
+    if (!(await phone.locator('details.section', { hasText: n }).first().evaluate((d) => d.open))) throw new Error(`${n} should be open`)
+  await phone.locator('details.section > summary', { hasText: 'Ghi chú' }).click()
   await phone.getByLabel('Ghi chú nội bộ', { exact: true }).fill('sửa từ điện thoại với dữ liệu cũ')
   await phone.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await phone.getByText(/vừa được|đã được người khác cập nhật/).first().waitFor()

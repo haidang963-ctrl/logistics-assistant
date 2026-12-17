@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import StatusBadge from '../components/StatusBadge'
+import { DateInput } from '../components/DateTimeInputs'
 import { EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import { listBookings, route, type Booking, type BookingFilter } from '../lib/bookings'
@@ -88,22 +89,22 @@ export default function BookingList() {
         <div className="toolbar">
           <div className="search">
             <Icon name="search" size={16} />
-            <input type="search" placeholder="Mã booking, khách hàng, container, biển số…" aria-label="Tìm kiếm"
+            <input type="search" placeholder="Tìm booking, khách hàng, container…" aria-label="Tìm kiếm"
               value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <select aria-label="Trạng thái" value={filter.status} onChange={(e) => setParam('status', e.target.value)}>
-            <option value="">Tất cả trạng thái</option>
+            <option value="">Trạng thái</option>
             <option value="open">Đang hoạt động</option>
             {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
           </select>
           <select aria-label="Loại vận chuyển" value={filter.transportType} onChange={(e) => setParam('type', e.target.value)}>
-            <option value="">Tất cả loại</option>
+            <option value="">Loại vận chuyển</option>
             {TRANSPORT_TYPES.map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
           </select>
           <div className="range" title="Lọc theo ngày vận chuyển">
-            <input type="date" aria-label="Vận chuyển từ ngày" value={filter.from} onChange={(e) => setParam('from', e.target.value)} />
+            <DateInput aria-label="Vận chuyển từ ngày" value={filter.from ?? ''} onChange={(v) => setParam('from', v)} />
             <span className="muted">–</span>
-            <input type="date" aria-label="Vận chuyển đến ngày" value={filter.to} onChange={(e) => setParam('to', e.target.value)} />
+            <DateInput aria-label="Vận chuyển đến ngày" value={filter.to ?? ''} onChange={(v) => setParam('to', v)} />
           </div>
           {hasFilter && <button className="btn btn-ghost" onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Xoá lọc</button>}
           <span className="count">{loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} booking`}</span>

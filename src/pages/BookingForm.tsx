@@ -7,11 +7,12 @@ import { ConfirmDialog, EmptyState, ErrorBox, Field, Loading, PageHeader, Sectio
 import { useOrg } from '../lib/auth'
 import { getBooking, saveBooking, type BookingDraft, type UnitDraft } from '../lib/bookings'
 import type { BookingStatus, TransportType } from '../lib/database.types'
-import { useOnline, useUnsavedWarning } from '../lib/hooks'
+import { isPhoneWidth, useOnline, useUnsavedWarning } from '../lib/hooks'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
 import { inMaster, loadAllMaster, type MasterKind, type MasterLists } from '../lib/master'
 import { errorText } from '../lib/supabase'
-import { fmtDateTime, fromLocalInput, toLocalInput, vnToday } from '../lib/time'
+import { fmtDateTime, vnToday } from '../lib/time'
+import { DateInput, DateTimeInput, TimeInput, useVnDateTime } from '../components/DateTimeInputs'
 
 const EMPTY_MASTER: MasterLists = { customer: [], supplier: [], location: [], vehicle_type: [] }
 
@@ -127,11 +128,7 @@ export default function BookingForm() {
   }
 
   // Transport date and time are edited separately (better on phones) but stored as one timestamp
-  const tLocal = toLocalInput(b.transport_at)
-  function setTransport(date: string, time: string) {
-    if (!date && !time) return setField('transport_at', null)
-    setField('transport_at', fromLocalInput(`${date || vnToday()}T${time || '00:00'}`))
-  }
+  const transport = useVnDateTime(b.transport_at, (iso) => setField('transport_at', iso))
 
   // New master-data values typed by the user (default: offer to save them)
   const newValues = useMemo(() => {
@@ -203,7 +200,7 @@ export default function BookingForm() {
               <input value={code || 'Tự động tạo khi lưu'} readOnly tabIndex={-1} />
             </Field>
             <Field label="Ngày booking" required>
-              <input type="date" value={b.booking_date} onChange={(e) => setField('booking_date', e.target.value)} required />
+              <DateInput value={b.booking_date} onChange={(v) => setField('booking_date', v)} required />
             </Field>
             <Field label="Loại vận chuyển" required>
               <select value={b.transport_type} onChange={(e) => setField('transport_type', e.target.value as TransportType)}>
@@ -231,10 +228,10 @@ export default function BookingForm() {
               onChange={(v) => setField('delivery_location', v)}
               save={wantSave('location', b.delivery_location)} onSaveChange={toggleSave('location', b.delivery_location)} />
             <Field label="Ngày vận chuyển">
-              <input type="date" value={tLocal.slice(0, 10)} onChange={(e) => setTransport(e.target.value, tLocal.slice(11, 16))} />
+              <DateInput value={transport.date} onChange={transport.setDate} />
             </Field>
-            <Field label="Giờ lấy hàng" hint="Giờ Việt Nam">
-              <input type="time" value={tLocal.slice(11, 16)} onChange={(e) => setTransport(tLocal.slice(0, 10), e.target.value)} />
+            <Field label="Giờ lấy hàng">
+              <TimeInput value={transport.time} onChange={transport.setTime} />
             </Field>
           </div>
         </Section>
@@ -301,10 +298,10 @@ export default function BookingForm() {
                     onChange={(e) => setUnit(i, { trailer_plate: e.target.value })} />
                 </Field>
                 <Field label="Giờ lấy hàng" className="span-2">
-                  <input type="datetime-local" value={toLocalInput(u.pickup_at)} onChange={(e) => setUnit(i, { pickup_at: fromLocalInput(e.target.value) })} />
+                  <DateTimeInput label="Giờ lấy hàng" value={u.pickup_at} onChange={(v) => setUnit(i, { pickup_at: v })} />
                 </Field>
                 <Field label="Giờ giao hàng" className="span-2">
-                  <input type="datetime-local" value={toLocalInput(u.delivery_at)} onChange={(e) => setUnit(i, { delivery_at: fromLocalInput(e.target.value) })} />
+                  <DateTimeInput label="Giờ giao hàng" value={u.delivery_at} onChange={(v) => setUnit(i, { delivery_at: v })} />
                 </Field>
                 <Field label="Ghi chú" className="span-all">
                   <input value={u.notes} onChange={(e) => setUnit(i, { notes: e.target.value })} />
@@ -315,7 +312,7 @@ export default function BookingForm() {
           <button type="button" className="btn btn-dashed btn-block" onClick={addUnit}><Icon name="plus" /> Thêm xe / container</button>
         </Section>
 
-        <Section number={5} title="Ghi chú"
+        <Section number={5} title="Ghi chú" defaultOpen={!isPhoneWidth()}
           summary={b.special_instructions || b.internal_notes ? 'Có ghi chú' : 'Không có'}>
           <div className="form-grid">
             <Field label="Yêu cầu đặc biệt" hint="Có thể gửi cho nhà vận tải / khách hàng">

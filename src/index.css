@@ -130,6 +130,20 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .span-all { grid-column: 1 / -1; }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2); }
 
+/* Date / time inputs (always DD/MM/YYYY, 24h) */
+.dt-input { position: relative; display: block; min-width: 0; }
+.dt-input input:not(.dt-native) { padding-right: 38px; font-variant-numeric: tabular-nums; }
+.dt-input.time input { padding-right: 44px; }
+.dt-btn { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); height: 32px; width: 34px; border: 0; background: none;
+  color: var(--text-2); cursor: pointer; display: grid; place-items: center; border-radius: var(--radius-sm); }
+.dt-btn:hover { background: #eef1f4; color: var(--text); }
+.dt-native { position: absolute; right: 0; bottom: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none; border: 0; padding: 0; }
+.dt-input.time::before { content: '24h'; position: absolute; right: 10px; top: calc(var(--control-h) / 2); transform: translateY(-50%); font-size: var(--fs-xs); color: var(--text-3); pointer-events: none; }
+.dt-input.invalid input { border-color: var(--error); box-shadow: 0 0 0 3px rgba(185, 28, 28, .12); }
+.dt-input.invalid::after { content: 'Ngày/giờ không hợp lệ'; display: block; font-size: var(--fs-xs); color: var(--error); margin-top: 3px; }
+.dt-pair { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: var(--sp-2); }
+.toolbar .range .dt-input { width: 160px; }
+
 /* =========================================================================
    Card, section, alerts, empty, loading
    ========================================================================= */
@@ -191,7 +205,6 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .toolbar .search input { padding-left: 34px; }
 .toolbar select { width: auto; min-width: 150px; }
 .toolbar .range { display: flex; align-items: center; gap: 6px; }
-.toolbar .range input { width: 150px; }
 .toolbar .count { margin-left: auto; color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
 .segmented { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; flex: none; }
 .segmented button { font: inherit; font-size: var(--fs-sm); border: 0; background: var(--surface); height: 36px; padding: 0 12px; cursor: pointer; color: var(--text); }
@@ -273,6 +286,14 @@ a.kpi:hover { border-color: var(--line-strong); text-decoration: none; }
 .timeline li:last-child::after { display: none; }
 .tl-head { font-size: var(--fs-sm); color: var(--text-2); }
 .tl-change { margin-top: 3px; font-size: var(--fs-md); }
+.history-more { padding: 0 var(--sp-4) var(--sp-4); }
+.dispatch-cards .list-item { padding: 14px var(--sp-4); }
+.dc-customer { font-weight: 500; margin-top: 4px; overflow-wrap: anywhere; }
+.dc-row { display: flex; gap: 8px; align-items: flex-start; margin-top: 5px; font-size: var(--fs-md); line-height: 1.35; }
+.dc-row > svg { flex: none; margin-top: 2px; color: var(--text-3); }
+.dc-row > span { min-width: 0; overflow-wrap: anywhere; }
+.dc-time { font-weight: 600; font-variant-numeric: tabular-nums; }
+.dc-action { margin-top: 10px; }
 .tl-old { color: var(--text-2); text-decoration: line-through; }
 
 /* =========================================================================
@@ -371,7 +392,7 @@ a.kpi:hover { border-color: var(--line-strong); text-decoration: none; }
   .toolbar .search { flex: 1 1 100%; max-width: none; }
   .toolbar select { flex: 1 1 calc(50% - 6px); min-width: 0; }
   .toolbar .range { flex: 1 1 100%; }
-  .toolbar .range input { flex: 1; width: auto; }
+  .toolbar .range .dt-input { flex: 1; width: auto; }
   .toolbar .segmented { flex: 1 1 100%; }
   .toolbar .segmented button { flex: 1; height: 40px; }
   .toolbar .count { margin-left: 0; }
@@ -403,6 +424,16 @@ a.kpi:hover { border-color: var(--line-strong); text-decoration: none; }
   .dialog { max-width: none; border-radius: 14px 14px 0 0; max-height: 92vh; padding-bottom: env(safe-area-inset-bottom); }
   .dialog-foot .btn { flex: 1; height: 46px; }
   .toasts { left: 12px; right: 12px; bottom: calc(var(--bottom-nav-h) + 12px + env(safe-area-inset-bottom)); max-width: none; }
+}
+
+@media (max-width: 760px) {
+  /* Focused fields / anchors are scrolled clear of the sticky save bar and bottom nav */
+  html { scroll-padding-top: 64px; scroll-padding-bottom: calc(var(--bottom-nav-h) + 84px); }
+  /* Keyboard open: hide bottom nav, dock save bar directly above the keyboard */
+  body.kb-open .bottom-nav { display: none; }
+  body.kb-open .save-bar { bottom: var(--kb-offset, 0px); }
+  body.kb-open .content { padding-bottom: 96px; }
+  body.kb-open .toasts { bottom: calc(var(--kb-offset, 0px) + 80px); }
 }
 
 @media (max-width: 380px) {

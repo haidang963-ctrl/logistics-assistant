@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useAuth, useOrg } from '../lib/auth'
-import { useOnline } from '../lib/hooks'
+import { useMobileKeyboard, useOnline } from '../lib/hooks'
 import { ROLE_LABEL } from '../lib/labels'
 import { supabase } from '../lib/supabase'
 import Icon, { type IconName } from './Icon'
@@ -22,6 +22,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { session } = useAuth()
   const org = useOrg()
   const online = useOnline()
+  useMobileKeyboard()
   const env = import.meta.env.VITE_APP_ENV
   const envBadge = env && env !== 'production' ? <span className="env-badge">{env}</span> : null
 
