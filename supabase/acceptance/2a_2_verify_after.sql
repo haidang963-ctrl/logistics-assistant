@@ -25,6 +25,7 @@ do $$
 declare
   -- md5 of each function body exactly as written in 20261218000003_reminders.sql (commit ccf7f0a).
   -- prosrc is the function body text as written, identical on every PostgreSQL version.
+  -- Carriage returns are ignored: copying the file through Windows Notepad into the SQL Editor turns line ends into CRLF.
   exp_fn jsonb := '{
     "reminders_before_write":"fc91478b86a64123e6f36d4ab1776116", "reminders_unit_removed":"d0466b6eb83a7ad11059e422a8c52498",
     "reminder_kind_label":"b6b2dfa966f425f6b871c454cde5e01f", "vn_time":"45fc1c76af5a29e01371d48c4cf92ff5",
@@ -82,7 +83,7 @@ begin
 
   -- function bodies
   for k, v in select * from jsonb_each_text(exp_fn) loop
-    select md5(p.prosrc) into got from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+    select md5(replace(p.prosrc, chr(13), '')) into got from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname = 'public' and p.proname = k limit 1;
     if got is null then diffs := diffs || ('thiếu hàm ' || k);
     elsif got <> v then diffs := diffs || ('hàm ' || k || ' khác bản mới nhất'); end if;
