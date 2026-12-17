@@ -1,0 +1,14 @@
+# Local end-to-end smoke test
+
+Runs the real app in Chrome against a local PostgreSQL + PostgREST (no Supabase account needed).
+It checks the Phase 1 acceptance flow: create on phone, edit on laptop, same record on both,
+history, conflict protection, dispatch quick update, master data.
+
+1. Create a test database and apply `supabase/tests/supabase_stub.sql` + `supabase/migrations/*.sql`.
+2. Seed a user and organization (see the top of `smoke.mjs` for the test user id/email) with
+   `select public.bootstrap_organization('Test', 'dang@test.local')` after inserting into `auth.users`.
+3. Start PostgREST on :3000 with `jwt-secret = test-secret-test-secret-test-secret-123456`.
+4. `VITE_SUPABASE_URL=http://localhost:5173/sb VITE_SUPABASE_ANON_KEY=x npx vite --config e2e/vite.e2e.config.ts`
+5. `node e2e/smoke.mjs`
+
+The stub is only for testing. Never run it on a real Supabase project.

@@ -1,0 +1,165 @@
+import { supabase } from './supabase'
+import type { AuditLogRow, BookingRow, BookingStatus, BookingUnitRow, Json, TransportType } from './database.types'
+import { CLOSED_STATUSES } from './labels'
+import { vnDayStart, addDays } from './time'
+import type { MasterKind } from './master'
+
+export type Booking = BookingRow
+export type BookingUnit = BookingUnitRow
+
+export interface BookingFilter {
+  search?: string
+  status?: BookingStatus | 'open' | ''
+  transportType?: TransportType | ''
+  from?: string // Vietnam date, transport date
+  to?: string
+}
+
+export const PAGE_SIZE = 200
+
+function escapeLike(s: string) {
+  return s.replace(/[%_,()\\]/g, ' ').trim()
+}
+
+export async function listBookings(orgId: string, f: BookingFilter, page = 0): Promise<{ rows: Booking[]; more: boolean }> {
+  let q = supabase.from('bookings').select('*').eq('org_id', orgId)
+
+  const s = f.search ? escapeLike(f.search) : ''
+  if (s) {
+    // Also match container numbers / plates / drivers on the booking's units
+    const { data: unitHits, error } = await supabase
+      .from('booking_units')
+      .select('booking_id')
+      .eq('org_id', orgId)
+      .or(['container_no', 'truck_plate', 'trailer_plate', 'driver_name', 'seal_no'].map((c) => `${c}.ilike.%${s}%`).join(','))
+      .limit(500)
+    if (error) throw error
+    const ids = [...new Set((unitHits ?? []).map((u) => u.booking_id))]
+    const ors = ['booking_code', 'customer_name', 'supplier_name', 'pickup_location', 'delivery_location']
+      .map((c) => `${c}.ilike.%${s}%`)
+    if (ids.length) ors.push(`id.in.(${ids.join(',')})`)
+    q = q.or(ors.join(','))
+  }
+  if (f.status === 'open') q = q.not('status', 'in', `(${CLOSED_STATUSES.map((x) => `"${x}"`).join(',')})`)
+  else if (f.status) q = q.eq('status', f.status)
+  if (f.transportType) q = q.eq('transport_type', f.transportType)
+  if (f.from) q = q.gte('transport_at', vnDayStart(f.from))
+  if (f.to) q = q.lt('transport_at', vnDayStart(addDays(f.to, 1)))
+
+  const { data, error } = await q
+    .order('transport_at', { ascending: false, nullsFirst: true })
+    .order('booking_code', { ascending: false })
+    .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE) // one extra row tells us if there is more
+  if (error) throw error
+  const rows = data ?? []
+  return { rows: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE }
+}
+
+export async function getBooking(id: string): Promise<{ booking: Booking; units: BookingUnit[] }> {
+  const [b, u] = await Promise.all([
+    supabase.from('bookings').select('*').eq('id', id).single(),
+    supabase.from('booking_units').select('*').eq('booking_id', id).order('seq'),
+  ])
+  if (b.error) throw b.error
+  if (u.error) throw u.error
+  return { booking: b.data, units: u.data ?? [] }
+}
+
+export interface UnitDraft {
+  id?: string
+  version?: number
+  vehicle_type: string
+  driver_name: string
+  driver_phone: string
+  truck_plate: string
+  trailer_plate: string
+  container_no: string
+  seal_no: string
+  pickup_at: string | null
+  delivery_at: string | null
+  status: BookingStatus
+  notes: string
+}
+
+export interface BookingDraft {
+  id?: string
+  version?: number
+  booking_date: string
+  transport_type: TransportType
+  customer_name: string
+  pickup_location: string
+  delivery_location: string
+  transport_at: string | null
+  vehicle_type: string
+  unit_count: number
+  supplier_name: string
+  status: BookingStatus
+  special_instructions: string
+  internal_notes: string
+}
+
+/** Saves booking + units in one database transaction. Resolves only after the server confirms. */
+export async function saveBooking(
+  orgId: string,
+  booking: BookingDraft,
+  units: UnitDraft[],
+  newMaster: { kind: MasterKind; name: string }[],
+): Promise<Booking> {
+  const { data, error } = await supabase.rpc('save_booking', {
+    p_org: orgId,
+    p_booking: booking as unknown as Json,
+    p_units: units as unknown as Json,
+    p_new_master: newMaster as unknown as Json,
+  })
+  if (error) throw error
+  return data as unknown as Booking
+}
+
+/** Quick status change with optimistic locking */
+export async function setBookingStatus(b: Booking, status: BookingStatus): Promise<Booking> {
+  const { data, error } = await supabase
+    .from('bookings')
+    .update({ status })
+    .eq('id', b.id)
+    .eq('version', b.version)
+    .select()
+  if (error) throw error
+  if (!data?.length) throw new Error('Booking vừa được người khác cập nhật. Hãy tải lại trang.')
+  return data[0]
+}
+
+/** Quick dispatch update of one unit with optimistic locking */
+export async function updateUnit(u: BookingUnit, patch: Partial<BookingUnit>): Promise<BookingUnit> {
+  const { data, error } = await supabase
+    .from('booking_units')
+    .update(patch)
+    .eq('id', u.id)
+    .eq('version', u.version)
+    .select()
+  if (error) throw error
+  if (!data?.length) throw new Error('Xe/container này vừa được người khác cập nhật. Hãy tải lại.')
+  return data[0]
+}
+
+export async function getHistory(bookingId: string): Promise<{ logs: AuditLogRow[]; users: Map<string, string> }> {
+  const { data, error } = await supabase
+    .from('audit_logs')
+    .select('*')
+    .eq('booking_id', bookingId)
+    .order('changed_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(500)
+  if (error) throw error
+  const logs = data ?? []
+  const ids = [...new Set(logs.map((l) => l.changed_by).filter((x): x is string => !!x))]
+  const users = new Map<string, string>()
+  if (ids.length) {
+    const { data: ps } = await supabase.from('profiles').select('id, full_name, email').in('id', ids)
+    for (const p of ps ?? []) users.set(p.id, p.full_name || p.email || '')
+  }
+  return { logs, users }
+}
+
+export function route(b: Pick<Booking, 'pickup_location' | 'delivery_location'>): string {
+  return [b.pickup_location, b.delivery_location].filter(Boolean).join(' → ')
+}

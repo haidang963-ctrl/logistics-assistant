@@ -1,53 +1,50 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
+import Layout from './components/Layout'
 import { useAuth } from './lib/auth'
 import { isConfigured, supabase } from './lib/supabase'
 import Login from './pages/Login'
+import Dashboard from './pages/Dashboard'
 import BookingList from './pages/BookingList'
 import BookingForm from './pages/BookingForm'
-import ImportPage from './pages/ImportPage'
+import BookingDetail from './pages/BookingDetail'
+import Dispatch from './pages/Dispatch'
+import Quotations from './pages/Quotations'
+import DataBackup from './pages/DataBackup'
 
 export default function App() {
-  const { session, loading } = useAuth()
+  const { session, org, loading, error } = useAuth()
 
   if (!isConfigured)
     return (
-      <div className="center-box card">
-        <h2>Setup needed</h2>
-        <p>
-          Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> (see <code>.env.example</code>)
-          and restart.
-        </p>
+      <div className="center-box panel">
+        <h2>Chưa cấu hình</h2>
+        <p>Cần đặt <code>VITE_SUPABASE_URL</code> và <code>VITE_SUPABASE_ANON_KEY</code> (xem <code>.env.example</code>).</p>
       </div>
     )
-  if (loading) return <div className="center-box muted">Loading…</div>
+  if (loading) return <div className="center-box muted">Đang tải…</div>
   if (!session) return <Login />
+  if (!org)
+    return (
+      <div className="center-box panel">
+        <h2>Chưa được cấp quyền</h2>
+        <p>{error || 'Tài khoản của bạn chưa được thêm vào tổ chức nào. Hãy liên hệ quản trị viên.'}</p>
+        <button onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
+      </div>
+    )
 
-  const env = import.meta.env.VITE_APP_ENV
   return (
-    <>
-      <header className="topbar">
-        <div className="brand">
-          Logistics Assistant
-          {env && env !== 'production' && <span className="env-badge">{env}</span>}
-        </div>
-        <nav>
-          <NavLink to="/bookings" end>Bookings</NavLink>
-          <NavLink to="/bookings/new">+ New</NavLink>
-          <NavLink to="/import">Import</NavLink>
-          <button className="link" onClick={() => supabase.auth.signOut()} title={session.user.email ?? ''}>
-            Sign out
-          </button>
-        </nav>
-      </header>
-      <main>
-        <Routes>
-          <Route path="/bookings" element={<BookingList />} />
-          <Route path="/bookings/new" element={<BookingForm />} />
-          <Route path="/bookings/:id" element={<BookingForm />} />
-          <Route path="/import" element={<ImportPage />} />
-          <Route path="*" element={<Navigate to="/bookings" replace />} />
-        </Routes>
-      </main>
-    </>
+    <Layout>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/bookings" element={<BookingList />} />
+        <Route path="/bookings/new" element={<BookingForm />} />
+        <Route path="/bookings/:id" element={<BookingDetail />} />
+        <Route path="/bookings/:id/edit" element={<BookingForm />} />
+        <Route path="/dispatch" element={<Dispatch />} />
+        <Route path="/quotations" element={<Quotations />} />
+        <Route path="/data" element={<DataBackup />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Layout>
   )
 }

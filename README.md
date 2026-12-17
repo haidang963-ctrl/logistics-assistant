@@ -1,60 +1,87 @@
 # Logistics Assistant
 
-A small, private web app for managing logistics bookings. Works on Windows laptops, tablets and
-phones, installs to the Home Screen as a PWA, stores data in Supabase (PostgreSQL), and backs up
-and restores through Excel.
+Ứng dụng web quản lý booking vận tải: đơn giản, rõ ràng, nhanh và an toàn dữ liệu.
+Chạy trên laptop Windows, máy tính bảng và điện thoại; cài được lên màn hình chính (PWA).
 
-**Stack:** React + TypeScript + Vite · Supabase (Postgres, Auth) · ExcelJS · vite-plugin-pwa · Cloudflare Pages
+**Công nghệ:** React + TypeScript + Vite · Supabase (PostgreSQL, Auth) · Cloudflare Pages · ExcelJS (Phase 2–3)
 
-## Features
+## Trạng thái theo phase (Spec v1.1)
 
-- Sign in with email and password (Supabase Auth). Only signed-in users can read or change data (Row Level Security).
-- Bookings list with search, status filter and date range. Table on desktop, cards on phones.
-- Create, edit and delete bookings at any time. `updated_at` is set automatically on every edit.
-- Export to Excel: **all** bookings, the **filtered** list, or **selected** rows. Real Excel dates, frozen header, auto-filter.
-- Import from Excel to restore: preview first, row-level error report, rows matched by **Booking No**
-  (existing ones updated, new ones added, nothing deleted). A backup of current data downloads automatically before the import runs.
+| Phase | Nội dung | Trạng thái |
+|---|---|---|
+| 0 | Nền tảng: schema, RLS theo tổ chức, đăng nhập, khung app 5 mục | Code xong, đã test local. Chưa deploy |
+| 1 | Booking: dữ liệu gốc, tạo/sửa, nhiều xe/container, trạng thái, lịch sử, tìm kiếm, điều xe | Code xong, đã test local |
+| 2 | Xuất Excel | Chưa làm |
+| 3 | Khôi phục từ Excel | Chưa làm |
+| 4 | Báo giá, nhắc việc | Chưa làm (đã có bảng trong DB) |
+| 5 | Nhiều người dùng, hoàn thiện | Chưa làm |
 
-## Booking fields
+## Cấu trúc
 
-Defined once in [`src/lib/fields.ts`](src/lib/fields.ts). The form, list, Excel export and Excel import all read from
-that file. To add or change a field: edit `fields.ts` and add a SQL migration in `supabase/migrations/`.
+```
+supabase/migrations/   SQL migration (chạy theo thứ tự tên file)
+supabase/rollback/     SQL rollback tương ứng từng migration
+supabase/tests/        Test DB (chỉ chạy trên PostgreSQL thử, KHÔNG chạy trên Supabase thật)
+src/lib/               Kết nối Supabase, kiểu dữ liệu DB, logic booking, giờ Việt Nam
+src/pages/             Tổng quan, Booking, Điều xe, Báo giá, Dữ liệu & Sao lưu
+e2e/                   Test end-to-end chạy app thật trên Chrome với DB local
+```
 
-## Setup
+## Thiết lập lần đầu
 
-### 1. Supabase (do this twice: one **dev** project, one **prod** project)
+### 1. Supabase (làm 2 lần: 1 dự án **dev**, 1 dự án **prod**)
 
-1. Create a project at <https://supabase.com>.
-2. SQL Editor: run `supabase/migrations/0001_init.sql`.
-3. Authentication > Providers > Email: keep enabled. Authentication > Settings: **turn off "Allow new users to sign up"**.
-4. Authentication > Users > **Add user**: create your login (email + password).
-5. Project Settings > API: copy the **Project URL** and the **anon public** key.
+1. Tạo dự án tại <https://supabase.com> (Region: Singapore).
+2. **SQL Editor**: chạy lần lượt `supabase/migrations/20261217000001_foundation.sql` rồi `..._000002_booking_save.sql`.
+3. **Authentication → Sign In / Providers**: tắt **Allow new users to sign up** (không cho tự đăng ký).
+4. **Authentication → Users → Add user**: tạo tài khoản của bạn (email + mật khẩu, tick *Auto confirm*).
+5. **SQL Editor**: tạo tổ chức và gán bạn làm chủ sở hữu:
+   ```sql
+   select public.bootstrap_organization('Tên công ty', 'email-cua-ban@example.com');
+   ```
+6. **Project Settings → API**: lấy **Project URL** và khoá **anon public**.
 
-### 2. Local development
+### 2. Chạy trên máy (tuỳ chọn)
 
 ```bash
 npm install
-cp .env.example .env.development.local   # fill in the DEV project URL + anon key
-npm run dev                              # http://localhost:5173
-npm test                                 # Excel import/export tests
+cp .env.example .env.development.local   # điền URL + anon key của dự án DEV
+npm run dev
 ```
 
-### 3. Cloudflare Pages (production)
+### 3. Cloudflare Pages
 
-1. Push this repo to GitHub.
-2. Cloudflare dashboard > Workers & Pages > Create > Pages > Connect to Git > pick the repo.
-3. Build command `npm run build`, output directory `dist`.
-4. Settings > Environment variables:
-   - **Production:** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (prod project), `VITE_APP_ENV=production`
-   - **Preview:** the same keys pointing at the **dev** project, `VITE_APP_ENV=staging`
-5. Deploy. `public/_redirects` handles SPA routing; `public/_headers` adds basic security headers.
+1. Cloudflare → Workers & Pages → Create → Pages → Connect to Git → chọn repo này.
+2. Build command `npm run build`, output `dist`.
+3. Environment variables:
+   - **Production:** `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (dự án PROD), `VITE_APP_ENV=production`
+   - **Preview:** URL + key của dự án DEV, `VITE_APP_ENV=staging`
+4. Deploy. App chạy qua HTTPS tại `https://<tên>.pages.dev`.
 
-### Install on a phone
+## Kiểm tra
 
-Open the site, then **iPhone/iPad:** Share > Add to Home Screen. **Android (Chrome):** menu > Install app.
-**Windows (Edge/Chrome):** install icon in the address bar.
+```bash
+npm run typecheck   # kiểm tra kiểu TypeScript
+npm test            # unit test
+npm run build       # build production
+```
+Test cơ sở dữ liệu và end-to-end: xem `supabase/tests/` và `e2e/README.md`.
 
-## Secrets
+## Bảo mật
 
-Only the Supabase **anon** key is used in the frontend; it is safe to expose because RLS protects the data.
-Never commit `.env*` files (they are git-ignored) and never put the `service_role` key in this app.
+- Trình duyệt chỉ dùng khoá **anon**. Không bao giờ đưa khoá `service_role` vào frontend hoặc repo.
+- Mọi bảng đều bật Row Level Security: chỉ thành viên của tổ chức mới thấy dữ liệu của tổ chức đó.
+- Vai trò: `owner`/`admin` (toàn quyền, sau này gồm sao lưu/khôi phục), `staff` (sửa dữ liệu), `viewer` (chỉ xem).
+- Lịch sử thay đổi (`audit_logs`) do trigger trong DB ghi, người dùng không sửa/xoá được.
+
+## Độ tin cậy dữ liệu
+
+- Booking và các xe/container được lưu trong **một giao dịch** (`save_booking`): lưu hết hoặc không lưu gì.
+- Chỉ báo "Đã lưu" sau khi máy chủ xác nhận. Nút lưu bị khoá khi đang lưu và khi mất mạng.
+- Khoá lạc quan: nếu người khác đã sửa booking trong lúc bạn đang sửa, lần lưu của bạn bị từ chối, không ghi đè.
+- Cảnh báo khi rời trang mà còn thay đổi chưa lưu.
+
+## Rollback migration
+
+Mỗi migration có file rollback trong `supabase/rollback/`. Rollback của migration 0001 **xoá toàn bộ dữ liệu**,
+chỉ dùng cho dự án mới/dev, và phải xuất sao lưu trước.
