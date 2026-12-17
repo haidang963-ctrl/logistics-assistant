@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run src",
     "typecheck": "tsc -b",
-    "test:e2e": "node e2e/smoke.mjs && node e2e/polish.mjs && node e2e/responsive.mjs"
+    "test:e2e": "node e2e/smoke.mjs && node e2e/polish.mjs && node e2e/phase1-final.mjs && node e2e/responsive.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

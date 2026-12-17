@@ -45,11 +45,24 @@ export function useMobileKeyboard() {
     const isText = (el: Element | null): el is HTMLElement =>
       !!el && ((el instanceof HTMLInputElement && TEXT_INPUT.test(el.type)) || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement)
 
+    let kbSeen = false // the keyboard actually appeared since the field got focus
     const updateOffset = () => {
       const off = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0
       root.style.setProperty('--kb-offset', `${Math.round(off)}px`)
+      root.style.setProperty('--vv-h', `${Math.round(vv?.height ?? window.innerHeight)}px`)
+      if (!document.body.classList.contains('kb-open')) return
+      // Keyboard closed while the field keeps focus (Android back button, iPad hide-keyboard key): restore the layout
+      const kbVisible = !!vv && window.innerHeight - vv.height > 120
+      if (kbVisible) kbSeen = true
+      else if (kbSeen) closeKb()
+    }
+    const closeKb = () => {
+      kbSeen = false
+      document.body.classList.remove('kb-open')
+      root.style.setProperty('--kb-offset', '0px')
     }
     const keepVisible = (el: HTMLElement) => {
+      if (el.closest('.dialog')) return el.scrollIntoView({ block: 'nearest' }) // dialogs scroll on their own
       const r = el.getBoundingClientRect()
       const bar = document.querySelector('.save-bar')
       const barTop = bar ? bar.getBoundingClientRect().top : (vv?.height ?? window.innerHeight)
@@ -62,16 +75,14 @@ export function useMobileKeyboard() {
     const onFocusIn = (e: FocusEvent) => {
       if (!isPhone() || !isText(e.target as Element)) return
       window.clearTimeout(blurTimer)
+      if (!document.body.classList.contains('kb-open')) kbSeen = false
       document.body.classList.add('kb-open')
       const el = e.target as HTMLElement
       window.setTimeout(() => { updateOffset(); keepVisible(el) }, 320) // after the keyboard animation
     }
     const onFocusOut = () => {
       blurTimer = window.setTimeout(() => {
-        if (!isText(document.activeElement)) {
-          document.body.classList.remove('kb-open')
-          root.style.setProperty('--kb-offset', '0px')
-        }
+        if (!isText(document.activeElement)) closeKb()
       }, 120)
     }
     document.addEventListener('focusin', onFocusIn)

@@ -18,3 +18,7 @@ Also: `node e2e/responsive.mjs` checks every main screen at 360, 390, 768, 1366 
 
 `node e2e/polish.mjs` runs regression checks for Vietnamese date/time format (browser forced to en-US / New York),
 invalid date blocking, phone keyboard + sticky save bar, mobile history (5 + "Xem toàn bộ"), and mobile dispatch cards.
+
+`node e2e/phase1-final.mjs` is the final Phase 1 regression: bottom nav + safe area, keyboard in dialogs, dispatch with a
+3-unit booking at 360/390/768/1366 (search by code/container/plate/driver, supplier + unit-status filters), per-unit status
+updates, booking-vs-unit status notes, two-device sync with a stale dialog, and audit rows only on real saves.

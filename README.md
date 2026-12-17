@@ -65,7 +65,7 @@ npm run typecheck   # kiểm tra kiểu TypeScript
 npm test            # unit test
 npm run build       # build production
 ```
-Test cơ sở dữ liệu và end-to-end: xem `supabase/tests/` và `e2e/README.md`.
+Test cơ sở dữ liệu và end-to-end: xem `supabase/tests/` và `e2e/README.md` (`npm run test:e2e` chạy smoke, polish, phase1-final, responsive).
 
 ## Bảo mật
 
@@ -80,6 +80,14 @@ Test cơ sở dữ liệu và end-to-end: xem `supabase/tests/` và `e2e/README.
 - Chỉ báo "Đã lưu" sau khi máy chủ xác nhận. Nút lưu bị khoá khi đang lưu và khi mất mạng.
 - Khoá lạc quan: nếu người khác đã sửa booking trong lúc bạn đang sửa, lần lưu của bạn bị từ chối, không ghi đè.
 - Cảnh báo khi rời trang mà còn thay đổi chưa lưu.
+
+## Trạng thái booking và trạng thái từng xe
+
+- **Trạng thái xe/container**: tình trạng thực tế của từng xe. Mỗi xe cập nhật riêng (Điều xe → Cập nhật, nút Cập nhật trên từng xe ở trang chi tiết, hoặc form booking). Cập nhật một xe **không bao giờ** đổi xe khác.
+- **Trạng thái booking**: trạng thái chung của đơn hàng, do nhân viên đặt (nút Đổi trạng thái hoặc form). **Không tự đổi** khi xe thay đổi, và đổi trạng thái booking cũng không đổi trạng thái xe.
+- **Tiến độ xe** (chỉ hiển thị, không lưu): bỏ qua xe đã huỷ; booking chỉ được coi là "đã giao" khi mọi xe còn hoạt động đã giao. Hiện dạng "2/3 xe đã giao" ở trang chi tiết và danh sách.
+- Khi hai trạng thái lệch nhau (ví dụ booking Hoàn tất nhưng còn xe đang chạy, hoặc mọi xe đã giao mà booking chưa cập nhật), trang chi tiết hiện giải thích và nút "Đặt booking: …". Chỉ đổi khi người dùng bấm nút.
+- Trang Điều xe hiện và lọc theo **trạng thái xe**; booking chưa có xe hiện trạng thái booking.
 
 ## Rollback migration
 

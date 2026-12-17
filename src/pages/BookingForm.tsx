@@ -162,6 +162,12 @@ export default function BookingForm() {
       setError('Vui lòng nhập khách hàng.')
       return
     }
+    if (!isNew && !dirty) {
+      // Nothing changed: do not write anything (no version bump, no history entry)
+      allowNav.current = true
+      nav(`/bookings/${id}`, { replace: true })
+      return
+    }
     savingRef.current = true
     setSaving(true)
     setError('')
@@ -210,7 +216,7 @@ export default function BookingForm() {
             <MasterInput label="Khách hàng" required className="span-2" value={b.customer_name} list={master.customer}
               onChange={(v) => setField('customer_name', v)}
               save={wantSave('customer', b.customer_name)} onSaveChange={toggleSave('customer', b.customer_name)} />
-            <Field label="Trạng thái booking">
+            <Field label="Trạng thái booking" hint="Trạng thái chung, không tự đổi trạng thái từng xe">
               <select value={b.status} onChange={(e) => setField('status', e.target.value as BookingStatus)}>
                 {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
               </select>
@@ -278,7 +284,7 @@ export default function BookingForm() {
                   <input value={u.seal_no} autoCapitalize="characters" autoCorrect="off" spellCheck={false}
                     onChange={(e) => setUnit(i, { seal_no: e.target.value })} />
                 </Field>
-                <Field label="Trạng thái">
+                <Field label="Trạng thái xe">
                   <select value={u.status} onChange={(e) => setUnit(i, { status: e.target.value as BookingStatus })}>
                     {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
                   </select>

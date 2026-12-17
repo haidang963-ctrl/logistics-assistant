@@ -1,23 +1,37 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from '../components/Icon'
 import StatusBadge from '../components/StatusBadge'
 import { useToast } from '../components/toast'
-import { Dialog, EmptyState, ErrorBox, Field, Loading, PageHeader, Segmented } from '../components/ui'
+import { EmptyState, ErrorBox, Loading, PageHeader, Segmented } from '../components/ui'
+import UnitQuickEdit from '../components/UnitQuickEdit'
 import { useOrg } from '../lib/auth'
-import { route, updateUnit, type BookingUnit } from '../lib/bookings'
+import { route, type BookingUnit } from '../lib/bookings'
 import type { BookingStatus } from '../lib/database.types'
 import { loadDispatch, unitText, type DispatchRow } from '../lib/dispatch'
-import { useOnline } from '../lib/hooks'
 import { STATUSES, STATUS_LABEL } from '../lib/labels'
 import { errorText } from '../lib/supabase'
 import { addDays, fmtDate, fmtDateTime, vnToday } from '../lib/time'
-import { DateInput, DateTimeInput } from '../components/DateTimeInputs'
+import { DateInput } from '../components/DateTimeInputs'
 
 type Quick = 'today' | 'tomorrow' | 'week'
 
+/** A unit row shows the unit's own status; a booking without units shows the booking status */
 function rowStatus(r: DispatchRow): BookingStatus {
   return (r.unit?.status ?? r.booking.status) as BookingStatus
+}
+
+/** Unit time, or the booking's planned time clearly marked when the unit has no pickup time yet */
+function timeCell(r: DispatchRow) {
+  if (r.ownTime) return fmtDateTime(r.time)
+  if (!r.unit) return fmtDateTime(r.time) || <span className="muted">Chưa có giờ</span>
+  return <span className="muted" title="Xe chưa có giờ lấy hàng, hiển thị giờ dự kiến của booking">
+    Chưa có giờ lấy hàng{r.time && <span className="sub">Booking: {fmtDateTime(r.time)}</span>}</span>
+}
+
+/** "Xe 2/3" for bookings with several units, so it is clear the other units exist */
+function unitNo(r: DispatchRow) {
+  return r.unit && r.unitTotal > 1 ? <span className="unit-no">Xe {r.unit.seq}/{r.unitTotal}</span> : null
 }
 
 export default function Dispatch() {
@@ -58,7 +72,8 @@ export default function Dispatch() {
       if (supplier && r.booking.supplier_name !== supplier) return false
       if (status && rowStatus(r) !== status) return false
       if (!s) return true
-      return [r.booking.booking_code, r.booking.customer_name, r.unit?.container_no, r.unit?.truck_plate, r.unit?.trailer_plate, r.unit?.driver_name]
+      return [r.booking.booking_code, r.booking.customer_name, r.unit?.container_no, r.unit?.truck_plate, r.unit?.trailer_plate,
+        r.unit?.driver_name, r.unit?.driver_phone, r.unit?.seal_no]
         .some((v) => v?.toLowerCase().includes(s))
     })
   }, [rows, q, supplier, status])
@@ -85,14 +100,14 @@ export default function Dispatch() {
         <div className="toolbar">
           <div className="search">
             <Icon name="search" size={16} />
-            <input type="search" placeholder="Tìm booking, container, biển số…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input type="search" placeholder="Tìm booking, container, biển số, tài xế…" aria-label="Tìm kiếm" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <select aria-label="Nhà vận tải" value={supplier} onChange={(e) => setSupplier(e.target.value)}>
             <option value="">Nhà vận tải</option>
             {suppliers.map((s) => <option key={s} value={s}>{s}</option>)}
           </select>
-          <select aria-label="Trạng thái" value={status} onChange={(e) => setStatus(e.target.value)}>
-            <option value="">Trạng thái</option>
+          <select aria-label="Trạng thái xe" title="Lọc theo trạng thái của từng xe/container" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">Trạng thái xe</option>
             {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
           </select>
           {rows && <span className="count">{shown.length} chuyến</span>}
@@ -112,17 +127,17 @@ export default function Dispatch() {
               <table className="table">
                 <thead>
                   <tr><th>Giờ</th><th>Booking</th><th>Tuyến</th><th>Nhà vận tải</th><th>Xe / Container</th>
-                    <th>Tài xế</th><th>Trạng thái</th><th></th></tr>
+                    <th>Tài xế</th><th title="Trạng thái của từng xe/container">Trạng thái xe</th><th></th></tr>
                 </thead>
                 <tbody>
                   {shown.map((r) => (
                     <tr key={r.key}>
-                      <td className="tight mono">{fmtDateTime(r.time) || <span className="muted">Chưa có giờ</span>}</td>
+                      <td className="tight mono">{timeCell(r)}</td>
                       <td className="cell-2"><Link to={`/bookings/${r.booking.id}`} className="id">{r.booking.booking_code}</Link>
                         <span className="sub">{r.booking.customer_name}</span></td>
                       <td>{route(r.booking) || <span className="muted">—</span>}</td>
                       <td>{r.booking.supplier_name || <span className="muted">—</span>}</td>
-                      <td>{r.unit ? unitText(r.unit) : <span className="warn-text">{r.booking.unit_count ? `${r.booking.unit_count} × ` : ''}{r.booking.vehicle_type ?? 'xe'} · chưa điều</span>}</td>
+                      <td>{r.unit ? <>{unitText(r.unit)}{unitNo(r)}</> : <span className="warn-text">{r.booking.unit_count ? `${r.booking.unit_count} × ` : ''}{r.booking.vehicle_type ?? 'xe'} · chưa điều</span>}</td>
                       <td className="cell-2">{r.unit?.driver_name || <span className="muted">—</span>}
                         {r.unit?.driver_phone && <span className="sub"><a href={`tel:${r.unit.driver_phone}`}>{r.unit.driver_phone}</a></span>}</td>
                       <td><StatusBadge status={rowStatus(r)} /></td>
@@ -142,13 +157,13 @@ export default function Dispatch() {
                   </div>
                   <div className="dc-customer">{r.booking.customer_name}</div>
                   <div className="dc-row"><Icon name="clock" size={15} />
-                    <span className="dc-time">{fmtDateTime(r.time) || 'Chưa có giờ'}</span></div>
+                    <span className="dc-time">{timeCell(r)}</span></div>
                   <div className="dc-row"><Icon name="pin" size={15} /><span>{route(r.booking) || 'Chưa có tuyến'}</span></div>
                   <div className="dc-row"><Icon name="box" size={15} />
                     {r.unit ? (
                       <span>
                         <b>{r.unit.container_no || 'Chưa có số cont'}</b>{' · '}<b>{r.unit.truck_plate || 'Chưa có biển số'}</b>
-                        {r.unit.vehicle_type && <span className="muted"> · {r.unit.vehicle_type}</span>}
+                        {r.unit.vehicle_type && <span className="muted"> · {r.unit.vehicle_type}</span>}{unitNo(r)}
                       </span>
                     ) : <span className="warn-text">{r.booking.unit_count ? `${r.booking.unit_count} × ` : ''}{r.booking.vehicle_type ?? 'xe'} · chưa điều xe</span>}
                   </div>
@@ -166,74 +181,9 @@ export default function Dispatch() {
       </div>
 
       {editing && (
-        <QuickEdit unit={editing.unit} code={editing.code} onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); toast('Đã lưu lên máy chủ.'); load() }} />
+        <UnitQuickEdit unit={editing.unit} code={editing.code} onClose={() => setEditing(null)}
+          onSaved={(changed) => { setEditing(null); toast(changed ? 'Đã lưu lên máy chủ.' : 'Không có thay đổi.'); if (changed) load() }} />
       )}
     </section>
-  )
-}
-
-function QuickEdit({ unit, code, onClose, onSaved }: { unit: BookingUnit; code: string; onClose: () => void; onSaved: () => void }) {
-  const online = useOnline()
-  const [f, setF] = useState({
-    driver_name: unit.driver_name ?? '', driver_phone: unit.driver_phone ?? '', truck_plate: unit.truck_plate ?? '',
-    trailer_plate: unit.trailer_plate ?? '', container_no: unit.container_no ?? '', seal_no: unit.seal_no ?? '',
-    pickup_at: unit.pickup_at, delivery_at: unit.delivery_at, status: unit.status,
-  })
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
-  const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
-  const caps = { autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false } as const
-
-  async function save(e: FormEvent) {
-    e.preventDefault()
-    if (busy) return
-    setBusy(true)
-    setError('')
-    const up = (v: string) => v.trim().toUpperCase() || null
-    try {
-      await updateUnit(unit, {
-        driver_name: f.driver_name.trim() || null, driver_phone: f.driver_phone.trim() || null,
-        truck_plate: up(f.truck_plate), trailer_plate: up(f.trailer_plate), container_no: up(f.container_no),
-        seal_no: up(f.seal_no), pickup_at: f.pickup_at, delivery_at: f.delivery_at, status: f.status,
-      })
-      onSaved()
-    } catch (err) {
-      setError(errorText(err))
-      setBusy(false)
-    }
-  }
-
-  return (
-    <Dialog title={`${code} · Xe/Cont #${unit.seq}`} onClose={() => !busy && onClose()}
-      footer={<>
-        <button type="button" className="btn" onClick={onClose} disabled={busy}>Huỷ</button>
-        <button type="submit" form="quick-edit" className="btn btn-primary" disabled={busy || !online}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
-      </>}>
-      <form id="quick-edit" onSubmit={save}>
-        <fieldset disabled={busy}>
-          <div className="form-grid">
-            <Field label="Trạng thái" className="span-all">
-              <select value={f.status} onChange={set('status')}>
-                {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
-              </select>
-            </Field>
-            <Field label="Tài xế"><input value={f.driver_name} onChange={set('driver_name')} /></Field>
-            <Field label="SĐT tài xế"><input type="tel" inputMode="tel" value={f.driver_phone} onChange={set('driver_phone')} /></Field>
-            <Field label="Biển số xe"><input {...caps} value={f.truck_plate} onChange={set('truck_plate')} /></Field>
-            <Field label="Biển số rơ moóc"><input {...caps} value={f.trailer_plate} onChange={set('trailer_plate')} /></Field>
-            <Field label="Số container"><input {...caps} value={f.container_no} onChange={set('container_no')} /></Field>
-            <Field label="Số seal"><input {...caps} value={f.seal_no} onChange={set('seal_no')} /></Field>
-            <Field label="Giờ lấy hàng">
-              <DateTimeInput label="Giờ lấy hàng" value={f.pickup_at} onChange={(v) => setF((x) => ({ ...x, pickup_at: v }))} />
-            </Field>
-            <Field label="Giờ giao hàng">
-              <DateTimeInput label="Giờ giao hàng" value={f.delivery_at} onChange={(v) => setF((x) => ({ ...x, delivery_at: v }))} />
-            </Field>
-          </div>
-        </fieldset>
-        {error && <div style={{ marginTop: 12 }}><ErrorBox>{error}</ErrorBox></div>}
-      </form>
-    </Dialog>
   )
 }

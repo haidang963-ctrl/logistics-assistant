@@ -9,7 +9,9 @@ import { getBooking, getHistory, route, setBookingStatus, type Booking, type Boo
 import type { AuditLogRow, BookingStatus } from '../lib/database.types'
 import { FIELD_LABEL, STATUSES, STATUS_LABEL, TRANSPORT_LABEL } from '../lib/labels'
 import { errorText } from '../lib/supabase'
+import { statusCounts, statusMismatch, unitProgress, progressText } from '../lib/status'
 import { fmtDate, fmtDateTime } from '../lib/time'
+import UnitQuickEdit from '../components/UnitQuickEdit'
 
 // Link columns are derived from names; showing them in history would only add noise.
 const HIDDEN_FIELDS = new Set(['customer_id', 'supplier_id', 'pickup_location_id', 'delivery_location_id', 'vehicle_type_id', 'seq'])
@@ -41,6 +43,7 @@ export default function BookingDetail() {
   const [busy, setBusy] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
   const [allHistory, setAllHistory] = useState(false)
+  const [editUnit, setEditUnit] = useState<BookingUnit | null>(null)
   const announced = useRef(false)
 
   const load = useCallback(async () => {
@@ -86,6 +89,8 @@ export default function BookingDetail() {
 
   if (!booking) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />
   const b = booking
+  const progress = unitProgress(units)
+  const mismatch = statusMismatch(b.status, units)
 
   const unitLabel = new Map(units.map((u) => [u.id, `Xe/Cont #${u.seq}${u.container_no ? ` (${u.container_no})` : ''}`]))
   const rows: HistoryRow[] = (history?.logs ?? [])
@@ -131,6 +136,25 @@ export default function BookingDetail() {
           <div><div className="fact-label">Nhà vận tải</div><div className="fact-value">{b.supplier_name || '—'}</div></div>
           <div><div className="fact-label">Xe / container</div><div className="fact-value">{b.unit_count} × {b.vehicle_type || 'xe'}</div></div>
         </div>
+        {progress.total > 0 && (
+          <div className="unit-progress" data-testid="unit-progress">
+            <span className="fact-label">Tiến độ từng xe:</span> <strong>{progressText(progress)}</strong>
+            <span className="progress-badges">
+              {statusCounts(units).map(([s, n]) => <span key={s} className="pb"><StatusBadge status={s} /> × {n}</span>)}
+            </span>
+          </div>
+        )}
+        {mismatch && (
+          <div className={`status-note ${mismatch.level}`} role="status" data-testid="status-note">
+            <Icon name="alert" size={16} />
+            <span>{mismatch.text} <span className="muted">Trạng thái booking không tự đổi theo xe.</span></span>
+            {org.canEdit && mismatch.suggest && (
+              <button className="btn btn-sm" disabled={busy} onClick={() => changeStatus(mismatch.suggest!)}>
+                Đặt booking: {STATUS_LABEL[mismatch.suggest]}
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <Card title="Thông tin khác">
@@ -152,8 +176,11 @@ export default function BookingDetail() {
             {units.map((u) => (
               <div key={u.id} className="unit-card">
                 <div className="li-top">
-                  <span className="li-title">#{u.seq} · {u.vehicle_type || 'Xe'}{u.container_no && ` · ${u.container_no}`}</span>
-                  <StatusBadge status={u.status} />
+                  <span className="li-title">Xe {u.seq}/{units.length} · {u.vehicle_type || 'Xe'}{u.container_no && ` · ${u.container_no}`}</span>
+                  <span className="unit-actions">
+                    <StatusBadge status={u.status} />
+                    {org.canEdit && <button className="btn btn-sm" onClick={() => setEditUnit(u)} aria-label={`Cập nhật xe ${u.seq}`}>Cập nhật</button>}
+                  </span>
                 </div>
                 <InfoGrid items={[
                   { label: 'Tài xế', value: u.driver_name },
@@ -215,9 +242,20 @@ export default function BookingDetail() {
         )}
       </Card>
 
+      {editUnit && (
+        <UnitQuickEdit unit={editUnit} code={b.booking_code} onClose={() => setEditUnit(null)}
+          onSaved={(changed) => {
+            setEditUnit(null)
+            toast(changed ? 'Đã lưu lên máy chủ.' : 'Không có thay đổi.')
+            if (changed) void load()
+          }} />
+      )}
+
       {statusOpen && (
         <Dialog title="Đổi trạng thái booking" onClose={() => !busy && setStatusOpen(false)}>
           <p className="muted small" style={{ marginTop: 0 }}>Hiện tại: <StatusBadge status={b.status} /></p>
+          <p className="muted small">Chỉ đổi trạng thái chung của booking. Trạng thái từng xe giữ nguyên, cập nhật ở từng xe.</p>
+          {progress.total > 0 && <p className="small">Tiến độ từng xe: <strong>{progressText(progress)}</strong></p>}
           <div className="status-options">
             {STATUSES.map((s) => (
               <button key={s} className={`btn ${s === b.status ? 'current' : ''}`} disabled={busy} onClick={() => changeStatus(s)}>

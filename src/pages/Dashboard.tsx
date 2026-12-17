@@ -4,7 +4,8 @@ import Icon, { type IconName } from '../components/Icon'
 import StatusBadge from '../components/StatusBadge'
 import { Card, EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { route, type Booking } from '../lib/bookings'
+import { route, type Booking, type BookingListRow } from '../lib/bookings'
+import { FLOW, statusMismatch, unitProgress } from '../lib/status'
 import type { BookingStatus } from '../lib/database.types'
 import { loadDispatch, unitText, type DispatchRow } from '../lib/dispatch'
 import { CLOSED_STATUSES } from '../lib/labels'
@@ -30,7 +31,7 @@ async function load(orgId: string): Promise<Data> {
   const tomorrowStart = vnDayStart(addDays(vnToday(), 1))
 
   const [active, recent, unitsToday, bookingsToday, tasks, today] = await Promise.all([
-    supabase.from('bookings').select('*').eq('org_id', orgId).not('status', 'in', closed).limit(2000),
+    supabase.from('bookings').select('*, booking_units(status)').eq('org_id', orgId).not('status', 'in', closed).limit(2000),
     supabase.from('bookings').select('*').eq('org_id', orgId).order('updated_at', { ascending: false }).limit(8),
     supabase.from('booking_units').select('id, status', { count: 'exact' }).eq('org_id', orgId)
       .gte('pickup_at', todayStart).lt('pickup_at', tomorrowStart).neq('status', 'Cancelled'),
@@ -52,9 +53,16 @@ async function load(orgId: string): Promise<Data> {
   const now = Date.now()
   const soon = now + 24 * 3600 * 1000
   const attention: Attention[] = []
-  for (const b of active.data ?? []) {
+  for (const row of active.data ?? []) {
+    const { booking_units: units, ...b } = row as unknown as BookingListRow
     const t = b.transport_at ? Date.parse(b.transport_at) : null
-    if (t !== null && t < now && !DONE.includes(b.status) && b.status !== 'In Transit')
+    // Units already on the road / delivered count as progress even if the booking status was not updated
+    const stage = unitProgress(units ?? []).stage
+    const moving = stage !== null && FLOW.indexOf(stage) >= FLOW.indexOf('In Transit')
+    const note = statusMismatch(b.status, units ?? [])
+    if (note?.level === 'warn')
+      attention.push({ booking: b, reason: note.text })
+    else if (t !== null && t < now && !DONE.includes(b.status) && b.status !== 'In Transit' && !moving)
       attention.push({ booking: b, reason: 'Đã quá giờ vận chuyển' })
     else if (t !== null && t < soon && (b.status === 'New' || b.status === 'Pending'))
       attention.push({ booking: b, reason: 'Sắp đến giờ nhưng chưa xác nhận' })
@@ -150,7 +158,7 @@ export default function Dashboard() {
                     <li key={r.key}>
                       <Link to={`/bookings/${r.booking.id}`} className="list-item">
                         <div className="li-top">
-                          <span className="li-title"><span className="mono">{fmtTime(r.time) || '--:--'}</span> · {r.booking.booking_code}</span>
+                          <span className="li-title"><span className="mono">{(r.ownTime || !r.unit ? fmtTime(r.time) : '') || '--:--'}</span> · {r.booking.booking_code}</span>
                           <StatusBadge status={(r.unit?.status ?? r.booking.status) as BookingStatus} />
                         </div>
                         <div className="li-line"><span>{route(r.booking) || r.booking.customer_name}</span></div>

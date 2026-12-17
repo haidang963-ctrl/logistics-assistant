@@ -21,8 +21,11 @@ function escapeLike(s: string) {
   return s.replace(/[%_,()\\]/g, ' ').trim()
 }
 
-export async function listBookings(orgId: string, f: BookingFilter, page = 0): Promise<{ rows: Booking[]; more: boolean }> {
-  let q = supabase.from('bookings').select('*').eq('org_id', orgId)
+/** List row: the booking plus the status of each of its units (for the unit progress summary) */
+export type BookingListRow = Booking & { booking_units: { status: BookingStatus }[] }
+
+export async function listBookings(orgId: string, f: BookingFilter, page = 0): Promise<{ rows: BookingListRow[]; more: boolean }> {
+  let q = supabase.from('bookings').select('*, booking_units(status)').eq('org_id', orgId)
 
   const s = f.search ? escapeLike(f.search) : ''
   if (s) {
@@ -51,7 +54,7 @@ export async function listBookings(orgId: string, f: BookingFilter, page = 0): P
     .order('booking_code', { ascending: false })
     .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE) // one extra row tells us if there is more
   if (error) throw error
-  const rows = data ?? []
+  const rows = (data ?? []) as unknown as BookingListRow[]
   return { rows: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE }
 }
 

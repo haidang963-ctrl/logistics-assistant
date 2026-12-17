@@ -114,7 +114,7 @@ try {
   // ---- Dispatch quick update
   await laptop.goto(`${BASE}/dispatch`)
   await laptop.getByRole('link', { name: code }).waitFor()
-  await laptop.getByRole('button', { name: 'Cập nhật' }).first().click()
+  await laptop.locator('.table-scroll tbody tr', { hasText: code }).getByRole('button', { name: 'Cập nhật' }).click()
   const dlg = laptop.getByRole('dialog')
   await dlg.getByLabel('Biển số xe', { exact: true }).fill('51c-999.99')
   await dlg.getByLabel(/^Trạng thái/).selectOption('Dispatched')

@@ -5,7 +5,8 @@ import StatusBadge from '../components/StatusBadge'
 import { DateInput } from '../components/DateTimeInputs'
 import { EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { listBookings, route, type Booking, type BookingFilter } from '../lib/bookings'
+import { listBookings, route, type BookingFilter, type BookingListRow } from '../lib/bookings'
+import { progressText, statusMismatch, unitProgress } from '../lib/status'
 import type { BookingStatus, TransportType } from '../lib/database.types'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
 import { errorText } from '../lib/supabase'
@@ -23,7 +24,7 @@ export default function BookingList() {
     to: params.get('to') ?? '',
   }
   const [search, setSearch] = useState(filter.search ?? '')
-  const [rows, setRows] = useState<Booking[]>([])
+  const [rows, setRows] = useState<BookingListRow[]>([])
   const [more, setMore] = useState(false)
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -136,7 +137,7 @@ export default function BookingList() {
                       <td>{b.customer_name}</td>
                       <td>{route(b) || <span className="muted">—</span>}</td>
                       <td className="tight mono">{fmtDateTime(b.transport_at) || <span className="muted">—</span>}</td>
-                      <td className="tight">{b.unit_count} × {b.vehicle_type || 'xe'}</td>
+                      <td className="cell-2 tight">{b.unit_count} × {b.vehicle_type || 'xe'}<UnitProgressLine b={b} /></td>
                       <td>{b.supplier_name || <span className="muted">—</span>}</td>
                       <td><StatusBadge status={b.status as BookingStatus} /></td>
                     </tr>
@@ -154,6 +155,7 @@ export default function BookingList() {
                     <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'}</span></div>
                     <div className="li-line"><Icon name="clock" size={14} />
                       <span>{fmtDateTime(b.transport_at) || 'Chưa có giờ'} · {b.unit_count} × {b.vehicle_type || 'xe'}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
+                    <UnitProgressLine b={b} mobile />
                   </Link>
                 </li>
               ))}
@@ -164,4 +166,16 @@ export default function BookingList() {
       </div>
     </section>
   )
+}
+
+/** "2/3 xe đã giao", highlighted when the booking status does not match its units */
+function UnitProgressLine({ b, mobile }: { b: BookingListRow; mobile?: boolean }) {
+  const units = b.booking_units ?? []
+  const text = progressText(unitProgress(units))
+  if (!text) return null
+  const note = statusMismatch(b.status, units)
+  const cls = note?.level === 'warn' ? 'warn-text' : ''
+  return mobile
+    ? <div className={`li-line small ${cls}`}><Icon name="truck" size={14} /><span title={note?.text}>{text}{note?.level === 'warn' && ' · cần kiểm tra'}</span></div>
+    : <span className={`sub ${cls}`} title={note?.text}>{text}{note?.level === 'warn' && ' · cần kiểm tra'}</span>
 }
