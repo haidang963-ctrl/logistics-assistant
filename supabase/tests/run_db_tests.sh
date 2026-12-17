@@ -75,6 +75,26 @@ $PSQL -d la_dbtest -f rollback/20261218000003_reminders_down.sql >/dev/null; ver
 $PSQL -d la_dbtest -f migrations/20261218000003_reminders.sql >/dev/null;   verify "after re-apply" 7; verify "run again" 7
 echo "✓ DEV acceptance scripts: PASS after migration, after rollback, after re-apply and on a second run; RLS test data fully undone"
 
+# Migration 0004 (revoke TRUNCATE + anon sequence access): warnings C3/C10 gone, everything else still PASS,
+# rollback restores exactly the previous grants (compared privilege by privilege), re-apply works.
+acl() { $PSQL -At -d la_dbtest -c "select string_agg(x, ';' order by x) from (
+  select c.relname || ':' || a.grantee::regrole::text || ':' || a.privilege_type as x
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace, aclexplode(c.relacl) a where n.nspname = 'public'
+  union all select 'default:' || d.defaclobjtype::text || ':' || a.grantee::regrole::text || ':' || a.privilege_type
+    from pg_default_acl d, aclexplode(d.defaclacl) a) t"; }
+BEFORE=$(acl)
+$PSQL -d la_dbtest -f migrations/20261218000004_revoke_truncate_anon_sequences.sql >/dev/null; verify "after 0004" 7
+OUT=$($PSQL -At -F '|' -d la_dbtest -f acceptance/2a_2_verify_after.sql)
+echo "$OUT" | grep -q '|CẢNH BÁO|' && { echo "0004 left warnings:"; echo "$OUT" | grep 'CẢNH BÁO'; exit 1; }
+AFTER=$(acl)
+CHANGED=$(diff <(echo "$BEFORE" | tr ';' '\n') <(echo "$AFTER" | tr ';' '\n') | grep '^[<>]' | grep -v ':TRUNCATE$' | grep -v '^< audit_logs_id_seq:anon:' | grep -v '^< default:S:anon:' || true)
+[ -z "$CHANGED" ] || { echo "0004 changed more than TRUNCATE / anon sequence rights:"; echo "$CHANGED"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261218000004_revoke_truncate_anon_sequences_down.sql >/dev/null
+[ "$(acl)" = "$BEFORE" ] || { echo "0004 rollback did not restore the grants"; diff <(echo "$BEFORE" | tr ';' '\n') <(acl | tr ';' '\n'); exit 1; }
+verify "after 0004 rollback" 7
+$PSQL -d la_dbtest -f migrations/20261218000004_revoke_truncate_anon_sequences.sql >/dev/null; verify "after 0004 re-apply" 7
+echo "✓ 0004: no warning left, only TRUNCATE + anon sequence rights removed, rollback restores grants exactly, re-apply OK"
+
 # The checks must also CATCH problems: break things one at a time (each in a rolled-back transaction)
 catch() {  # $1 = sabotage SQL, $2 = item expected to FAIL
   OUT=$( { echo "begin;"; echo "$1"; cat acceptance/2a_2_verify_after.sql; echo "rollback;"; } | $PSQL -At -F '|' -d la_dbtest 2>&1 )

@@ -188,6 +188,13 @@ SQL Editor → dán `2a_1_snapshot_before.sql` → Run.
 Dán **toàn bộ** `20261218000003_reminders.sql` → Run → kết quả đúng là `Success. No rows returned`.
 - Cả file chạy trong một transaction: nếu báo lỗi thì không có gì thay đổi. Gửi mình nội dung lỗi.
 
+### 3.4b Chạy migration 0004 (thu hồi quyền thừa, sau 0003)
+
+Dán toàn bộ `20261218000004_revoke_truncate_anon_sequences.sql` → Run → kết quả đúng là `Success`.
+- File chỉ thu hồi quyền **TRUNCATE** (anon, authenticated, PUBLIC) và quyền dùng **sequence** của anon.
+- Không đổi quyền đọc, thêm, sửa, xoá của Phase 1 và 2A, không đổi dữ liệu.
+- Rollback: `20261218000004_revoke_truncate_anon_sequences_down.sql`. File này trả lại đúng các quyền cũ. Nếu cần rollback cả 0003 thì chạy file này trước.
+
 ### 3.5 Kiểm tra PASS/FAIL (2a_2)
 
 Dán `2a_2_verify_after.sql` → Run. Kết quả là một bảng gồm các cột: Hạng mục / Kết quả / Chi tiết / **Cách xử lý nếu không PASS**. Dòng FAIL được xếp lên đầu.
@@ -204,11 +211,11 @@ Dán `2a_2_verify_after.sql` → Run. Kết quả là một bảng gồm các c�
 | D. RLS thực tế | User chủ tổ chức A: thấy dữ liệu của mình (đối chứng); không đọc được dòng nào của tổ chức khác ở mọi bảng, kể cả dữ liệu thật trên DEV; 15 thao tác sửa/xoá dữ liệu B không chạm dòng nào; 7 thao tác thêm/gắn vào B đều bị từ chối; 5 lệnh gọi hàm nhắm vào B đều bị từ chối. Người chỉ xem của A đọc được nhưng không sửa được. Chưa đăng nhập thì không đọc/gọi được gì |
 | E. Thông báo | Không có thông báo trùng; ràng buộc chống trùng còn hiệu lực |
 
-**Kết quả đúng: không có dòng FAIL.** Có 2 dòng **CẢNH BÁO** là bình thường. Cả hai đều là mặc định của Supabase, không khai thác được từ trình duyệt, và không chặn việc nghiệm thu:
+**Kết quả đúng sau 0004: tất cả PASS, không FAIL, không CẢNH BÁO.** Nếu chạy file kiểm tra trước 0004, sẽ có 2 dòng **CẢNH BÁO** (C3, C10); đó là bình thường. Cả hai đều là mặc định của Supabase, không khai thác được từ trình duyệt, và không chặn việc nghiệm thu:
 - C3: anon dùng được bộ đếm id của lịch sử.
 - C10: user đã đăng nhập có quyền TRUNCATE trên các bảng.
 
-Mình đề xuất chặn hẳn hai quyền này trong một bước riêng. Bước đó cần bạn duyệt, vì nó đổi quyền của các bảng Phase 1.
+Migration 0004 (mục 3.4b) đã chặn hẳn hai quyền này.
 
 **Nếu có FAIL:**
 1. Dừng lại, chưa đưa dữ liệu thật vào DEV.
