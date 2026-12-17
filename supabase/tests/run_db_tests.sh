@@ -77,22 +77,44 @@ echo "✓ DEV acceptance scripts: PASS after migration, after rollback, after re
 
 # Migration 0004 (revoke TRUNCATE + anon sequence access): warnings C3/C10 gone, everything else still PASS,
 # rollback restores exactly the previous grants (compared privilege by privilege), re-apply works.
+# Every grant in schema public: tables/views/sequences, functions, the schema itself and default privileges
+# (any grantor). NULL ACL = built-in default (acldefault). Grantee 0 = PUBLIC.
 acl() { $PSQL -At -d la_dbtest -c "select string_agg(x, ';' order by x) from (
-  select c.relname || ':' || a.grantee::regrole::text || ':' || a.privilege_type as x
-    from pg_class c join pg_namespace n on n.oid = c.relnamespace, aclexplode(c.relacl) a where n.nspname = 'public'
-  union all select 'default:' || d.defaclobjtype::text || ':' || a.grantee::regrole::text || ':' || a.privilege_type
+  select 'rel:' || c.relname || ':' || case a.grantee when 0 then 'PUBLIC' else a.grantee::regrole::text end || ':' || a.privilege_type as x
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace,
+         aclexplode(coalesce(c.relacl, acldefault((case when c.relkind = 'S' then 's' else 'r' end)::\"char\", c.relowner))) a
+   where n.nspname = 'public' and c.relkind in ('r','p','v','m','S','f')
+  union all select 'fn:' || p.oid::regprocedure::text || ':' || case a.grantee when 0 then 'PUBLIC' else a.grantee::regrole::text end || ':' || a.privilege_type
+    from pg_proc p join pg_namespace n on n.oid = p.pronamespace, aclexplode(coalesce(p.proacl, acldefault('f'::\"char\", p.proowner))) a
+   where n.nspname = 'public'
+  union all select 'schema:' || n.nspname || ':' || case a.grantee when 0 then 'PUBLIC' else a.grantee::regrole::text end || ':' || a.privilege_type
+    from pg_namespace n, aclexplode(coalesce(n.nspacl, acldefault('n'::\"char\", n.nspowner))) a where n.nspname = 'public'
+  union all select 'default:' || d.defaclrole::regrole::text || ':' || coalesce(d.defaclnamespace::regnamespace::text, '*') || ':' || d.defaclobjtype::text
+         || ':' || case a.grantee when 0 then 'PUBLIC' else a.grantee::regrole::text end || ':' || a.privilege_type
     from pg_default_acl d, aclexplode(d.defaclacl) a) t"; }
-BEFORE=$(acl)
+# Effective SELECT/INSERT/UPDATE/DELETE (incl. inherited from PUBLIC) for PUBLIC, anon, authenticated, service_role
+sidu() { $PSQL -At -d la_dbtest -c "select string_agg(c.relname || ':' || r || ':' || p, ';' order by c.relname, r, p)
+  from pg_class c join pg_namespace n on n.oid = c.relnamespace,
+       unnest(array['public','anon','authenticated','service_role']) r, unnest(array['SELECT','INSERT','UPDATE','DELETE']) p
+  where n.nspname = 'public' and c.relkind in ('r','p','v') and has_table_privilege(r, c.oid, p)"; }
+BEFORE=$(acl); SIDU=$(sidu)
 $PSQL -d la_dbtest -f migrations/20261218000004_revoke_truncate_anon_sequences.sql >/dev/null; verify "after 0004" 7
 OUT=$($PSQL -At -F '|' -d la_dbtest -f acceptance/2a_2_verify_after.sql)
 echo "$OUT" | grep -q '|CẢNH BÁO|' && { echo "0004 left warnings:"; echo "$OUT" | grep 'CẢNH BÁO'; exit 1; }
 AFTER=$(acl)
-CHANGED=$(diff <(echo "$BEFORE" | tr ';' '\n') <(echo "$AFTER" | tr ';' '\n') | grep '^[<>]' | grep -v ':TRUNCATE$' | grep -v '^< audit_logs_id_seq:anon:' | grep -v '^< default:S:anon:' || true)
+CHANGED=$(diff <(echo "$BEFORE" | tr ';' '\n') <(echo "$AFTER" | tr ';' '\n') | grep '^[<>]' | grep -v ':TRUNCATE$' | grep -v '^< rel:audit_logs_id_seq:anon:' | grep -v '^< default:[^:]*:public:S:anon:' || true)
 [ -z "$CHANGED" ] || { echo "0004 changed more than TRUNCATE / anon sequence rights:"; echo "$CHANGED"; exit 1; }
+if echo "$AFTER" | tr ';' '\n' | grep -E ':(PUBLIC|anon|authenticated):TRUNCATE$'; then echo "0004 left TRUNCATE for PUBLIC/anon/authenticated"; exit 1; fi
+[ "$(sidu)" = "$SIDU" ] || { echo "0004 changed SELECT/INSERT/UPDATE/DELETE"; exit 1; }
+echo "  0004 diff: $(diff <(echo "$BEFORE" | tr ';' '\n') <(echo "$AFTER" | tr ';' '\n') | grep -c '^<') grants removed, 0 added; S/I/U/D unchanged ($(echo "$SIDU" | tr ';' '\n' | wc -l) effective grants)"
 $PSQL -d la_dbtest -f rollback/20261218000004_revoke_truncate_anon_sequences_down.sql >/dev/null
 [ "$(acl)" = "$BEFORE" ] || { echo "0004 rollback did not restore the grants"; diff <(echo "$BEFORE" | tr ';' '\n') <(acl | tr ';' '\n'); exit 1; }
+[ "$(sidu)" = "$SIDU" ] || { echo "0004 rollback changed SELECT/INSERT/UPDATE/DELETE"; exit 1; }
+echo "  0004 rollback: $(echo "$BEFORE" | tr ';' '\n' | wc -l) grants (tables, sequences, functions, schema, default privileges) identical to before"
 verify "after 0004 rollback" 7
 $PSQL -d la_dbtest -f migrations/20261218000004_revoke_truncate_anon_sequences.sql >/dev/null; verify "after 0004 re-apply" 7
+[ "$(acl)" = "$AFTER" ] || { echo "0004 re-apply gives different grants than first apply"; exit 1; }
+[ "$(sidu)" = "$SIDU" ] || { echo "0004 re-apply changed SELECT/INSERT/UPDATE/DELETE"; exit 1; }
 echo "✓ 0004: no warning left, only TRUNCATE + anon sequence rights removed, rollback restores grants exactly, re-apply OK"
 
 # The checks must also CATCH problems: break things one at a time (each in a rolled-back transaction)
