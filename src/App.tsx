@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import Layout from './components/Layout'
+import { Loading } from './components/ui'
 import { useAuth } from './lib/auth'
 import { isConfigured, supabase } from './lib/supabase'
 import Login from './pages/Login'
@@ -16,19 +17,19 @@ export default function App() {
 
   if (!isConfigured)
     return (
-      <div className="center-box panel">
+      <div className="center-box card">
         <h2>Chưa cấu hình</h2>
         <p>Cần đặt <code>VITE_SUPABASE_URL</code> và <code>VITE_SUPABASE_ANON_KEY</code> (xem <code>.env.example</code>).</p>
       </div>
     )
-  if (loading) return <div className="center-box muted">Đang tải…</div>
+  if (loading) return <div className="center-box"><Loading /></div>
   if (!session) return <Login />
   if (!org)
     return (
-      <div className="center-box panel">
+      <div className="center-box card">
         <h2>Chưa được cấp quyền</h2>
         <p>{error || 'Tài khoản của bạn chưa được thêm vào tổ chức nào. Hãy liên hệ quản trị viên.'}</p>
-        <button onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
+        <button className="btn" onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
       </div>
     )
 

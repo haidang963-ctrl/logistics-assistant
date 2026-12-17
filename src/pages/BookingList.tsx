@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import StatusBadge from '../components/StatusBadge'
+import { EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import { listBookings, route, type Booking, type BookingFilter } from '../lib/bookings'
 import type { BookingStatus, TransportType } from '../lib/database.types'
@@ -80,81 +81,86 @@ export default function BookingList() {
 
   return (
     <section>
-      <div className="page-head">
-        <h1>Booking</h1>
-        {org.canEdit && <Link to="/bookings/new" className="button primary"><Icon name="plus" /> Booking mới</Link>}
-      </div>
+      <PageHeader title="Booking" subtitle="Tạo, tìm và cập nhật booking"
+        actions={org.canEdit && <Link to="/bookings/new" className="btn btn-primary"><Icon name="plus" /> Booking mới</Link>} />
 
-      <div className="filters panel">
-        <input className="f-search" type="search" placeholder="Tìm mã booking, khách hàng, container, biển số…"
-          value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select value={filter.status} onChange={(e) => setParam('status', e.target.value)}>
-          <option value="">Tất cả trạng thái</option>
-          <option value="open">Đang hoạt động</option>
-          {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
-        </select>
-        <select value={filter.transportType} onChange={(e) => setParam('type', e.target.value)}>
-          <option value="">Tất cả loại</option>
-          {TRANSPORT_TYPES.map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
-        </select>
-        <label className="inline"><span>Từ</span><input type="date" value={filter.from} onChange={(e) => setParam('from', e.target.value)} /></label>
-        <label className="inline"><span>Đến</span><input type="date" value={filter.to} onChange={(e) => setParam('to', e.target.value)} /></label>
-        {hasFilter && <button className="link" onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Xoá lọc</button>}
-      </div>
-
-      <p className="muted small">
-        {loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} booking`}
-        {(filter.from || filter.to) && ' · lọc theo ngày vận chuyển'}
-      </p>
-      {error && <p className="error">{error}</p>}
-      {!loading && !rows.length && !error && <p className="panel muted">Không có booking nào.</p>}
-
-      {rows.length > 0 && (
-        <>
-          <div className="table-wrap panel">
-            <table>
-              <thead>
-                <tr>
-                  <th>Mã booking</th><th>Ngày</th><th>Loại</th><th>Khách hàng</th><th>Tuyến</th>
-                  <th>Vận chuyển</th><th>Xe/Cont</th><th>Nhà vận tải</th><th>Trạng thái</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((b) => (
-                  <tr key={b.id} onClick={() => nav(`/bookings/${b.id}`)}>
-                    <td><Link to={`/bookings/${b.id}`} onClick={(e) => e.stopPropagation()}>{b.booking_code}</Link></td>
-                    <td>{fmtDate(b.booking_date)}</td>
-                    <td>{TRANSPORT_LABEL[b.transport_type]}</td>
-                    <td>{b.customer_name}</td>
-                    <td className="wrap">{route(b)}</td>
-                    <td>{fmtDateTime(b.transport_at)}</td>
-                    <td>{b.unit_count} × {b.vehicle_type ?? ''}</td>
-                    <td>{b.supplier_name}</td>
-                    <td><StatusBadge status={b.status as BookingStatus} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <div className="card flush">
+        <div className="toolbar">
+          <div className="search">
+            <Icon name="search" size={16} />
+            <input type="search" placeholder="Mã booking, khách hàng, container, biển số…" aria-label="Tìm kiếm"
+              value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
+          <select aria-label="Trạng thái" value={filter.status} onChange={(e) => setParam('status', e.target.value)}>
+            <option value="">Tất cả trạng thái</option>
+            <option value="open">Đang hoạt động</option>
+            {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+          </select>
+          <select aria-label="Loại vận chuyển" value={filter.transportType} onChange={(e) => setParam('type', e.target.value)}>
+            <option value="">Tất cả loại</option>
+            {TRANSPORT_TYPES.map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
+          </select>
+          <div className="range" title="Lọc theo ngày vận chuyển">
+            <input type="date" aria-label="Vận chuyển từ ngày" value={filter.from} onChange={(e) => setParam('from', e.target.value)} />
+            <span className="muted">–</span>
+            <input type="date" aria-label="Vận chuyển đến ngày" value={filter.to} onChange={(e) => setParam('to', e.target.value)} />
+          </div>
+          {hasFilter && <button className="btn btn-ghost" onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Xoá lọc</button>}
+          <span className="count">{loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} booking`}</span>
+        </div>
 
-          <ul className="cards">
-            {rows.map((b) => (
-              <li key={b.id}>
-                <Link to={`/bookings/${b.id}`} className="card-link panel">
-                  <div className="row-between"><strong>{b.booking_code}</strong><StatusBadge status={b.status} /></div>
-                  <div>{b.customer_name}</div>
-                  <div className="muted small">{route(b) || 'Chưa có tuyến'}</div>
-                  <div className="muted small">
-                    {fmtDateTime(b.transport_at) || 'Chưa có giờ'} · {b.unit_count} × {b.vehicle_type ?? 'xe'}
-                    {b.supplier_name && ` · ${b.supplier_name}`}
-                  </div>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {more && <button className="block" onClick={loadMore} disabled={loading}>Tải thêm</button>}
-        </>
-      )}
+        {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
+        {loading && !rows.length && <div style={{ padding: '0 16px' }}><Loading /></div>}
+        {!loading && !rows.length && !error && (
+          <EmptyState title={hasFilter ? 'Không có booking khớp bộ lọc' : 'Chưa có booking nào'}>
+            {hasFilter ? 'Thử bỏ bớt bộ lọc.' : 'Bấm “Booking mới” để bắt đầu.'}
+          </EmptyState>
+        )}
+
+        {rows.length > 0 && (
+          <>
+            <div className="table-scroll only-desktop">
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Mã booking</th><th>Khách hàng</th><th>Tuyến</th><th>Vận chuyển</th>
+                    <th>Xe / Cont</th><th>Nhà vận tải</th><th>Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((b) => (
+                    <tr key={b.id} className="clickable" onClick={() => nav(`/bookings/${b.id}`)}>
+                      <td className="cell-2"><Link to={`/bookings/${b.id}`} className="id" onClick={(e) => e.stopPropagation()}>{b.booking_code}</Link>
+                        <span className="sub">{fmtDate(b.booking_date)} · {TRANSPORT_LABEL[b.transport_type]}</span></td>
+                      <td>{b.customer_name}</td>
+                      <td>{route(b) || <span className="muted">—</span>}</td>
+                      <td className="tight mono">{fmtDateTime(b.transport_at) || <span className="muted">—</span>}</td>
+                      <td className="tight">{b.unit_count} × {b.vehicle_type || 'xe'}</td>
+                      <td>{b.supplier_name || <span className="muted">—</span>}</td>
+                      <td><StatusBadge status={b.status as BookingStatus} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <ul className="list only-mobile">
+              {rows.map((b) => (
+                <li key={b.id}>
+                  <Link to={`/bookings/${b.id}`} className="list-item">
+                    <div className="li-top"><span className="li-title">{b.booking_code}</span><StatusBadge status={b.status} /></div>
+                    <div className="li-line"><Icon name="user" size={14} /><span>{b.customer_name}</span></div>
+                    <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'}</span></div>
+                    <div className="li-line"><Icon name="clock" size={14} />
+                      <span>{fmtDateTime(b.transport_at) || 'Chưa có giờ'} · {b.unit_count} × {b.vehicle_type || 'xe'}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {more && <div style={{ padding: 12 }}><button className="btn btn-block" onClick={loadMore} disabled={loading}>Tải thêm</button></div>}
+          </>
+        )}
+      </div>
     </section>
   )
 }

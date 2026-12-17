@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import { BrandMark } from '../components/Layout'
+import { ErrorBox, Field } from '../components/ui'
 import { errorText, supabase } from '../lib/supabase'
 
 export default function Login() {
@@ -18,20 +20,22 @@ export default function Login() {
   }
 
   return (
-    <form className="center-box panel login" onSubmit={submit}>
-      <h1>Logistics Assistant</h1>
-      <p className="muted">Đăng nhập để tiếp tục</p>
-      <label>
-        <span>Email</span>
-        <input type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
-      </label>
-      <label>
-        <span>Mật khẩu</span>
-        <input type="password" autoComplete="current-password" value={password}
-          onChange={(e) => setPassword(e.target.value)} required />
-      </label>
-      {error && <p className="error">{error}</p>}
-      <button className="primary big" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
-    </form>
+    <div className="login-wrap">
+      <form className="login card" onSubmit={submit}>
+        <div className="login-brand"><BrandMark /> Logistics Assistant</div>
+        <div>
+          <h1>Đăng nhập</h1>
+          <div className="page-subtitle">Chỉ tài khoản được cấp quyền mới truy cập được.</div>
+        </div>
+        <Field label="Email">
+          <input type="email" inputMode="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} required />
+        </Field>
+        <Field label="Mật khẩu">
+          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+        </Field>
+        <ErrorBox>{error}</ErrorBox>
+        <button className="btn btn-primary btn-lg btn-block" disabled={busy}>{busy ? 'Đang đăng nhập…' : 'Đăng nhập'}</button>
+      </form>
+    </div>
   )
 }

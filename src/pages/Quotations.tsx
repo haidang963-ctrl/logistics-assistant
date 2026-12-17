@@ -1,11 +1,14 @@
+import { Card, EmptyState, PageHeader } from '../components/ui'
+
 export default function Quotations() {
   return (
     <section>
-      <h1>Báo giá</h1>
-      <div className="panel muted">
-        Báo giá nhà vận tải và báo giá khách hàng (có lưu lịch sử giá) sẽ được làm ở Phase 4.
-        Cơ sở dữ liệu đã có sẵn bảng cho phần này.
-      </div>
+      <PageHeader title="Báo giá" subtitle="Giá mua của nhà vận tải và giá bán cho khách hàng" />
+      <Card>
+        <EmptyState icon="tag" title="Sẽ có ở Phase 4">
+          Báo giá nhà vận tải và báo giá khách hàng (có lưu lịch sử giá). Cơ sở dữ liệu đã có sẵn bảng cho phần này.
+        </EmptyState>
+      </Card>
     </section>
   )
 }

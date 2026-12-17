@@ -51,16 +51,17 @@ try {
   await phone.getByRole('combobox', { name: /^Khách hàng/ }).fill('Công ty Alpha')
   await phone.getByRole('combobox', { name: 'Điểm lấy hàng', exact: true }).fill('Cảng Cát Lái')
   await phone.getByRole('combobox', { name: 'Điểm giao hàng', exact: true }).fill('KCN Sóng Thần')
-  await phone.getByLabel('Ngày giờ vận chuyển', { exact: true }).fill(`${today}T23:00`)
+  await phone.getByLabel('Ngày vận chuyển', { exact: true }).fill(today)
+  await phone.getByLabel('Giờ lấy hàng', { exact: true }).first().fill('23:00')
   await phone.getByRole('combobox', { name: 'Loại xe/container', exact: true }).first().fill('40HC')
   await phone.getByRole('combobox', { name: 'Nhà vận tải', exact: true }).fill('Vận tải Bình Minh')
-  await phone.getByRole('button', { name: /Thêm xe\/container/ }).click()
+  await phone.getByRole('button', { name: /Thêm xe \/ container/ }).click()
   await phone.getByLabel('Tài xế', { exact: true }).fill('Nguyễn Văn An')
   await phone.getByLabel('Số container', { exact: true }).fill('mscu1234567')
   await shot(phone, '02-phone-new-booking')
   await phone.getByRole('button', { name: 'Tạo booking' }).click()
   await phone.getByText('Đã lưu lên máy chủ.').waitFor()
-  const code = (await phone.getByRole('heading', { level: 1 }).textContent()).trim()
+  const code = (await phone.getByRole('heading', { level: 1 }).textContent()).match(/BK-\d{4}-\d{4}/)?.[0] ?? ''
   if (!/^BK-\d{4}-\d{4}$/.test(code)) throw new Error(`bad code ${code}`)
   const detailUrl = phone.url()
   await shot(phone, '03-phone-booking-saved')
@@ -88,7 +89,7 @@ try {
   ok('Laptop: edited supplier and status; history shows old and new value')
 
   // ---- Phone: stale form must not overwrite
-  await phone.getByLabel('Ghi chú nội bộ (chỉ nội bộ xem)', { exact: true }).fill('sửa từ điện thoại với dữ liệu cũ')
+  await phone.getByLabel('Ghi chú nội bộ', { exact: true }).fill('sửa từ điện thoại với dữ liệu cũ')
   await phone.getByRole('button', { name: 'Lưu thay đổi' }).click()
   await phone.getByText(/vừa được|đã được người khác cập nhật/).first().waitFor()
   await shot(phone, '05-phone-conflict')
@@ -107,9 +108,10 @@ try {
   await laptop.goto(`${BASE}/dispatch`)
   await laptop.getByRole('link', { name: code }).waitFor()
   await laptop.getByRole('button', { name: 'Cập nhật' }).first().click()
-  await laptop.getByLabel('Biển số xe', { exact: true }).fill('51c-999.99')
-  await laptop.getByLabel(/^Trạng thái/).selectOption('Dispatched')
-  await laptop.getByRole('button', { name: 'Lưu', exact: true }).click()
+  const dlg = laptop.getByRole('dialog')
+  await dlg.getByLabel('Biển số xe', { exact: true }).fill('51c-999.99')
+  await dlg.getByLabel(/^Trạng thái/).selectOption('Dispatched')
+  await dlg.getByRole('button', { name: 'Lưu', exact: true }).click()
   await laptop.getByText('Đã lưu lên máy chủ.').waitFor()
   await laptop.getByText(/51C-999.99/).first().waitFor()
   await shot(laptop, '06-laptop-dispatch')
@@ -128,6 +130,14 @@ try {
   await phone.getByText('51C-999.99').first().waitFor()
   await shot(phone, '08-phone-detail-history')
   ok('Phone: history and unit show the dispatch update')
+
+  // ---- Phone: change booking status from the detail page
+  await phone.getByRole('button', { name: 'Đổi trạng thái' }).click()
+  await phone.getByRole('dialog').getByRole('button', { name: 'Đang vận chuyển' }).click()
+  await phone.getByText('Đã cập nhật trạng thái: Đang vận chuyển.').waitFor()
+  await phone.locator('.timeline').getByText('Trạng thái').first().waitFor()
+  await shot(phone, '10-phone-status-timeline')
+  ok('Phone: status changed via dialog; history shown as timeline on phone')
 
   // ---- Dashboard counts
   await laptop.goto(BASE)

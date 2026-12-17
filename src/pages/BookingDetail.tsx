@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import StatusBadge from '../components/StatusBadge'
+import { useToast } from '../components/toast'
+import { Card, Dialog, EmptyState, ErrorBox, InfoGrid, Loading } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import { getBooking, getHistory, route, setBookingStatus, type Booking, type BookingUnit } from '../lib/bookings'
 import type { AuditLogRow, BookingStatus } from '../lib/database.types'
@@ -21,16 +23,21 @@ function showValue(field: string | null, v: string | null): string {
   return v
 }
 
+interface HistoryRow { id: number; at: string; who: string; what: string; oldV: string | null; newV: string | null }
+
 export default function BookingDetail() {
   const { id = '' } = useParams()
   const org = useOrg()
   const location = useLocation()
+  const navigate = useNavigate()
+  const toast = useToast()
   const [booking, setBooking] = useState<Booking | null>(null)
   const [units, setUnits] = useState<BookingUnit[]>([])
   const [history, setHistory] = useState<{ logs: AuditLogRow[]; users: Map<string, string> } | null>(null)
   const [error, setError] = useState('')
-  const [msg, setMsg] = useState((location.state as { saved?: boolean } | null)?.saved ? 'Đã lưu lên máy chủ.' : '')
   const [busy, setBusy] = useState(false)
+  const [statusOpen, setStatusOpen] = useState(false)
+  const announced = useRef(false)
 
   const load = useCallback(async () => {
     setError('')
@@ -48,126 +55,176 @@ export default function BookingDetail() {
     void load()
   }, [load])
 
+  // "Saved" confirmation coming from the form (shown once, only after the server confirmed)
+  useEffect(() => {
+    if (!announced.current && (location.state as { saved?: boolean } | null)?.saved) {
+      announced.current = true
+      toast('Đã lưu lên máy chủ.')
+      navigate(location.pathname, { replace: true, state: null })
+    }
+  }, [location, navigate, toast])
+
   async function changeStatus(status: BookingStatus) {
-    if (!booking || busy || status === booking.status) return
+    if (!booking || busy) return
+    if (status === booking.status) return setStatusOpen(false)
     setBusy(true)
-    setMsg('')
-    setError('')
     try {
       setBooking(await setBookingStatus(booking, status))
-      setMsg(`Đã cập nhật trạng thái: ${STATUS_LABEL[status]}.`)
+      setStatusOpen(false)
+      toast(`Đã cập nhật trạng thái: ${STATUS_LABEL[status]}.`)
       setHistory(await getHistory(id))
     } catch (e) {
-      setError(errorText(e))
+      toast(errorText(e), 'error')
     } finally {
       setBusy(false)
     }
   }
 
-  if (!booking) return error ? <p className="error">{error}</p> : <p className="muted">Đang tải…</p>
+  if (!booking) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />
   const b = booking
 
-  const logs = (history?.logs ?? []).filter((l) => !l.field || !HIDDEN_FIELDS.has(l.field))
   const unitLabel = new Map(units.map((u) => [u.id, `Xe/Cont #${u.seq}${u.container_no ? ` (${u.container_no})` : ''}`]))
+  const rows: HistoryRow[] = (history?.logs ?? [])
+    .filter((l) => !l.field || !HIDDEN_FIELDS.has(l.field))
+    .map((l) => {
+      const target = l.table_name === 'booking_units' ? (unitLabel.get(l.record_id) ?? deletedUnitLabel(l.old_value)) + ': ' : ''
+      const what =
+        l.action === 'INSERT' ? (l.table_name === 'bookings' ? 'Tạo booking' : `${target}Thêm mới`)
+        : l.action === 'DELETE' ? `${target}Đã xoá`
+        : target + (FIELD_LABEL[l.field ?? ''] ?? l.field)
+      return {
+        id: l.id, at: l.changed_at, what,
+        who: (l.changed_by && history?.users.get(l.changed_by)) || '—',
+        oldV: l.action === 'UPDATE' ? showValue(l.field, l.old_value) : null,
+        newV: l.action === 'UPDATE' ? showValue(l.field, l.new_value) : null,
+      }
+    })
 
   return (
     <section>
-      <div className="page-head">
-        <h1>{b.booking_code}</h1>
-        <div className="btn-row">
-          <Link to="/bookings" className="button"><Icon name="back" size={16} /> Danh sách</Link>
-          {org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="button primary"><Icon name="edit" size={16} /> Sửa</Link>}
+      <div className="page-header">
+        <Link to="/bookings" className="btn btn-ghost"><Icon name="back" size={16} /> Danh sách booking</Link>
+        {org.canEdit && (
+          <div className="page-actions">
+            <button className="btn" onClick={() => setStatusOpen(true)}>Đổi trạng thái</button>
+            <Link to={`/bookings/${b.id}/edit`} className="btn btn-primary"><Icon name="edit" size={16} /> Sửa booking</Link>
+          </div>
+        )}
+      </div>
+      <ErrorBox>{error}</ErrorBox>
+
+      <div className="summary">
+        <div className="summary-top">
+          <div>
+            <h1 className="summary-code">{b.booking_code} <StatusBadge status={b.status} /></h1>
+            <div className="summary-customer">{b.customer_name}</div>
+          </div>
+          <span className="tag">{TRANSPORT_LABEL[b.transport_type]}</span>
+        </div>
+        <div className="summary-facts">
+          <div><div className="fact-label">Tuyến</div><div className="fact-value">{route(b) || '—'}</div></div>
+          <div><div className="fact-label">Ngày giờ vận chuyển</div><div className="fact-value">{fmtDateTime(b.transport_at) || '—'}</div></div>
+          <div><div className="fact-label">Nhà vận tải</div><div className="fact-value">{b.supplier_name || '—'}</div></div>
+          <div><div className="fact-label">Xe / container</div><div className="fact-value">{b.unit_count} × {b.vehicle_type || 'xe'}</div></div>
         </div>
       </div>
-      {msg && <p className="success">{msg}</p>}
-      {error && <p className="error">{error}</p>}
 
-      <div className="panel">
-        <div className="status-row">
-          <StatusBadge status={b.status} />
-          {org.canEdit && (
-            <label className="inline">
-              <span>Đổi trạng thái</span>
-              <select value={b.status} disabled={busy} onChange={(e) => changeStatus(e.target.value as BookingStatus)}>
-                {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
-              </select>
-            </label>
-          )}
-        </div>
-        <dl className="details">
-          <div><dt>Ngày booking</dt><dd>{fmtDate(b.booking_date)}</dd></div>
-          <div><dt>Loại vận chuyển</dt><dd>{TRANSPORT_LABEL[b.transport_type]}</dd></div>
-          <div><dt>Khách hàng</dt><dd>{b.customer_name}</dd></div>
-          <div><dt>Tuyến</dt><dd>{route(b) || '—'}</dd></div>
-          <div><dt>Ngày giờ vận chuyển</dt><dd>{fmtDateTime(b.transport_at) || '—'}</dd></div>
-          <div><dt>Xe/container</dt><dd>{b.unit_count} × {b.vehicle_type || '—'}</dd></div>
-          <div><dt>Nhà vận tải</dt><dd>{b.supplier_name || '—'}</dd></div>
-          <div><dt>Cập nhật lần cuối</dt><dd>{fmtDateTime(b.updated_at)}</dd></div>
-          {b.special_instructions && <div className="span-all"><dt>Yêu cầu đặc biệt</dt><dd className="pre">{b.special_instructions}</dd></div>}
-          {b.internal_notes && <div className="span-all"><dt>Ghi chú nội bộ</dt><dd className="pre">{b.internal_notes}</dd></div>}
-        </dl>
-      </div>
+      <Card title="Thông tin khác">
+        <InfoGrid items={[
+          { label: 'Ngày booking', value: fmtDate(b.booking_date) },
+          { label: 'Cập nhật lần cuối', value: fmtDateTime(b.updated_at) },
+          { label: 'Tạo lúc', value: fmtDateTime(b.created_at) },
+          { label: 'Yêu cầu đặc biệt', value: b.special_instructions && <span className="pre">{b.special_instructions}</span>, wide: true },
+          { label: 'Ghi chú nội bộ', value: b.internal_notes && <span className="pre">{b.internal_notes}</span>, wide: true },
+        ]} />
+      </Card>
 
-      <h2>Xe / Container ({units.length})</h2>
-      {units.length === 0 ? (
-        <p className="panel muted">Chưa có xe/container.</p>
-      ) : (
-        <ul className="cards always">
-          {units.map((u) => (
-            <li key={u.id} className="panel">
-              <div className="row-between">
-                <strong>#{u.seq} · {u.vehicle_type || 'Xe'}{u.container_no && ` · ${u.container_no}`}</strong>
-                <StatusBadge status={u.status} />
+      <Card title={`Xe / Container (${units.length})`}
+        actions={org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn btn-ghost"><Icon name="plus" size={16} /> Thêm / sửa</Link>}>
+        {units.length === 0 ? (
+          <EmptyState icon="truck" title="Chưa có xe/container" />
+        ) : (
+          <div className="units">
+            {units.map((u) => (
+              <div key={u.id} className="unit-card">
+                <div className="li-top">
+                  <span className="li-title">#{u.seq} · {u.vehicle_type || 'Xe'}{u.container_no && ` · ${u.container_no}`}</span>
+                  <StatusBadge status={u.status} />
+                </div>
+                <InfoGrid items={[
+                  { label: 'Tài xế', value: u.driver_name },
+                  { label: 'SĐT', value: u.driver_phone && <a href={`tel:${u.driver_phone}`}>{u.driver_phone}</a> },
+                  { label: 'Biển số xe', value: u.truck_plate },
+                  { label: 'Rơ moóc', value: u.trailer_plate },
+                  { label: 'Số seal', value: u.seal_no },
+                  { label: 'Số container', value: u.container_no },
+                  { label: 'Giờ lấy hàng', value: fmtDateTime(u.pickup_at) },
+                  { label: 'Giờ giao hàng', value: fmtDateTime(u.delivery_at) },
+                  ...(u.notes ? [{ label: 'Ghi chú', value: <span className="pre">{u.notes}</span>, wide: true }] : []),
+                ]} />
               </div>
-              <div className="small">
-                {[u.driver_name, u.driver_phone && <a key="p" href={`tel:${u.driver_phone}`}>{u.driver_phone}</a>]
-                  .filter(Boolean).map((x, i) => <span key={i}>{i > 0 && ' · '}{x}</span>)}
-              </div>
-              <div className="muted small">
-                {[u.truck_plate && `Xe ${u.truck_plate}`, u.trailer_plate && `Moóc ${u.trailer_plate}`, u.seal_no && `Seal ${u.seal_no}`]
-                  .filter(Boolean).join(' · ')}
-              </div>
-              <div className="muted small">
-                {u.pickup_at && `Lấy: ${fmtDateTime(u.pickup_at)}`}{u.pickup_at && u.delivery_at && ' · '}
-                {u.delivery_at && `Giao: ${fmtDateTime(u.delivery_at)}`}
-              </div>
-              {u.notes && <div className="small pre">{u.notes}</div>}
-            </li>
-          ))}
-        </ul>
-      )}
+            ))}
+          </div>
+        )}
+      </Card>
 
-      <h2>Lịch sử cập nhật</h2>
-      {!history ? (
-        <p className="muted">Đang tải…</p>
-      ) : logs.length === 0 ? (
-        <p className="panel muted">Chưa có lịch sử.</p>
-      ) : (
-        <div className="table-wrap panel always">
-          <table className="history">
-            <thead><tr><th>Thời gian</th><th>Người cập nhật</th><th>Mục</th><th>Giá trị cũ</th><th>Giá trị mới</th></tr></thead>
-            <tbody>
-              {logs.map((l) => {
-                const who = (l.changed_by && history.users.get(l.changed_by)) || '—'
-                const target = l.table_name === 'booking_units' ? (unitLabel.get(l.record_id) ?? 'Xe/Cont (đã xoá)') + ': ' : ''
-                const what =
-                  l.action === 'INSERT' ? (l.table_name === 'bookings' ? 'Tạo booking' : `${target}Thêm mới`)
-                  : l.action === 'DELETE' ? `${target}Đã xoá`
-                  : target + (FIELD_LABEL[l.field ?? ''] ?? l.field)
-                return (
-                  <tr key={l.id}>
-                    <td>{fmtDateTime(l.changed_at)}</td>
-                    <td>{who}</td>
-                    <td>{what}</td>
-                    <td className="wrap">{l.action === 'UPDATE' ? showValue(l.field, l.old_value) : ''}</td>
-                    <td className="wrap">{l.action === 'UPDATE' ? showValue(l.field, l.new_value) : ''}</td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+      <Card title="Lịch sử cập nhật" flush>
+        {!history ? <div style={{ padding: 16 }}><Loading /></div> : rows.length === 0 ? (
+          <EmptyState icon="history" title="Chưa có lịch sử" />
+        ) : (
+          <>
+            <div className="table-scroll only-desktop">
+              <table className="table history">
+                <thead><tr><th>Thời gian</th><th>Người cập nhật</th><th>Nội dung</th><th>Giá trị cũ</th><th>Giá trị mới</th></tr></thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id}>
+                      <td className="tight mono">{fmtDateTime(r.at)}</td>
+                      <td className="tight">{r.who}</td>
+                      <td>{r.what}</td>
+                      <td className="muted">{r.oldV}</td>
+                      <td>{r.newV}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ol className="timeline only-mobile">
+              {rows.map((r) => (
+                <li key={r.id}>
+                  <div className="tl-head">{fmtDateTime(r.at)} · {r.who}</div>
+                  <div className="tl-change"><strong>{r.what}</strong></div>
+                  {r.newV !== null && (
+                    <div className="tl-change small"><span className="tl-old">{r.oldV}</span> → {r.newV}</div>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+      </Card>
+
+      {statusOpen && (
+        <Dialog title="Đổi trạng thái booking" onClose={() => !busy && setStatusOpen(false)}>
+          <p className="muted small" style={{ marginTop: 0 }}>Hiện tại: <StatusBadge status={b.status} /></p>
+          <div className="status-options">
+            {STATUSES.map((s) => (
+              <button key={s} className={`btn ${s === b.status ? 'current' : ''}`} disabled={busy} onClick={() => changeStatus(s)}>
+                <StatusBadge status={s} />
+              </button>
+            ))}
+          </div>
+        </Dialog>
       )}
     </section>
   )
+}
+
+function deletedUnitLabel(oldJson: string | null): string {
+  try {
+    const u = oldJson ? JSON.parse(oldJson) : null
+    return u ? `Xe/Cont #${u.seq}${u.container_no ? ` (${u.container_no})` : ''}` : 'Xe/Cont'
+  } catch {
+    return 'Xe/Cont'
+  }
 }

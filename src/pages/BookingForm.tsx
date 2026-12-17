@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useBlocker, useNavigate, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import MasterInput from '../components/MasterInput'
+import StatusBadge from '../components/StatusBadge'
+import { ConfirmDialog, EmptyState, ErrorBox, Field, Loading, PageHeader, Section } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import { getBooking, saveBooking, type BookingDraft, type UnitDraft } from '../lib/bookings'
 import type { BookingStatus, TransportType } from '../lib/database.types'
@@ -9,7 +11,7 @@ import { useOnline, useUnsavedWarning } from '../lib/hooks'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
 import { inMaster, loadAllMaster, type MasterKind, type MasterLists } from '../lib/master'
 import { errorText } from '../lib/supabase'
-import { fromLocalInput, toLocalInput, vnToday } from '../lib/time'
+import { fmtDateTime, fromLocalInput, toLocalInput, vnToday } from '../lib/time'
 
 const EMPTY_MASTER: MasterLists = { customer: [], supplier: [], location: [], vehicle_type: [] }
 
@@ -117,12 +119,18 @@ export default function BookingForm() {
       return next
     })
   }
+  const [removing, setRemoving] = useState<number | null>(null)
   function removeUnit(i: number) {
-    const u = units[i]
-    const label = u.container_no || u.truck_plate || `#${i + 1}`
-    if (!confirm(`Xoá xe/container ${label} khỏi booking? Thay đổi sẽ được ghi vào lịch sử khi bạn lưu.`)) return
     setDirty(true)
     setUnits((us) => us.filter((_, j) => j !== i))
+    setRemoving(null)
+  }
+
+  // Transport date and time are edited separately (better on phones) but stored as one timestamp
+  const tLocal = toLocalInput(b.transport_at)
+  function setTransport(date: string, time: string) {
+    if (!date && !time) return setField('transport_at', null)
+    setField('transport_at', fromLocalInput(`${date || vnToday()}T${time || '00:00'}`))
   }
 
   // New master-data values typed by the user (default: offer to save them)
@@ -175,144 +183,173 @@ export default function BookingForm() {
     }
   }
 
-  if (loading) return <p className="muted">Đang tải…</p>
-  if (!org.canEdit) return <p className="panel">Bạn chỉ có quyền xem.</p>
+  if (loading) return <Loading />
+  if (!org.canEdit) return <EmptyState icon="user" title="Bạn chỉ có quyền xem" />
 
-  const disabled = saving
+  const unitDesc = (u: UnitDraft) => [u.vehicle_type, u.container_no.toUpperCase(), u.truck_plate.toUpperCase(), u.driver_name].filter(Boolean).join(' · ')
+
   return (
-    <form className="booking-form" onSubmit={submit}>
-      <div className="page-head">
-        <h1>{isNew ? 'Booking mới' : `Sửa booking ${code}`}</h1>
-        <Link to={isNew ? '/bookings' : `/bookings/${id}`}><Icon name="back" size={16} /> Quay lại</Link>
-      </div>
-      {isNew && <p className="muted small">Mã booking sẽ được tạo tự động khi lưu.</p>}
+    <form className="form-layout" onSubmit={submit} noValidate={false}>
+      <PageHeader
+        title={isNew ? 'Booking mới' : `Sửa booking ${code}`}
+        subtitle={isNew ? 'Các mục có dấu * là bắt buộc' : 'Mọi thay đổi được ghi vào lịch sử khi lưu'}
+        actions={<Link to={isNew ? '/bookings' : `/bookings/${id}`} className="btn btn-ghost only-desktop"><Icon name="back" size={16} /> Quay lại</Link>}
+      />
 
-      <fieldset className="panel" disabled={disabled}>
-        <legend>Thông tin chung</legend>
-        <div className="grid">
-          <label><span>Ngày booking <span className="req">*</span></span>
-            <input type="date" value={b.booking_date} onChange={(e) => setField('booking_date', e.target.value)} required />
-          </label>
-          <label><span>Loại vận chuyển <span className="req">*</span></span>
-            <select value={b.transport_type} onChange={(e) => setField('transport_type', e.target.value as TransportType)}>
-              {TRANSPORT_TYPES.map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
-            </select>
-          </label>
-          <label><span>Trạng thái</span>
-            <select value={b.status} onChange={(e) => setField('status', e.target.value as BookingStatus)}>
-              {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
-            </select>
-          </label>
-          <MasterInput label="Khách hàng" required value={b.customer_name} list={master.customer}
-            onChange={(v) => setField('customer_name', v)}
-            save={wantSave('customer', b.customer_name)} onSaveChange={toggleSave('customer', b.customer_name)} />
-        </div>
-      </fieldset>
-
-      <fieldset className="panel" disabled={disabled}>
-        <legend>Tuyến và lịch</legend>
-        <div className="grid">
-          <MasterInput label="Điểm lấy hàng" value={b.pickup_location} list={master.location}
-            onChange={(v) => setField('pickup_location', v)}
-            save={wantSave('location', b.pickup_location)} onSaveChange={toggleSave('location', b.pickup_location)} />
-          <MasterInput label="Điểm giao hàng" value={b.delivery_location} list={master.location}
-            onChange={(v) => setField('delivery_location', v)}
-            save={wantSave('location', b.delivery_location)} onSaveChange={toggleSave('location', b.delivery_location)} />
-          <label><span>Ngày giờ vận chuyển</span>
-            <input type="datetime-local" value={toLocalInput(b.transport_at)}
-              onChange={(e) => setField('transport_at', fromLocalInput(e.target.value))} />
-          </label>
-        </div>
-      </fieldset>
-
-      <fieldset className="panel" disabled={disabled}>
-        <legend>Phương tiện và nhà vận tải</legend>
-        <div className="grid">
-          <MasterInput label="Loại xe/container" value={b.vehicle_type} list={master.vehicle_type}
-            onChange={(v) => setField('vehicle_type', v)}
-            save={wantSave('vehicle_type', b.vehicle_type)} onSaveChange={toggleSave('vehicle_type', b.vehicle_type)} />
-          <label><span>Số lượng xe/container</span>
-            <input type="number" min={0} step={1} inputMode="numeric" value={b.unit_count}
-              onChange={(e) => setField('unit_count', Math.max(0, parseInt(e.target.value || '0', 10)))} />
-          </label>
-          <MasterInput label="Nhà vận tải" value={b.supplier_name} list={master.supplier}
-            onChange={(v) => setField('supplier_name', v)}
-            save={wantSave('supplier', b.supplier_name)} onSaveChange={toggleSave('supplier', b.supplier_name)} />
-        </div>
-      </fieldset>
-
-      <fieldset className="panel" disabled={disabled}>
-        <legend>Ghi chú</legend>
-        <div className="grid">
-          <label className="span-all"><span>Yêu cầu đặc biệt (gửi nhà vận tải/khách hàng)</span>
-            <textarea rows={2} value={b.special_instructions} onChange={(e) => setField('special_instructions', e.target.value)} />
-          </label>
-          <label className="span-all"><span>Ghi chú nội bộ (chỉ nội bộ xem)</span>
-            <textarea rows={2} value={b.internal_notes} onChange={(e) => setField('internal_notes', e.target.value)} />
-          </label>
-        </div>
-      </fieldset>
-
-      <fieldset className="panel" disabled={disabled}>
-        <legend>Xe / Container ({units.length})</legend>
-        {units.length === 0 && <p className="muted small">Chưa có xe/container. Có thể thêm sau khi điều xe.</p>}
-        {units.map((u, i) => (
-          <div key={u.id ?? `new-${i}`} className="unit">
-            <div className="row-between">
-              <strong>#{i + 1}{u.container_no && ` · ${u.container_no}`}{u.truck_plate && ` · ${u.truck_plate}`}</strong>
-              <button type="button" className="icon-btn danger" onClick={() => removeUnit(i)} aria-label="Xoá">
-                <Icon name="trash" />
-              </button>
-            </div>
-            <div className="grid">
-              <MasterInput label="Loại xe/container" value={u.vehicle_type} list={master.vehicle_type}
-                onChange={(v) => setUnit(i, { vehicle_type: v })}
-                save={wantSave('vehicle_type', u.vehicle_type)} onSaveChange={toggleSave('vehicle_type', u.vehicle_type)} />
-              <label><span>Trạng thái</span>
-                <select value={u.status} onChange={(e) => setUnit(i, { status: e.target.value as BookingStatus })}>
-                  {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
-                </select>
-              </label>
-              <label><span>Tài xế</span><input value={u.driver_name} onChange={(e) => setUnit(i, { driver_name: e.target.value })} /></label>
-              <label><span>SĐT tài xế</span><input type="tel" inputMode="tel" value={u.driver_phone} onChange={(e) => setUnit(i, { driver_phone: e.target.value })} /></label>
-              <label><span>Biển số xe</span><input value={u.truck_plate} onChange={(e) => setUnit(i, { truck_plate: e.target.value })} /></label>
-              <label><span>Biển số rơ moóc</span><input value={u.trailer_plate} onChange={(e) => setUnit(i, { trailer_plate: e.target.value })} /></label>
-              <label><span>Số container</span><input value={u.container_no} onChange={(e) => setUnit(i, { container_no: e.target.value })} /></label>
-              <label><span>Số seal</span><input value={u.seal_no} onChange={(e) => setUnit(i, { seal_no: e.target.value })} /></label>
-              <label><span>Giờ lấy hàng</span>
-                <input type="datetime-local" value={toLocalInput(u.pickup_at)} onChange={(e) => setUnit(i, { pickup_at: fromLocalInput(e.target.value) })} />
-              </label>
-              <label><span>Giờ giao hàng</span>
-                <input type="datetime-local" value={toLocalInput(u.delivery_at)} onChange={(e) => setUnit(i, { delivery_at: fromLocalInput(e.target.value) })} />
-              </label>
-              <label className="span-all"><span>Ghi chú</span><input value={u.notes} onChange={(e) => setUnit(i, { notes: e.target.value })} /></label>
-            </div>
+      <fieldset disabled={saving}>
+        <Section number={1} title="Thông tin chung" summary={[b.customer_name, TRANSPORT_LABEL[b.transport_type]].filter(Boolean).join(' · ')}>
+          <div className="form-grid cols-3">
+            <Field label="Mã booking">
+              <input value={code || 'Tự động tạo khi lưu'} readOnly tabIndex={-1} />
+            </Field>
+            <Field label="Ngày booking" required>
+              <input type="date" value={b.booking_date} onChange={(e) => setField('booking_date', e.target.value)} required />
+            </Field>
+            <Field label="Loại vận chuyển" required>
+              <select value={b.transport_type} onChange={(e) => setField('transport_type', e.target.value as TransportType)}>
+                {TRANSPORT_TYPES.map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
+              </select>
+            </Field>
+            <MasterInput label="Khách hàng" required className="span-2" value={b.customer_name} list={master.customer}
+              onChange={(v) => setField('customer_name', v)}
+              save={wantSave('customer', b.customer_name)} onSaveChange={toggleSave('customer', b.customer_name)} />
+            <Field label="Trạng thái booking">
+              <select value={b.status} onChange={(e) => setField('status', e.target.value as BookingStatus)}>
+                {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
+              </select>
+            </Field>
           </div>
-        ))}
-        <button type="button" className="block" onClick={addUnit}><Icon name="plus" /> Thêm xe/container</button>
+        </Section>
+
+        <Section number={2} title="Tuyến vận chuyển"
+          summary={[[b.pickup_location, b.delivery_location].filter(Boolean).join(' → '), fmtDateTime(b.transport_at)].filter(Boolean).join(' · ')}>
+          <div className="form-grid">
+            <MasterInput label="Điểm lấy hàng" value={b.pickup_location} list={master.location}
+              onChange={(v) => setField('pickup_location', v)}
+              save={wantSave('location', b.pickup_location)} onSaveChange={toggleSave('location', b.pickup_location)} />
+            <MasterInput label="Điểm giao hàng" value={b.delivery_location} list={master.location}
+              onChange={(v) => setField('delivery_location', v)}
+              save={wantSave('location', b.delivery_location)} onSaveChange={toggleSave('location', b.delivery_location)} />
+            <Field label="Ngày vận chuyển">
+              <input type="date" value={tLocal.slice(0, 10)} onChange={(e) => setTransport(e.target.value, tLocal.slice(11, 16))} />
+            </Field>
+            <Field label="Giờ lấy hàng" hint="Giờ Việt Nam">
+              <input type="time" value={tLocal.slice(11, 16)} onChange={(e) => setTransport(tLocal.slice(0, 10), e.target.value)} />
+            </Field>
+          </div>
+        </Section>
+
+        <Section number={3} title="Phương tiện và nhà vận tải"
+          summary={[b.unit_count && b.vehicle_type ? `${b.unit_count} × ${b.vehicle_type}` : '', b.supplier_name].filter(Boolean).join(' · ')}>
+          <div className="form-grid cols-3">
+            <MasterInput label="Loại xe/container" value={b.vehicle_type} list={master.vehicle_type}
+              onChange={(v) => setField('vehicle_type', v)}
+              save={wantSave('vehicle_type', b.vehicle_type)} onSaveChange={toggleSave('vehicle_type', b.vehicle_type)} />
+            <Field label="Số lượng">
+              <input type="number" min={0} step={1} inputMode="numeric" value={b.unit_count}
+                onChange={(e) => setField('unit_count', Math.max(0, parseInt(e.target.value || '0', 10)))} />
+            </Field>
+            <MasterInput label="Nhà vận tải" value={b.supplier_name} list={master.supplier}
+              onChange={(v) => setField('supplier_name', v)}
+              save={wantSave('supplier', b.supplier_name)} onSaveChange={toggleSave('supplier', b.supplier_name)} />
+          </div>
+        </Section>
+
+        <Section number={4} title={`Xe / Container (${units.length})`}
+          summary={units.length ? units.map(unitDesc).filter(Boolean).join(' | ') : 'Chưa có'}>
+          {units.length === 0 && <p className="muted small" style={{ marginTop: 0 }}>Chưa có xe/container. Có thể thêm ngay hoặc sau khi điều xe.</p>}
+          {units.map((u, i) => (
+            <details key={u.id ?? `new-${i}`} className="unit-edit" open={!u.id || units.length <= 2}>
+              <summary>
+                <span className="unit-title">Xe/Cont #{i + 1}</span>
+                <span className="unit-sub">{unitDesc(u)}</span>
+                <StatusBadge status={u.status} />
+                <button type="button" className="btn-icon danger" aria-label={`Xoá xe/container #${i + 1}`}
+                  onClick={(e) => { e.preventDefault(); setRemoving(i) }}>
+                  <Icon name="trash" size={17} />
+                </button>
+              </summary>
+              <div className="unit-body form-grid cols-4">
+                <MasterInput label="Loại xe/container" value={u.vehicle_type} list={master.vehicle_type}
+                  onChange={(v) => setUnit(i, { vehicle_type: v })}
+                  save={wantSave('vehicle_type', u.vehicle_type)} onSaveChange={toggleSave('vehicle_type', u.vehicle_type)} />
+                <Field label="Số container">
+                  <input value={u.container_no} autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+                    onChange={(e) => setUnit(i, { container_no: e.target.value })} />
+                </Field>
+                <Field label="Số seal">
+                  <input value={u.seal_no} autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+                    onChange={(e) => setUnit(i, { seal_no: e.target.value })} />
+                </Field>
+                <Field label="Trạng thái">
+                  <select value={u.status} onChange={(e) => setUnit(i, { status: e.target.value as BookingStatus })}>
+                    {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
+                  </select>
+                </Field>
+                <Field label="Tài xế">
+                  <input value={u.driver_name} autoComplete="off" onChange={(e) => setUnit(i, { driver_name: e.target.value })} />
+                </Field>
+                <Field label="SĐT tài xế">
+                  <input type="tel" inputMode="tel" autoComplete="off" value={u.driver_phone} onChange={(e) => setUnit(i, { driver_phone: e.target.value })} />
+                </Field>
+                <Field label="Biển số xe">
+                  <input value={u.truck_plate} autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+                    onChange={(e) => setUnit(i, { truck_plate: e.target.value })} />
+                </Field>
+                <Field label="Biển số rơ moóc">
+                  <input value={u.trailer_plate} autoCapitalize="characters" autoCorrect="off" spellCheck={false}
+                    onChange={(e) => setUnit(i, { trailer_plate: e.target.value })} />
+                </Field>
+                <Field label="Giờ lấy hàng" className="span-2">
+                  <input type="datetime-local" value={toLocalInput(u.pickup_at)} onChange={(e) => setUnit(i, { pickup_at: fromLocalInput(e.target.value) })} />
+                </Field>
+                <Field label="Giờ giao hàng" className="span-2">
+                  <input type="datetime-local" value={toLocalInput(u.delivery_at)} onChange={(e) => setUnit(i, { delivery_at: fromLocalInput(e.target.value) })} />
+                </Field>
+                <Field label="Ghi chú" className="span-all">
+                  <input value={u.notes} onChange={(e) => setUnit(i, { notes: e.target.value })} />
+                </Field>
+              </div>
+            </details>
+          ))}
+          <button type="button" className="btn btn-dashed btn-block" onClick={addUnit}><Icon name="plus" /> Thêm xe / container</button>
+        </Section>
+
+        <Section number={5} title="Ghi chú"
+          summary={b.special_instructions || b.internal_notes ? 'Có ghi chú' : 'Không có'}>
+          <div className="form-grid">
+            <Field label="Yêu cầu đặc biệt" hint="Có thể gửi cho nhà vận tải / khách hàng">
+              <textarea rows={3} value={b.special_instructions} onChange={(e) => setField('special_instructions', e.target.value)} />
+            </Field>
+            <Field label="Ghi chú nội bộ" hint="Chỉ nội bộ xem, không xuất cho khách hàng">
+              <textarea rows={3} value={b.internal_notes} onChange={(e) => setField('internal_notes', e.target.value)} />
+            </Field>
+          </div>
+        </Section>
       </fieldset>
 
-      {error && <p className="error panel">{error}</p>}
+      <ErrorBox>{error}</ErrorBox>
 
-      <div className="sticky-actions">
-        <span className={dirty ? 'warn-text small' : 'muted small'}>
-          {saving ? 'Đang lưu lên máy chủ…' : dirty ? '● Có thay đổi chưa lưu' : ''}
+      <div className="save-bar">
+        <span className={`save-state ${dirty ? 'dirty' : ''}`}>
+          {saving ? 'Đang lưu lên máy chủ…' : !online ? 'Mất mạng, chưa thể lưu' : dirty ? '● Chưa lưu' : 'Không có thay đổi'}
         </span>
-        <button className="primary big" disabled={saving || !online}>
+        <button className="btn btn-primary btn-lg" disabled={saving || !online}>
           {saving ? 'Đang lưu…' : isNew ? 'Tạo booking' : 'Lưu thay đổi'}
         </button>
       </div>
 
+      {removing !== null && (
+        <ConfirmDialog title="Xoá xe/container?" danger confirmLabel="Xoá" onCancel={() => setRemoving(null)} onConfirm={() => removeUnit(removing)}>
+          Xoá xe/container #{removing + 1}{units[removing]?.container_no && ` (${units[removing].container_no.toUpperCase()})`} khỏi booking.
+          Thay đổi chỉ có hiệu lực khi bạn bấm lưu và sẽ được ghi vào lịch sử.
+        </ConfirmDialog>
+      )}
       {blocker.state === 'blocked' && (
-        <div className="modal-back">
-          <div className="modal panel">
-            <p><strong>Có thay đổi chưa lưu.</strong> Nếu rời trang, các thay đổi này sẽ bị mất.</p>
-            <div className="btn-row">
-              <button type="button" onClick={() => blocker.reset()}>Ở lại</button>
-              <button type="button" className="danger" onClick={() => blocker.proceed()}>Rời trang</button>
-            </div>
-          </div>
-        </div>
+        <ConfirmDialog title="Rời trang khi chưa lưu?" danger confirmLabel="Rời trang" cancelLabel="Ở lại"
+          onCancel={() => blocker.reset()} onConfirm={() => blocker.proceed()}>
+          Bạn có thay đổi chưa lưu. Nếu rời trang, các thay đổi này sẽ bị mất.
+        </ConfirmDialog>
       )}
     </form>
   )

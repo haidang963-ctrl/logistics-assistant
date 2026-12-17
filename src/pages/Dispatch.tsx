@@ -1,70 +1,39 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import Icon from '../components/Icon'
 import StatusBadge from '../components/StatusBadge'
+import { useToast } from '../components/toast'
+import { Dialog, EmptyState, ErrorBox, Field, Loading, PageHeader, Segmented } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { route, updateUnit, type Booking, type BookingUnit } from '../lib/bookings'
+import { route, updateUnit, type BookingUnit } from '../lib/bookings'
 import type { BookingStatus } from '../lib/database.types'
+import { loadDispatch, unitText, type DispatchRow } from '../lib/dispatch'
 import { useOnline } from '../lib/hooks'
 import { STATUSES, STATUS_LABEL } from '../lib/labels'
-import { errorText, supabase } from '../lib/supabase'
-import { addDays, fmtDateTime, fromLocalInput, toLocalInput, vnDayStart, vnToday } from '../lib/time'
+import { errorText } from '../lib/supabase'
+import { addDays, fmtDate, fmtDateTime, fromLocalInput, toLocalInput, vnToday } from '../lib/time'
 
-type BookingLite = Pick<Booking, 'id' | 'booking_code' | 'customer_name' | 'pickup_location' | 'delivery_location' |
-  'supplier_name' | 'transport_at' | 'vehicle_type' | 'unit_count' | 'status'>
+type Quick = 'today' | 'tomorrow' | 'week'
 
-interface Row {
-  key: string
-  booking: BookingLite
-  unit: BookingUnit | null // null = booking without any unit yet
-  time: string | null
-}
-
-const BOOKING_COLS = 'id, booking_code, customer_name, pickup_location, delivery_location, supplier_name, transport_at, vehicle_type, unit_count, status'
-
-async function loadRows(orgId: string, from: string, to: string): Promise<Row[]> {
-  const start = vnDayStart(from)
-  const end = vnDayStart(addDays(to, 1))
-  // Units by their own pickup time, plus bookings in range (for units without a time, or no units yet)
-  const [u, b] = await Promise.all([
-    supabase.from('booking_units').select(`*, bookings!inner(${BOOKING_COLS})`).eq('org_id', orgId)
-      .gte('pickup_at', start).lt('pickup_at', end).order('pickup_at'),
-    supabase.from('bookings').select(`${BOOKING_COLS}, booking_units(*)`).eq('org_id', orgId)
-      .gte('transport_at', start).lt('transport_at', end).neq('status', 'Cancelled').order('transport_at'),
-  ])
-  if (u.error) throw u.error
-  if (b.error) throw b.error
-
-  const rows: Row[] = []
-  const seen = new Set<string>()
-  for (const x of u.data ?? []) {
-    const { bookings, ...unit } = x as unknown as BookingUnit & { bookings: BookingLite }
-    seen.add(unit.id)
-    rows.push({ key: unit.id, booking: bookings, unit, time: unit.pickup_at })
-  }
-  for (const x of b.data ?? []) {
-    const { booking_units, ...booking } = x as unknown as BookingLite & { booking_units: BookingUnit[] }
-    const units = booking_units ?? []
-    if (!units.length) rows.push({ key: booking.id, booking, unit: null, time: booking.transport_at })
-    for (const unit of units)
-      if (!unit.pickup_at && !seen.has(unit.id)) rows.push({ key: unit.id, booking, unit, time: booking.transport_at })
-  }
-  rows.sort((a, z) => (a.time ?? '').localeCompare(z.time ?? '') || a.booking.booking_code.localeCompare(z.booking.booking_code) ||
-    (a.unit?.seq ?? 0) - (z.unit?.seq ?? 0))
-  return rows
+function rowStatus(r: DispatchRow): BookingStatus {
+  return (r.unit?.status ?? r.booking.status) as BookingStatus
 }
 
 export default function Dispatch() {
   const org = useOrg()
+  const toast = useToast()
   const [from, setFrom] = useState(vnToday())
   const [to, setTo] = useState(vnToday())
-  const [rows, setRows] = useState<Row[] | null>(null)
+  const [rows, setRows] = useState<DispatchRow[] | null>(null)
   const [error, setError] = useState('')
-  const [editing, setEditing] = useState<BookingUnit | null>(null)
-  const [msg, setMsg] = useState('')
+  const [editing, setEditing] = useState<{ unit: BookingUnit; code: string } | null>(null)
+  const [q, setQ] = useState('')
+  const [supplier, setSupplier] = useState('')
+  const [status, setStatus] = useState('')
 
   const load = useCallback(() => {
     setError('')
-    loadRows(org.orgId, from, to).then(setRows).catch((e) => setError(errorText(e)))
+    loadDispatch(org.orgId, from, to).then(setRows).catch((e) => setError(errorText(e)))
   }, [org.orgId, from, to])
 
   useEffect(() => {
@@ -72,96 +41,131 @@ export default function Dispatch() {
     load()
   }, [load])
 
-  function quick(d: 'today' | 'tomorrow' | 'week') {
-    const t = vnToday()
+  const t = vnToday()
+  const quick: Quick | null =
+    from === t && to === t ? 'today' : from === addDays(t, 1) && to === addDays(t, 1) ? 'tomorrow' : from === t && to === addDays(t, 6) ? 'week' : null
+  function setQuick(d: Quick) {
     if (d === 'today') { setFrom(t); setTo(t) }
     if (d === 'tomorrow') { setFrom(addDays(t, 1)); setTo(addDays(t, 1)) }
     if (d === 'week') { setFrom(t); setTo(addDays(t, 6)) }
   }
 
+  const suppliers = useMemo(() => [...new Set((rows ?? []).map((r) => r.booking.supplier_name).filter((x): x is string => !!x))].sort(), [rows])
+  const shown = useMemo(() => {
+    const s = q.trim().toLowerCase()
+    return (rows ?? []).filter((r) => {
+      if (supplier && r.booking.supplier_name !== supplier) return false
+      if (status && rowStatus(r) !== status) return false
+      if (!s) return true
+      return [r.booking.booking_code, r.booking.customer_name, r.unit?.container_no, r.unit?.truck_plate, r.unit?.trailer_plate, r.unit?.driver_name]
+        .some((v) => v?.toLowerCase().includes(s))
+    })
+  }, [rows, q, supplier, status])
+
+  const edit = (r: DispatchRow) => r.unit && setEditing({ unit: r.unit, code: r.booking.booking_code })
+  const action = (r: DispatchRow, block = false) => org.canEdit && (r.unit
+    ? <button className={`btn ${block ? 'btn-block' : ''}`} onClick={() => edit(r)}>Cập nhật</button>
+    : <Link to={`/bookings/${r.booking.id}/edit`} className={`btn ${block ? 'btn-block' : ''}`}><Icon name="plus" size={16} /> Thêm xe</Link>)
+
   return (
     <section>
-      <div className="page-head"><h1>Vận tải / Điều xe</h1></div>
-      <div className="filters panel">
-        <div className="btn-row">
-          <button onClick={() => quick('today')}>Hôm nay</button>
-          <button onClick={() => quick('tomorrow')}>Ngày mai</button>
-          <button onClick={() => quick('week')}>7 ngày tới</button>
-        </div>
-        <label className="inline"><span>Từ</span><input type="date" value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} /></label>
-        <label className="inline"><span>Đến</span><input type="date" value={to} onChange={(e) => e.target.value && setTo(e.target.value)} /></label>
-      </div>
-      {msg && <p className="success">{msg}</p>}
-      {error && <p className="error">{error}</p>}
-      {!rows && !error && <p className="muted">Đang tải…</p>}
-      {rows && rows.length === 0 && <p className="panel muted">Không có chuyến nào trong khoảng ngày này.</p>}
+      <PageHeader title="Vận tải / Điều xe" subtitle={from === to ? fmtDate(from) : `${fmtDate(from)} – ${fmtDate(to)}`} />
 
-      {rows && rows.length > 0 && (
-        <>
-          <div className="table-wrap panel">
-            <table>
-              <thead>
-                <tr><th>Giờ</th><th>Booking</th><th>Khách hàng</th><th>Tuyến</th><th>Nhà vận tải</th>
-                  <th>Xe/Container</th><th>Tài xế</th><th>Trạng thái</th><th></th></tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.key}>
-                    <td>{fmtDateTime(r.time)}</td>
-                    <td><Link to={`/bookings/${r.booking.id}`}>{r.booking.booking_code}</Link></td>
-                    <td>{r.booking.customer_name}</td>
-                    <td className="wrap">{route(r.booking)}</td>
-                    <td>{r.booking.supplier_name}</td>
-                    <td>{r.unit ? unitText(r.unit) : <span className="muted">{r.booking.unit_count} × {r.booking.vehicle_type ?? 'xe'} (chưa điều)</span>}</td>
-                    <td>{r.unit?.driver_name}{r.unit?.driver_phone && <div className="muted small">{r.unit.driver_phone}</div>}</td>
-                    <td><StatusBadge status={(r.unit?.status ?? r.booking.status) as BookingStatus} /></td>
-                    <td>{org.canEdit && (r.unit
-                      ? <button onClick={() => { setMsg(''); setEditing(r.unit) }}>Cập nhật</button>
-                      : <Link to={`/bookings/${r.booking.id}/edit`} className="button">Thêm xe</Link>)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <div className="card flush">
+        <div className="toolbar">
+          <Segmented<Quick> value={quick} onChange={setQuick}
+            options={[{ value: 'today', label: 'Hôm nay' }, { value: 'tomorrow', label: 'Ngày mai' }, { value: 'week', label: '7 ngày tới' }]} />
+          <div className="range">
+            <input type="date" aria-label="Từ ngày" value={from} onChange={(e) => e.target.value && setFrom(e.target.value)} />
+            <span className="muted">–</span>
+            <input type="date" aria-label="Đến ngày" value={to} onChange={(e) => e.target.value && setTo(e.target.value)} />
           </div>
+        </div>
+        <div className="toolbar">
+          <div className="search">
+            <Icon name="search" size={16} />
+            <input type="search" placeholder="Mã booking, số container, biển số, tài xế…" value={q} onChange={(e) => setQ(e.target.value)} />
+          </div>
+          <select aria-label="Nhà vận tải" value={supplier} onChange={(e) => setSupplier(e.target.value)}>
+            <option value="">Tất cả nhà vận tải</option>
+            {suppliers.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          <select aria-label="Trạng thái" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">Tất cả trạng thái</option>
+            {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
+          </select>
+          {rows && <span className="count">{shown.length} chuyến</span>}
+        </div>
 
-          <ul className="cards">
-            {rows.map((r) => (
-              <li key={r.key} className="panel">
-                <div className="row-between">
-                  <Link to={`/bookings/${r.booking.id}`}><strong>{r.booking.booking_code}</strong></Link>
-                  <StatusBadge status={(r.unit?.status ?? r.booking.status) as BookingStatus} />
-                </div>
-                <div>{r.booking.customer_name}</div>
-                <div className="muted small">{fmtDateTime(r.time) || 'Chưa có giờ'} · {route(r.booking)}</div>
-                <div className="small">
-                  {r.unit ? unitText(r.unit) : `${r.booking.unit_count} × ${r.booking.vehicle_type ?? 'xe'} (chưa điều)`}
-                  {r.booking.supplier_name && ` · ${r.booking.supplier_name}`}
-                </div>
-                {r.unit?.driver_name && (
-                  <div className="small">{r.unit.driver_name}{r.unit.driver_phone && <> · <a href={`tel:${r.unit.driver_phone}`}>{r.unit.driver_phone}</a></>}</div>
-                )}
-                {org.canEdit && (r.unit
-                  ? <button className="block" onClick={() => { setMsg(''); setEditing(r.unit) }}>Cập nhật</button>
-                  : <Link to={`/bookings/${r.booking.id}/edit`} className="button block">Thêm xe</Link>)}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
+        {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
+        {!rows && !error && <div style={{ padding: '0 16px' }}><Loading /></div>}
+        {rows && shown.length === 0 && (
+          <EmptyState icon="truck" title="Không có chuyến nào">
+            {rows.length ? 'Không có chuyến khớp bộ lọc.' : 'Không có chuyến nào trong khoảng ngày này.'}
+          </EmptyState>
+        )}
+
+        {shown.length > 0 && (
+          <>
+            <div className="table-scroll only-desktop">
+              <table className="table">
+                <thead>
+                  <tr><th>Giờ</th><th>Booking</th><th>Tuyến</th><th>Nhà vận tải</th><th>Xe / Container</th>
+                    <th>Tài xế</th><th>Trạng thái</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {shown.map((r) => (
+                    <tr key={r.key}>
+                      <td className="tight mono">{fmtDateTime(r.time) || <span className="muted">Chưa có giờ</span>}</td>
+                      <td className="cell-2"><Link to={`/bookings/${r.booking.id}`} className="id">{r.booking.booking_code}</Link>
+                        <span className="sub">{r.booking.customer_name}</span></td>
+                      <td>{route(r.booking) || <span className="muted">—</span>}</td>
+                      <td>{r.booking.supplier_name || <span className="muted">—</span>}</td>
+                      <td>{r.unit ? unitText(r.unit) : <span className="warn-text">{r.booking.unit_count} × {r.booking.vehicle_type ?? 'xe'} · chưa điều</span>}</td>
+                      <td className="cell-2">{r.unit?.driver_name || <span className="muted">—</span>}
+                        {r.unit?.driver_phone && <span className="sub"><a href={`tel:${r.unit.driver_phone}`}>{r.unit.driver_phone}</a></span>}</td>
+                      <td><StatusBadge status={rowStatus(r)} /></td>
+                      <td className="tight">{action(r)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <ul className="list only-mobile">
+              {shown.map((r) => (
+                <li key={r.key} className="list-item">
+                  <div className="li-top">
+                    <Link to={`/bookings/${r.booking.id}`} className="li-title">{r.booking.booking_code}</Link>
+                    <StatusBadge status={rowStatus(r)} />
+                  </div>
+                  <div className="li-line"><Icon name="user" size={14} /><span>{r.booking.customer_name}</span></div>
+                  <div className="li-line"><Icon name="clock" size={14} /><span>{fmtDateTime(r.time) || 'Chưa có giờ'}</span></div>
+                  <div className="li-line"><Icon name="pin" size={14} /><span>{route(r.booking) || 'Chưa có tuyến'}</span></div>
+                  <div className="li-line"><Icon name="truck" size={14} />
+                    <span>{r.unit ? unitText(r.unit) : `${r.booking.unit_count} × ${r.booking.vehicle_type ?? 'xe'} · chưa điều`}
+                      {r.booking.supplier_name && ` · ${r.booking.supplier_name}`}</span></div>
+                  {r.unit?.driver_name && (
+                    <div className="li-line"><Icon name="phone" size={14} />
+                      <span>{r.unit.driver_name}{r.unit.driver_phone && <> · <a href={`tel:${r.unit.driver_phone}`}>{r.unit.driver_phone}</a></>}</span></div>
+                  )}
+                  <div style={{ marginTop: 8 }}>{action(r, true)}</div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
 
       {editing && (
-        <QuickEdit unit={editing} onClose={() => setEditing(null)}
-          onSaved={() => { setEditing(null); setMsg('Đã lưu lên máy chủ.'); load() }} />
+        <QuickEdit unit={editing.unit} code={editing.code} onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); toast('Đã lưu lên máy chủ.'); load() }} />
       )}
     </section>
   )
 }
 
-function unitText(u: BookingUnit): string {
-  return [u.vehicle_type, u.container_no, u.truck_plate].filter(Boolean).join(' · ') || `Xe #${u.seq}`
-}
-
-function QuickEdit({ unit, onClose, onSaved }: { unit: BookingUnit; onClose: () => void; onSaved: () => void }) {
+function QuickEdit({ unit, code, onClose, onSaved }: { unit: BookingUnit; code: string; onClose: () => void; onSaved: () => void }) {
   const online = useOnline()
   const [f, setF] = useState({
     driver_name: unit.driver_name ?? '', driver_phone: unit.driver_phone ?? '', truck_plate: unit.truck_plate ?? '',
@@ -171,6 +175,7 @@ function QuickEdit({ unit, onClose, onSaved }: { unit: BookingUnit; onClose: () 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
+  const caps = { autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false } as const
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -192,36 +197,35 @@ function QuickEdit({ unit, onClose, onSaved }: { unit: BookingUnit; onClose: () 
   }
 
   return (
-    <div className="modal-back" onClick={onClose}>
-      <form className="modal panel" onClick={(e) => e.stopPropagation()} onSubmit={save}>
-        <h2>Cập nhật xe/container #{unit.seq}</h2>
+    <Dialog title={`${code} · Xe/Cont #${unit.seq}`} onClose={() => !busy && onClose()}
+      footer={<>
+        <button type="button" className="btn" onClick={onClose} disabled={busy}>Huỷ</button>
+        <button type="submit" form="quick-edit" className="btn btn-primary" disabled={busy || !online}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+      </>}>
+      <form id="quick-edit" onSubmit={save}>
         <fieldset disabled={busy}>
-          <div className="grid">
-            <label><span>Trạng thái</span>
+          <div className="form-grid">
+            <Field label="Trạng thái" className="span-all">
               <select value={f.status} onChange={set('status')}>
                 {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
               </select>
-            </label>
-            <label><span>Tài xế</span><input value={f.driver_name} onChange={set('driver_name')} /></label>
-            <label><span>SĐT tài xế</span><input type="tel" value={f.driver_phone} onChange={set('driver_phone')} /></label>
-            <label><span>Biển số xe</span><input value={f.truck_plate} onChange={set('truck_plate')} /></label>
-            <label><span>Biển số rơ moóc</span><input value={f.trailer_plate} onChange={set('trailer_plate')} /></label>
-            <label><span>Số container</span><input value={f.container_no} onChange={set('container_no')} /></label>
-            <label><span>Số seal</span><input value={f.seal_no} onChange={set('seal_no')} /></label>
-            <label><span>Giờ lấy hàng</span>
+            </Field>
+            <Field label="Tài xế"><input value={f.driver_name} onChange={set('driver_name')} /></Field>
+            <Field label="SĐT tài xế"><input type="tel" inputMode="tel" value={f.driver_phone} onChange={set('driver_phone')} /></Field>
+            <Field label="Biển số xe"><input {...caps} value={f.truck_plate} onChange={set('truck_plate')} /></Field>
+            <Field label="Biển số rơ moóc"><input {...caps} value={f.trailer_plate} onChange={set('trailer_plate')} /></Field>
+            <Field label="Số container"><input {...caps} value={f.container_no} onChange={set('container_no')} /></Field>
+            <Field label="Số seal"><input {...caps} value={f.seal_no} onChange={set('seal_no')} /></Field>
+            <Field label="Giờ lấy hàng">
               <input type="datetime-local" value={toLocalInput(f.pickup_at)} onChange={(e) => setF((x) => ({ ...x, pickup_at: fromLocalInput(e.target.value) }))} />
-            </label>
-            <label><span>Giờ giao hàng</span>
+            </Field>
+            <Field label="Giờ giao hàng">
               <input type="datetime-local" value={toLocalInput(f.delivery_at)} onChange={(e) => setF((x) => ({ ...x, delivery_at: fromLocalInput(e.target.value) }))} />
-            </label>
+            </Field>
           </div>
         </fieldset>
-        {error && <p className="error">{error}</p>}
-        <div className="btn-row end">
-          <button type="button" onClick={onClose} disabled={busy}>Huỷ</button>
-          <button className="primary" disabled={busy || !online}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
-        </div>
+        {error && <div style={{ marginTop: 12 }}><ErrorBox>{error}</ErrorBox></div>}
       </form>
-    </div>
+    </Dialog>
   )
 }

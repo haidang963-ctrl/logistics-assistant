@@ -12,3 +12,6 @@ history, conflict protection, dispatch quick update, master data.
 5. `node e2e/smoke.mjs`
 
 The stub is only for testing. Never run it on a real Supabase project.
+
+Also: `node e2e/responsive.mjs` checks every main screen at 360, 390, 768, 1366 and 1920 px
+(no horizontal overflow, save button not covered, nothing hidden behind the bottom navigation).

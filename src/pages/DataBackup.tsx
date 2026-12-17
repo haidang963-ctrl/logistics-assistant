@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import Icon from '../components/Icon'
+import { useToast } from '../components/toast'
+import { Card, Dialog, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import { loadMaster, MASTER_LABEL, saveMaster, type MasterItem, type MasterKind } from '../lib/master'
 import { errorText } from '../lib/supabase'
@@ -11,7 +13,7 @@ export default function DataBackup() {
   const [tab, setTab] = useState<Tab>('customer')
   return (
     <section>
-      <div className="page-head"><h1>Dữ liệu & Sao lưu</h1></div>
+      <PageHeader title="Dữ liệu & Sao lưu" subtitle="Danh mục dùng chung và sao lưu dữ liệu" />
       <div className="tabs">
         {KINDS.map((k) => (
           <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{MASTER_LABEL[k]}</button>
@@ -25,14 +27,14 @@ export default function DataBackup() {
 
 function BackupInfo() {
   return (
-    <div className="panel">
-      <p>Các chức năng sau sẽ có ở các phase tiếp theo:</p>
+    <Card title="Sao lưu / Khôi phục">
+      <p style={{ marginTop: 0 }}>Các chức năng sau sẽ có ở các phase tiếp theo:</p>
       <ul>
         <li><strong>Phase 2:</strong> Xuất sao lưu đầy đủ (Excel), xuất dữ liệu chọn lọc, lịch sử xuất file.</li>
-        <li><strong>Phase 3:</strong> Nhập file sao lưu, kiểm tra, xem trước, khôi phục toàn bộ hoặc gộp, có tự sao lưu trước khi khôi phục.</li>
+        <li><strong>Phase 3:</strong> Nhập file sao lưu, kiểm tra, xem trước, khôi phục toàn bộ hoặc gộp, tự sao lưu trước khi khôi phục.</li>
       </ul>
-      <p className="muted small">Mọi thay đổi booking hiện đã được ghi lịch sử trong cơ sở dữ liệu.</p>
-    </div>
+      <p className="muted small" style={{ marginBottom: 0 }}>Mọi thay đổi booking hiện đã được ghi lịch sử trong cơ sở dữ liệu.</p>
+    </Card>
   )
 }
 
@@ -53,24 +55,30 @@ function MasterList({ kind }: { kind: MasterKind }) {
   const party = kind === 'customer' || kind === 'supplier'
 
   return (
-    <div>
-      <div className="filters panel">
-        <input type="search" placeholder={`Tìm ${MASTER_LABEL[kind].toLowerCase()}…`} value={q} onChange={(e) => setQ(e.target.value)} />
-        <label className="inline"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> <span>Hiện mục đã ngưng dùng</span></label>
-        {org.canEdit && <button className="primary" onClick={() => setEditing({ active: true })}><Icon name="plus" /> Thêm</button>}
+    <div className="card flush">
+      <div className="toolbar">
+        <div className="search">
+          <Icon name="search" size={16} />
+          <input type="search" placeholder={`Tìm ${MASTER_LABEL[kind].toLowerCase()}…`} value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Hiện mục ngưng dùng</label>
+        <span className="count">{items ? `${shown.length} mục` : ''}</span>
+        {org.canEdit && <button className="btn btn-primary" onClick={() => setEditing({ active: true })}><Icon name="plus" /> Thêm</button>}
       </div>
-      {error && <p className="error">{error}</p>}
-      {!items && !error && <p className="muted">Đang tải…</p>}
-      {items && shown.length === 0 && <p className="panel muted">Chưa có dữ liệu.</p>}
+      {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
+      {!items && !error && <div style={{ padding: '0 16px' }}><Loading /></div>}
+      {items && shown.length === 0 && (
+        <EmptyState icon="db" title="Chưa có dữ liệu">Giá trị mới gõ trong booking có thể được lưu vào đây.</EmptyState>
+      )}
       {shown.length > 0 && (
-        <ul className="rows panel">
+        <ul className="list">
           {shown.map((i) => (
             <li key={i.id}>
-              <button className="row-link plain" onClick={() => org.canEdit && setEditing(i)} disabled={!org.canEdit}>
-                <div className="row-main">
-                  <strong>{i.name}</strong>{!i.active && <span className="muted small"> (ngưng dùng)</span>}
-                  <div className="muted small">{[i.phone, i.email, i.address, i.notes].filter(Boolean).join(' · ')}</div>
-                </div>
+              <button className="list-item" onClick={() => org.canEdit && setEditing(i)} disabled={!org.canEdit}>
+                <div className="li-top"><span className="li-title">{i.name}</span>{!i.active && <span className="tag">Ngưng dùng</span>}</div>
+                {[i.phone, i.email, i.address, i.notes].some(Boolean) && (
+                  <div className="li-line"><span>{[i.phone, i.email, i.address, i.notes].filter(Boolean).join(' · ')}</span></div>
+                )}
               </button>
             </li>
           ))}
@@ -88,6 +96,7 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
   kind: MasterKind; item: Partial<MasterItem>; party: boolean; onClose: () => void; onSaved: () => void
 }) {
   const org = useOrg()
+  const toast = useToast()
   const [f, setF] = useState<Partial<MasterItem>>(item)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -100,6 +109,7 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
     setError('')
     try {
       await saveMaster(org.orgId, kind, f)
+      toast('Đã lưu lên máy chủ.')
       onSaved()
     } catch (err) {
       setError(errorText(err))
@@ -108,37 +118,35 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
   }
 
   return (
-    <div className="modal-back" onClick={onClose}>
-      <form className="modal panel" onClick={(e) => e.stopPropagation()} onSubmit={save}>
-        <h2>{item.id ? 'Sửa' : 'Thêm'} {MASTER_LABEL[kind].toLowerCase()}</h2>
+    <Dialog title={`${item.id ? 'Sửa' : 'Thêm'} ${MASTER_LABEL[kind].toLowerCase()}`} onClose={() => !busy && onClose()}
+      footer={<>
+        <button type="button" className="btn" onClick={onClose} disabled={busy}>Huỷ</button>
+        <button type="submit" form="master-edit" className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+      </>}>
+      <form id="master-edit" onSubmit={save}>
         <fieldset disabled={busy}>
-          <div className="grid">
-            <label className="span-all"><span>Tên <span className="req">*</span></span>
-              <input value={f.name ?? ''} onChange={set('name')} required autoFocus /></label>
+          <div className="form-grid">
+            <Field label="Tên" required className="span-all"><input value={f.name ?? ''} onChange={set('name')} required autoFocus /></Field>
             {party && <>
-              <label><span>Điện thoại</span><input type="tel" value={f.phone ?? ''} onChange={set('phone')} /></label>
-              <label><span>Email</span><input type="email" value={f.email ?? ''} onChange={set('email')} /></label>
-              <label><span>Mã số thuế</span><input value={f.tax_code ?? ''} onChange={set('tax_code')} /></label>
+              <Field label="Điện thoại"><input type="tel" inputMode="tel" value={f.phone ?? ''} onChange={set('phone')} /></Field>
+              <Field label="Email"><input type="email" inputMode="email" value={f.email ?? ''} onChange={set('email')} /></Field>
+              <Field label="Mã số thuế"><input inputMode="numeric" value={f.tax_code ?? ''} onChange={set('tax_code')} /></Field>
             </>}
             {(party || kind === 'location') && (
-              <label className="span-all"><span>Địa chỉ</span><input value={f.address ?? ''} onChange={set('address')} /></label>
+              <Field label="Địa chỉ" className="span-all"><input value={f.address ?? ''} onChange={set('address')} /></Field>
             )}
-            <label className="span-all"><span>Ghi chú</span><input value={f.notes ?? ''} onChange={set('notes')} /></label>
+            <Field label="Ghi chú" className="span-all"><input value={f.notes ?? ''} onChange={set('notes')} /></Field>
             {item.id && (
-              <label className="inline span-all">
+              <label className="check span-all">
                 <input type="checkbox" checked={f.active ?? true} onChange={(e) => setF((x) => ({ ...x, active: e.target.checked }))} />
-                <span>Đang sử dụng (bỏ chọn để ẩn khỏi gợi ý, dữ liệu cũ vẫn giữ nguyên)</span>
+                Đang sử dụng (bỏ chọn để ẩn khỏi gợi ý; booking cũ giữ nguyên)
               </label>
             )}
           </div>
         </fieldset>
         {item.id && <p className="muted small">Đổi tên ở đây không thay đổi tên đã ghi trên các booking cũ.</p>}
-        {error && <p className="error">{error}</p>}
-        <div className="btn-row end">
-          <button type="button" onClick={onClose} disabled={busy}>Huỷ</button>
-          <button className="primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
-        </div>
+        {error && <ErrorBox>{error}</ErrorBox>}
       </form>
-    </div>
+    </Dialog>
   )
 }

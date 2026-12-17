@@ -41,3 +41,9 @@ export function vnDayStart(date: string): string {
 export function addDays(date: string, n: number): string {
   return new Date(Date.parse(`${date}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10)
 }
+
+const tFmt = new Intl.DateTimeFormat('vi-VN', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false })
+/** "08:00" in Vietnam time */
+export function fmtTime(iso: string | null | undefined): string {
+  return iso ? tFmt.format(new Date(iso)) : ''
+}

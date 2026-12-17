@@ -1,12 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import Icon from '../components/Icon'
+import Icon, { type IconName } from '../components/Icon'
 import StatusBadge from '../components/StatusBadge'
+import { Card, EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import { route, type Booking } from '../lib/bookings'
+import type { BookingStatus } from '../lib/database.types'
+import { loadDispatch, unitText, type DispatchRow } from '../lib/dispatch'
 import { CLOSED_STATUSES } from '../lib/labels'
 import { errorText, supabase } from '../lib/supabase'
-import { addDays, fmtDateTime, vnDayStart, vnToday } from '../lib/time'
+import { addDays, fmtDate, fmtDateTime, fmtTime, vnDayStart, vnToday } from '../lib/time'
 
 interface Attention { booking: Booking; reason: string }
 
@@ -16,6 +19,7 @@ interface Data {
   vehiclesToday: number
   pendingTasks: number
   recent: Booking[]
+  today: DispatchRow[]
 }
 
 const DONE: string[] = ['Delivered', 'Completed', 'Cancelled']
@@ -25,7 +29,7 @@ async function load(orgId: string): Promise<Data> {
   const todayStart = vnDayStart(vnToday())
   const tomorrowStart = vnDayStart(addDays(vnToday(), 1))
 
-  const [active, recent, unitsToday, bookingsToday, tasks] = await Promise.all([
+  const [active, recent, unitsToday, bookingsToday, tasks, today] = await Promise.all([
     supabase.from('bookings').select('*').eq('org_id', orgId).not('status', 'in', closed).limit(2000),
     supabase.from('bookings').select('*').eq('org_id', orgId).order('updated_at', { ascending: false }).limit(8),
     supabase.from('booking_units').select('id, status', { count: 'exact' }).eq('org_id', orgId)
@@ -34,6 +38,7 @@ async function load(orgId: string): Promise<Data> {
     supabase.from('bookings').select('id, unit_count, booking_units(pickup_at)').eq('org_id', orgId)
       .gte('transport_at', todayStart).lt('transport_at', tomorrowStart).neq('status', 'Cancelled'),
     supabase.from('reminders').select('id', { count: 'exact', head: true }).eq('org_id', orgId).eq('done', false),
+    loadDispatch(orgId, vnToday(), vnToday()),
   ])
   for (const r of [active, recent, unitsToday, bookingsToday, tasks]) if (r.error) throw r.error
 
@@ -66,7 +71,30 @@ async function load(orgId: string): Promise<Data> {
     vehiclesToday,
     pendingTasks: tasks.count ?? 0,
     recent: recent.data ?? [],
+    today,
   }
+}
+
+function Kpi({ icon, value, label, to, warn }: { icon: IconName; value: number; label: string; to?: string; warn?: boolean }) {
+  const inner = (
+    <>
+      <span className="kpi-icon"><Icon name={icon} size={20} /></span>
+      <span><div className="kpi-value">{value}</div><div className="kpi-label">{label}</div></span>
+    </>
+  )
+  const cls = `kpi ${warn && value > 0 ? 'warn' : ''}`
+  return to ? <Link to={to} className={cls}>{inner}</Link> : <div className={cls}>{inner}</div>
+}
+
+function BookingItem({ b, right }: { b: Booking; right: ReactNode }) {
+  return (
+    <li>
+      <Link to={`/bookings/${b.id}`} className="list-item">
+        <div className="li-top"><span className="li-title">{b.booking_code}</span>{right}</div>
+        <div className="li-line"><span>{b.customer_name}{route(b) && ` · ${route(b)}`}</span></div>
+      </Link>
+    </li>
+  )
 }
 
 export default function Dashboard() {
@@ -80,66 +108,76 @@ export default function Dashboard() {
 
   return (
     <section>
-      <div className="page-head">
-        <h1>Tổng quan</h1>
-        {org.canEdit && (
-          <Link to="/bookings/new" className="button primary big"><Icon name="plus" /> BOOKING MỚI</Link>
-        )}
-      </div>
-      {error && <p className="error">{error}</p>}
-      {!data && !error && <p className="muted">Đang tải…</p>}
+      <PageHeader title="Tổng quan" subtitle={`Hôm nay, ${fmtDate(vnToday())}`}
+        actions={org.canEdit && <Link to="/bookings/new" className="btn btn-primary btn-lg"><Icon name="plus" /> BOOKING MỚI</Link>} />
+      <ErrorBox>{error}</ErrorBox>
+      {!data && !error && <Loading />}
       {data && (
         <>
-          <div className="stats">
-            <Link to="/bookings?status=open" className="stat"><b>{data.active}</b><span>Booking đang hoạt động</span></Link>
-            <a href="#attention" className="stat"><b className={data.attention.length ? 'warn-text' : ''}>{data.attention.length}</b><span>Booking cần chú ý</span></a>
-            <Link to="/dispatch" className="stat"><b>{data.vehiclesToday}</b><span>Xe chạy hôm nay</span></Link>
-            <div className="stat"><b>{data.pendingTasks}</b><span>Việc cần làm</span></div>
+          <div className="kpis">
+            <Kpi icon="box" value={data.active} label="Booking đang hoạt động" to="/bookings?status=open" />
+            <Kpi icon="alert" value={data.attention.length} label="Booking cần chú ý" warn />
+            <Kpi icon="truck" value={data.vehiclesToday} label="Xe chạy hôm nay" to="/dispatch" />
+            <Kpi icon="clock" value={data.pendingTasks} label="Việc cần làm" />
           </div>
 
-          <h2 id="attention">Cần chú ý</h2>
-          {data.attention.length === 0 ? (
-            <p className="panel muted">Không có booking nào cần chú ý.</p>
-          ) : (
-            <ul className="rows panel">
-              {data.attention.slice(0, 15).map(({ booking: b, reason }) => (
-                <li key={b.id}>
-                  <Link to={`/bookings/${b.id}`} className="row-link">
-                    <div className="row-main">
-                      <strong>{b.booking_code}</strong> · {b.customer_name}
-                      <div className="muted small">{route(b) || 'Chưa có tuyến'} · {fmtDateTime(b.transport_at) || 'Chưa có giờ'}</div>
-                    </div>
-                    <div className="row-side">
-                      <StatusBadge status={b.status} />
-                      <span className="warn-text small">{reason}</span>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+          <div className="dash-grid">
+            <Card title={`Cần chú ý (${data.attention.length})`} flush>
+              {data.attention.length === 0 ? (
+                <EmptyState icon="alert" title="Không có booking nào cần chú ý" />
+              ) : (
+                <ul className="list">
+                  {data.attention.slice(0, 8).map(({ booking: b, reason }) => (
+                    <li key={b.id}>
+                      <Link to={`/bookings/${b.id}`} className="list-item">
+                        <div className="li-top"><span className="li-title">{b.booking_code}</span><StatusBadge status={b.status} /></div>
+                        <div className="li-line"><span>{b.customer_name} · {fmtDateTime(b.transport_at) || 'chưa có giờ'}</span></div>
+                        <div className="reason">{reason}</div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
 
-          <h2>Cập nhật gần đây</h2>
-          {data.recent.length === 0 ? (
-            <p className="panel muted">Chưa có booking nào.</p>
-          ) : (
-            <ul className="rows panel">
-              {data.recent.map((b) => (
-                <li key={b.id}>
-                  <Link to={`/bookings/${b.id}`} className="row-link">
-                    <div className="row-main">
-                      <strong>{b.booking_code}</strong> · {b.customer_name}
-                      <div className="muted small">{route(b)}</div>
-                    </div>
-                    <div className="row-side">
-                      <StatusBadge status={b.status} />
-                      <span className="muted small">{fmtDateTime(b.updated_at)}</span>
-                    </div>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+            <Card title={`Lịch vận chuyển hôm nay (${data.today.length})`} flush
+              actions={<Link to="/dispatch" className="small">Mở điều xe</Link>}>
+              {data.today.length === 0 ? (
+                <EmptyState icon="truck" title="Hôm nay không có chuyến nào" />
+              ) : (
+                <ul className="list">
+                  {data.today.slice(0, 8).map((r) => (
+                    <li key={r.key}>
+                      <Link to={`/bookings/${r.booking.id}`} className="list-item">
+                        <div className="li-top">
+                          <span className="li-title"><span className="mono">{fmtTime(r.time) || '--:--'}</span> · {r.booking.booking_code}</span>
+                          <StatusBadge status={(r.unit?.status ?? r.booking.status) as BookingStatus} />
+                        </div>
+                        <div className="li-line"><span>{route(r.booking) || r.booking.customer_name}</span></div>
+                        <div className="li-line"><span>{r.unit ? unitText(r.unit) : `${r.booking.unit_count} × ${r.booking.vehicle_type ?? 'xe'} · chưa điều`}
+                          {r.unit?.driver_name && ` · ${r.unit.driver_name}`}</span></div>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Card>
+
+            <Card title="Cập nhật gần đây" flush className="full"
+              actions={<Link to="/bookings" className="small">Tất cả booking</Link>}>
+              {data.recent.length === 0 ? (
+                <EmptyState title="Chưa có booking nào">Bấm BOOKING MỚI để tạo booking đầu tiên.</EmptyState>
+              ) : (
+                <ul className="list">
+                  {data.recent.map((b) => (
+                    <BookingItem key={b.id} b={b}
+                      right={<span style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                        <span className="muted small only-desktop">{fmtDateTime(b.updated_at)}</span><StatusBadge status={b.status} /></span>} />
+                  ))}
+                </ul>
+              )}
+            </Card>
+          </div>
         </>
       )}
     </section>
