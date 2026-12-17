@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from './Icon'
@@ -18,7 +19,8 @@ export function BellButton({ className = '' }: { className?: string }) {
         <Icon name="bell" size={20} />
         {unread > 0 && <span className="bell-count" data-testid="bell-count">{unread > 99 ? '99+' : unread}</span>}
       </button>
-      {open && <NotificationPanel onClose={() => setOpen(false)} />}
+      {/* Portal: the bell sits inside the sticky top bar / sidebar, whose styles and stacking must not apply to the panel */}
+      {open && createPortal(<NotificationPanel onClose={() => setOpen(false)} />, document.body)}
     </>
   )
 }
