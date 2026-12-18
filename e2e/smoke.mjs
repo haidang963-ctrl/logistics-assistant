@@ -148,7 +148,7 @@ try {
 
   // ---- Dashboard counts
   await laptop.goto(BASE)
-  await laptop.getByText('Booking đang hoạt động').waitFor()
+  await laptop.getByText(/^Xe chạy hôm nay và ngày mai/).waitFor() // Gói 2B dashboard
   await shot(laptop, '09-laptop-dashboard')
   ok('Laptop: dashboard renders')
 

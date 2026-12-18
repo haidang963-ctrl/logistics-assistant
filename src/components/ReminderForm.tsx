@@ -7,7 +7,7 @@ import type { ReminderKind, ReminderPriority, ReminderSource } from '../lib/data
 import { useOnline } from '../lib/hooks'
 import { loadMaster, type MasterItem } from '../lib/master'
 import {
-  BEFORE_OPTIONS, KIND_LABEL, KINDS, KIND_SHORT, PRIORITY_LABEL, createReminder, loadMembers, remindAtFrom, updateReminder,
+  FIXED_BEFORE_MIN, KIND_LABEL, MAIN_KINDS, PRIORITY_LABEL, SOURCE_LABEL, createReminder, isAutoSource, loadMembers, remindAtFrom, updateReminder,
   type Member, type ReminderDraft, type ReminderItem,
 } from '../lib/reminders'
 import { errorText, supabase } from '../lib/supabase'
@@ -39,12 +39,9 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
   const [customerId, setCustomerId] = useState<string | null>(existing?.customer_id ?? null)
   const [due, setDue] = useState<string | null>(existing?.due_at ?? null)
   const [source, setSource] = useState<ReminderSource>(existing?.source ?? 'manual')
-  // After a snooze (or a hand-picked time) the reminder time no longer equals "deadline − nhắc trước": keep it as is
-  const [before, setBefore] = useState<number | null>(!existing ? 120 :
-    existing.due_at === null ? 120 : // old reminder without a deadline: start with the usual "nhắc trước"
-    existing.remind_before_min !== null && existing.remind_at !== null && remindAtFrom(existing.due_at, existing.remind_before_min) === new Date(existing.remind_at).toISOString()
-      ? existing.remind_before_min : null)
-  const [customRemind, setCustomRemind] = useState<string | null>(existing?.remind_at ?? null)
+  // Gói 2A: only 4 kinds for new reminders; an old reminder of another kind keeps (and shows) its kind
+  const kinds = existing && !MAIN_KINDS.includes(existing.kind) ? [...MAIN_KINDS, existing.kind] : MAIN_KINDS
+  const auto = isAutoSource(source)
   const [assignee, setAssignee] = useState<string | null>(existing?.assigned_to ?? me)
   const [priority, setPriority] = useState<ReminderPriority>(existing?.priority ?? 'normal')
   const [notes, setNotes] = useState(existing?.notes ?? '')
@@ -102,7 +99,12 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
   if (unit?.pickup_at) dueChoices.push({ source: 'unit_pickup', label: `Giờ lấy hàng xe ${unit.seq}`, at: unit.pickup_at })
   if (unit?.delivery_at) dueChoices.push({ source: 'unit_delivery', label: `Giờ giao hàng xe ${unit.seq}`, at: unit.delivery_at })
 
-  const remindAt = before !== null ? (due ? remindAtFrom(due, before) : null) : customRemind
+  // Gói 2A: "nhắc trước" is fixed (1 ngày + 2 giờ), nothing to choose. Editing without changing the deadline keeps
+  // the current reminder time (e.g. after a snooze).
+  const dueChanged = !existing || existing.due_at === null || !due || Date.parse(existing.due_at) !== Date.parse(due)
+  const remindAt = !due ? null : dueChanged ? remindAtFrom(due, FIXED_BEFORE_MIN) : existing!.remind_at
+  const before = dueChanged ? FIXED_BEFORE_MIN : existing!.remind_before_min
+  const twoHours = due ? remindAtFrom(due, 120) : null
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -139,10 +141,10 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
       <form id="reminder-form" onSubmit={save} noValidate>
         <fieldset disabled={busy}>
           <div className="field-label" id="kind-label">Loại nhắc việc</div>
-          <div className="kind-grid" role="radiogroup" aria-labelledby="kind-label">
-            {KINDS.map((k) => (
+          <div className="kind-grid kind-grid-4" role="radiogroup" aria-labelledby="kind-label">
+            {kinds.map((k) => (
               <button key={k} type="button" role="radio" aria-checked={kind === k} className={kind === k ? 'active' : ''}
-                onClick={() => setKind(k)} title={KIND_LABEL[k]}>{KIND_SHORT[k]}</button>
+                onClick={() => setKind(k)} title={KIND_LABEL[k]}>{KIND_LABEL[k]}</button>
             ))}
           </div>
 
@@ -171,10 +173,11 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
             </Field>
 
             <Field label="Deadline *" className="span-all"
-              hint={source !== 'manual' ? `Lấy từ: ${dueChoices.find((d) => d.source === source)?.label ?? 'booking'}` : 'Thời hạn phải hoàn thành'}>
-              <DateTimeInput label="Deadline" value={due} onChange={(v) => { setDue(v); setSource('manual') }} />
+              hint={auto ? `${SOURCE_LABEL[source]}: đổi ngày trong booking` : source !== 'manual' ? `Lấy từ: ${dueChoices.find((d) => d.source === source)?.label ?? 'booking'}` : 'Thời hạn phải hoàn thành'}>
+              {auto ? <div className="mono" data-testid="auto-deadline">{fmtDateTime(due)}</div>
+                : <DateTimeInput label="Deadline" value={due} onChange={(v) => { setDue(v); setSource('manual') }} />}
             </Field>
-            {dueChoices.length > 0 && (
+            {dueChoices.length > 0 && !auto && (
               <div className="chips span-all" aria-label="Lấy deadline từ booking">
                 {dueChoices.map((d) => (
                   <button key={d.source} type="button" className={`chip ${source === d.source ? 'active' : ''}`}
@@ -183,25 +186,11 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
               </div>
             )}
 
-            <div className="span-all">
-              <div className="field-label" id="before-label">Nhắc trước</div>
-              <div className="chips" role="radiogroup" aria-labelledby="before-label">
-                {BEFORE_OPTIONS.map((o) => (
-                  <button key={o.min} type="button" role="radio" aria-checked={before === o.min} className={`chip ${before === o.min ? 'active' : ''}`}
-                    onClick={() => setBefore(o.min)}>{o.label}</button>
-                ))}
-                <button type="button" role="radio" aria-checked={before === null} className={`chip ${before === null ? 'active' : ''}`}
-                  onClick={() => { setCustomRemind(remindAt); setBefore(null) }}>Tự chọn</button>
-              </div>
-              {before === null && (
-                <div style={{ marginTop: 8 }}>
-                  <DateTimeInput label="Thời điểm nhắc" value={customRemind} onChange={setCustomRemind} />
-                </div>
-              )}
-              <p className="small remind-preview" data-testid="remind-preview">
-                <Icon name="bell" size={14} /> {remindAt ? <>Sẽ nhắc lúc <strong>{fmtDateTime(remindAt)}</strong></> : 'Chọn Deadline để tính giờ nhắc'}
-              </p>
-            </div>
+            <p className="small remind-preview span-all" data-testid="remind-preview">
+              <Icon name="bell" size={14} /> {!remindAt ? 'Chọn Deadline để tính giờ nhắc'
+                : dueChanged ? <>Sẽ nhắc lúc <strong>{fmtDateTime(remindAt)}</strong> (trước 1 ngày) và <strong>{fmtDateTime(twoHours)}</strong> (trước 2 giờ)</>
+                : <>Giữ giờ nhắc hiện tại <strong>{fmtDateTime(remindAt)}</strong>{before === FIXED_BEFORE_MIN && <> và nhắc lại lúc <strong>{fmtDateTime(twoHours)}</strong> (trước 2 giờ)</>}</>}
+            </p>
 
             <Field label="Tiêu đề *" className="span-all">
               <input value={shownTitle} onChange={(e) => { setTitleTouched(true); setTitle(e.target.value) }}

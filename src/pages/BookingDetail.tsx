@@ -5,7 +5,7 @@ import StatusBadge from '../components/StatusBadge'
 import { useToast } from '../components/toast'
 import { Card, Dialog, EmptyState, ErrorBox, InfoGrid, Loading } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { getBooking, getHistory, route, setBookingStatus, type Booking, type BookingUnit } from '../lib/bookings'
+import { DEADLINE_FIELDS, getBooking, getHistory, route, setBookingStatus, type Booking, type BookingUnit } from '../lib/bookings'
 import type { AuditLogRow, BookingStatus } from '../lib/database.types'
 import { FIELD_LABEL, STATUSES, STATUS_LABEL, TRANSPORT_LABEL } from '../lib/labels'
 import { errorText } from '../lib/supabase'
@@ -191,6 +191,7 @@ export default function BookingDetail() {
           { label: 'Ngày booking', value: fmtDate(b.booking_date) },
           { label: 'Cập nhật lần cuối', value: fmtDateTime(b.updated_at) },
           { label: 'Tạo lúc', value: fmtDateTime(b.created_at) },
+          ...DEADLINE_FIELDS.filter((d) => b[d.key]).map((d) => ({ label: d.label, value: fmtDateTime(b[d.key]) })),
           { label: 'Yêu cầu đặc biệt', value: b.special_instructions && <span className="pre">{b.special_instructions}</span>, wide: true },
           { label: 'Ghi chú nội bộ', value: b.internal_notes && <span className="pre">{b.internal_notes}</span>, wide: true },
         ]} />

@@ -5,7 +5,7 @@ import MasterInput from '../components/MasterInput'
 import StatusBadge from '../components/StatusBadge'
 import { ConfirmDialog, EmptyState, ErrorBox, Field, Loading, PageHeader, Section } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { getBooking, saveBooking, type BookingDraft, type UnitDraft } from '../lib/bookings'
+import { DEADLINE_FIELDS, getBooking, saveBooking, type BookingDraft, type UnitDraft } from '../lib/bookings'
 import type { BookingStatus, TransportType } from '../lib/database.types'
 import { isPhoneWidth, useOnline, useUnsavedWarning } from '../lib/hooks'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
@@ -30,6 +30,9 @@ function emptyBooking(): BookingDraft {
     status: 'New',
     special_instructions: '',
     internal_notes: '',
+    cutoff_at: null,
+    empty_return_at: null,
+    order_expiry_at: null,
   }
 }
 
@@ -88,6 +91,7 @@ export default function BookingForm() {
             transport_at: x.transport_at, vehicle_type: s(x.vehicle_type), unit_count: x.unit_count,
             supplier_name: s(x.supplier_name), status: x.status, special_instructions: s(x.special_instructions),
             internal_notes: s(x.internal_notes),
+            cutoff_at: x.cutoff_at ?? null, empty_return_at: x.empty_return_at ?? null, order_expiry_at: x.order_expiry_at ?? null,
           })
           setUnits(data.units.map((u) => ({
             id: u.id, version: u.version, vehicle_type: s(u.vehicle_type), driver_name: s(u.driver_name),
@@ -239,6 +243,16 @@ export default function BookingForm() {
             <Field label="Giờ lấy hàng">
               <TimeInput value={transport.time} onChange={transport.setTime} />
             </Field>
+          </div>
+          <div className="deadline-block" data-testid="booking-deadlines">
+            <div className="field-label">Mốc hạn <span className="muted small">(không bắt buộc · tự tạo nhắc việc, nhắc trước 1 ngày và 2 giờ)</span></div>
+            <div className="form-grid cols-3">
+              {DEADLINE_FIELDS.map((d) => (
+                <Field key={d.key} label={d.label}>
+                  <DateTimeInput label={d.label} value={b[d.key]} onChange={(v) => setField(d.key, v)} />
+                </Field>
+              ))}
+            </div>
           </div>
         </Section>
 

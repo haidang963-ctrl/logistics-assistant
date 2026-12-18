@@ -140,7 +140,17 @@ export interface BookingDraft {
   status: BookingStatus
   special_instructions: string
   internal_notes: string
+  /** Gói 2A: dates that create reminders automatically (migration 0007) */
+  cutoff_at: string | null
+  empty_return_at: string | null
+  order_expiry_at: string | null
 }
+
+export const DEADLINE_FIELDS = [
+  { key: 'cutoff_at', label: 'Giao hàng trước cut-off' },
+  { key: 'empty_return_at', label: 'Hạn trả rỗng' },
+  { key: 'order_expiry_at', label: 'Hết hạn lệnh / miễn phí neo' },
+] as const
 
 /** Saves booking + units in one database transaction. Resolves only after the server confirms. */
 export async function saveBooking(
@@ -149,12 +159,22 @@ export async function saveBooking(
   units: UnitDraft[],
   newMaster: { kind: MasterKind; name: string }[],
 ): Promise<Booking> {
-  const { data, error } = await supabase.rpc('save_booking', {
+  const args = {
     p_org: orgId,
     p_booking: booking as unknown as Json,
     p_units: units as unknown as Json,
     p_new_master: newMaster as unknown as Json,
-  })
+  }
+  // save_booking_v2 (0007) also saves the 3 dates in the same transaction
+  const { data, error } = await supabase.rpc('save_booking_v2', args)
+  if (error && (error.code === 'PGRST202' || /save_booking_v2/.test(error.message ?? ''))) {
+    // Database without migration 0007 yet: save as before, the dates cannot be stored
+    if (booking.cutoff_at || booking.empty_return_at || booking.order_expiry_at)
+      throw new Error('Chưa lưu được mốc ngày cut-off / trả rỗng / hết hạn lệnh: cơ sở dữ liệu chưa cập nhật (migration 0007). Hãy xoá các ngày này hoặc liên hệ quản trị.')
+    const old = await supabase.rpc('save_booking', args)
+    if (old.error) throw old.error
+    return old.data as unknown as Booking
+  }
   if (error) throw error
   return data as unknown as Booking
 }

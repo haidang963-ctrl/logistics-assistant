@@ -26,6 +26,11 @@ echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
 echo "$OUT" | grep -q "ALL BROTEX DATABASE TESTS PASSED" || { echo "Brotex database test FAILED"; exit 1; }
 
 fresh la_dbtest
+OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/goi2a_test.sql | $PSQL -d la_dbtest 2>&1 || true)
+echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
+echo "$OUT" | grep -q "ALL GOI 2A DATABASE TESTS PASSED" || { echo "Gói 2A database test FAILED"; exit 1; }
+
+fresh la_dbtest
 cat tests/supabase_stub.sql migrations/20261217000001_foundation.sql migrations/20261217000002_booking_save.sql \
   tests/roundtrip_seed.sql | $PSQL -d la_dbtest
 snap() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
@@ -188,6 +193,26 @@ $PSQL -d la_dbtest -f rollback/20261219000006_unit_packing_area_inspection_down.
 $PSQL -d la_dbtest -f migrations/20261219000006_unit_packing_area_inspection.sql >/dev/null
 [ "$(snap6)" = "$D6" ] || { echo "0006 re-apply changed data"; exit 1; }
 echo "✓ 0006 on existing data: data + grants untouched, defaults empty/false, length check, rollback + re-apply OK"
+
+# ===== Gói 2A (migration 0007: booking dates -> automatic reminders) =====
+snap7() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
+  select (to_jsonb(b) - array['cutoff_at','empty_return_at','order_expiry_at'])::text t from bookings b
+  union all select to_jsonb(u)::text from booking_units u union all select to_jsonb(r)::text from reminders r
+  union all select to_jsonb(a)::text from audit_logs a) x"; }
+fdefs() { $PSQL -At -d la_dbtest -c "select md5(string_agg(pg_get_functiondef(p.oid), '|' order by proname))
+  from pg_proc p where pronamespace = 'public'::regnamespace and proname in ('check_my_reminders','reminder_kind_label','save_booking')"; }
+D7=$(snap7); ACL7=$(acl); F7=$(fdefs)
+$PSQL -d la_dbtest -f migrations/20261219000007_booking_deadlines_reminders.sql >/dev/null
+[ "$(snap7)" = "$D7" ] || { echo "0007 changed existing data"; exit 1; }
+$PSQL -At -d la_dbtest -c "select count(*) from bookings where cutoff_at is not null or empty_return_at is not null or order_expiry_at is not null" | grep -qx 0 || { echo "0007 filled dates"; exit 1; }
+$PSQL -d la_dbtest -f tests/goi2a_test.sql | grep -q "ALL GOI 2A DATABASE TESTS PASSED" || { echo "Gói 2A test failed on existing data"; exit 1; }
+[ "$(snap7)" = "$D7" ] || { echo "Gói 2A test left data behind"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261219000007_booking_deadlines_reminders_down.sql >/dev/null
+[ "$(snap7)" = "$D7" ] && [ "$(acl)" = "$ACL7" ] || { echo "0007 rollback changed data or grants"; exit 1; }
+[ "$(fdefs)" = "$F7" ] || { echo "0007 rollback did not restore the 0003 functions exactly"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261219000007_booking_deadlines_reminders.sql >/dev/null
+[ "$(snap7)" = "$D7" ] || { echo "0007 re-apply changed data"; exit 1; }
+echo "✓ 0007 on existing data: data + grants untouched, Gói 2A test passes, rollback restores data, grants and 0003 functions exactly; re-apply OK"
 
 # Brotex DEV acceptance scripts (brotex_1 snapshot -> 0005 -> brotex_2 verify -> rollback -> verify -> re-apply -> verify x2):
 # no FAIL anywhere, the business/RLS part (D) ran, its test data left nothing behind, and sabotage is caught.

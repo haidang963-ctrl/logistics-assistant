@@ -59,6 +59,10 @@ export type BookingRow = Audit & {
   status: BookingStatus
   special_instructions: string | null
   internal_notes: string | null
+  // Gói 2A (0007): each date keeps one automatic reminder. Absent before migration 0007.
+  cutoff_at?: string | null
+  empty_return_at?: string | null
+  order_expiry_at?: string | null
 }
 
 export type BookingUnitRow = Audit & {
@@ -151,6 +155,7 @@ export type ReminderKind =
 export type ReminderStatus = 'open' | 'done' | 'cancelled'
 export type ReminderPriority = 'low' | 'normal' | 'high'
 export type ReminderSource = 'manual' | 'booking_transport' | 'unit_pickup' | 'unit_delivery'
+  | 'booking_cutoff' | 'booking_empty_return' | 'booking_order_expiry'
 
 export type ReminderRow = Audit & {
   id: string
@@ -306,6 +311,10 @@ export type Database = {
     }
     Functions: {
       save_booking: {
+        Args: { p_org: string; p_booking: Json; p_units?: Json; p_new_master?: Json }
+        Returns: Json
+      }
+      save_booking_v2: {
         Args: { p_org: string; p_booking: Json; p_units?: Json; p_new_master?: Json }
         Returns: Json
       }
