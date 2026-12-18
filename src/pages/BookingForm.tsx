@@ -9,6 +9,8 @@ import { DEADLINE_FIELDS, getBooking, saveBooking, type BookingDraft, type UnitD
 import type { BookingStatus, TransportType } from '../lib/database.types'
 import { isPhoneWidth, useOnline, useUnsavedWarning } from '../lib/hooks'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
+import DriverInput from '../components/DriverInput'
+import { loadDrivers, type Driver } from '../lib/drivers'
 import { inMaster, loadAllMaster, type MasterKind, type MasterLists } from '../lib/master'
 import { errorText } from '../lib/supabase'
 import { fmtDateTime, vnToday } from '../lib/time'
@@ -62,6 +64,9 @@ export default function BookingForm() {
   const online = useOnline()
 
   const [master, setMaster] = useState<MasterLists>(EMPTY_MASTER)
+  const [drivers, setDrivers] = useState<Driver[]>([])
+  // Gói 2D: a NEW booking on a phone shows only the required fields; the rest is behind "Thêm chi tiết"
+  const [more, setMore] = useState(() => !isNew || !isPhoneWidth())
   const [b, setB] = useState<BookingDraft>(emptyBooking)
   const [units, setUnits] = useState<UnitDraft[]>([])
   const [code, setCode] = useState('')
@@ -78,6 +83,7 @@ export default function BookingForm() {
 
   useEffect(() => {
     let cancelled = false
+    loadDrivers(org.orgId).then((d) => !cancelled && setDrivers(d)).catch(() => {})
     Promise.all([loadAllMaster(org.orgId), id ? getBooking(id) : null])
       .then(([m, data]) => {
         if (cancelled) return
@@ -206,9 +212,11 @@ export default function BookingForm() {
       <fieldset disabled={saving}>
         <Section number={1} title="Thông tin chung" summary={[b.customer_name, TRANSPORT_LABEL[b.transport_type]].filter(Boolean).join(' · ')}>
           <div className="form-grid cols-3">
-            <Field label="Mã booking">
-              <input value={code || 'Tự động tạo khi lưu'} readOnly tabIndex={-1} />
-            </Field>
+            {more && (
+              <Field label="Mã booking">
+                <input value={code || 'Tự động tạo khi lưu'} readOnly tabIndex={-1} />
+              </Field>
+            )}
             <Field label="Ngày booking" required>
               <DateInput value={b.booking_date} onChange={(v) => setField('booking_date', v)} required />
             </Field>
@@ -220,13 +228,22 @@ export default function BookingForm() {
             <MasterInput label="Khách hàng" required className="span-2" value={b.customer_name} list={master.customer}
               onChange={(v) => setField('customer_name', v)}
               save={wantSave('customer', b.customer_name)} onSaveChange={toggleSave('customer', b.customer_name)} />
-            <Field label="Trạng thái booking" hint="Trạng thái chung, không tự đổi trạng thái từng xe">
-              <select value={b.status} onChange={(e) => setField('status', e.target.value as BookingStatus)}>
-                {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
-              </select>
-            </Field>
+            {more && (
+              <Field label="Trạng thái booking" hint="Trạng thái chung, không tự đổi trạng thái từng xe">
+                <select value={b.status} onChange={(e) => setField('status', e.target.value as BookingStatus)}>
+                  {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
+                </select>
+              </Field>
+            )}
           </div>
         </Section>
+
+        {!more && (
+          <button type="button" className="btn btn-dashed btn-block more-details" onClick={() => setMore(true)}>
+            <Icon name="plus" /> Thêm chi tiết <span className="muted small">(tuyến, xe, tài xế, mốc hạn, ghi chú)</span>
+          </button>
+        )}
+        {more && <>
 
         <Section number={2} title="Tuyến vận chuyển"
           summary={[[b.pickup_location, b.delivery_location].filter(Boolean).join(' → '), fmtDateTime(b.transport_at)].filter(Boolean).join(' · ')}>
@@ -303,9 +320,8 @@ export default function BookingForm() {
                     {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
                   </select>
                 </Field>
-                <Field label="Tài xế">
-                  <input value={u.driver_name} autoComplete="off" onChange={(e) => setUnit(i, { driver_name: e.target.value })} />
-                </Field>
+                <DriverInput value={u.driver_name} drivers={drivers} onChange={(v) => setUnit(i, { driver_name: v })}
+                  onPick={(d) => setUnit(i, { driver_phone: d.phone ?? u.driver_phone, truck_plate: d.truck_plate ?? u.truck_plate })} />
                 <Field label="SĐT tài xế">
                   <input type="tel" inputMode="tel" autoComplete="off" value={u.driver_phone} onChange={(e) => setUnit(i, { driver_phone: e.target.value })} />
                 </Field>
@@ -343,6 +359,7 @@ export default function BookingForm() {
             </Field>
           </div>
         </Section>
+        </>}
       </fieldset>
 
       <ErrorBox>{error}</ErrorBox>

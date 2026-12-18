@@ -631,3 +631,4 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .deadline-block { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px dashed var(--line); }
 .deadline-block > .field-label { margin-bottom: var(--sp-2); }
 .kind-grid.kind-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.more-details { margin: var(--sp-3) 0; min-height: 48px; }

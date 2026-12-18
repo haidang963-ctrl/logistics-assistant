@@ -20,6 +20,7 @@ import BrotexPanel, { AnchorTag, StageBadge, brotexTitle } from '../components/B
 import { STAGE_LABEL, loadBookingBrotex, type BrotexContainer, type UnitTrip } from '../lib/brotex'
 import type { ContStage } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
+import { loadDrivers, type Driver } from '../lib/drivers'
 
 // Link columns are derived from names; showing them in history would only add noise.
 const HIDDEN_FIELDS = new Set(['customer_id', 'supplier_id', 'pickup_location_id', 'delivery_location_id', 'vehicle_type_id', 'seq'])
@@ -60,6 +61,7 @@ export default function BookingDetail() {
   const [showClosed, setShowClosed] = useState(false)
   const [brx, setBrx] = useState<{ containers: BrotexContainer[]; trips: UnitTrip[] }>({ containers: [], trips: [] })
   const [suppliers, setSuppliers] = useState<MasterItem[]>([])
+  const [drivers, setDrivers] = useState<Driver[]>([])
   const { tick, refresh } = useNotifications()
   const announced = useRef(false)
 
@@ -83,7 +85,10 @@ export default function BookingDetail() {
   // Supplier suggestions for the Brotex trip form (only loaded for Brotex bookings)
   const isBrotex = brx.containers.length > 0
   useEffect(() => {
-    if (isBrotex && org.canEdit) loadMaster(org.orgId, 'supplier').then(setSuppliers).catch(() => {})
+    if (isBrotex && org.canEdit) {
+      loadMaster(org.orgId, 'supplier').then(setSuppliers).catch(() => {})
+      loadDrivers(org.orgId).then(setDrivers).catch(() => {})
+    }
   }, [isBrotex, org.canEdit, org.orgId])
   // Reminders also change on other devices: refresh them with every in-app check (≤ 60 s)
   useEffect(() => {
@@ -238,7 +243,7 @@ export default function BookingDetail() {
                 ]} />
                 {c && (
                   <BrotexPanel c={c} trips={brx.trips.filter((t) => t.unit_id === u.id)} canEdit={org.canEdit}
-                    bookingSupplier={b.supplier_name} suppliers={suppliers}
+                    bookingSupplier={b.supplier_name} suppliers={suppliers} drivers={drivers}
                     onChanged={(msg) => { toast(msg); void load() }} />
                 )}
               </div>

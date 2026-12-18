@@ -6,9 +6,11 @@ import { Card, Dialog, EmptyState, ErrorBox, Field, Loading, PageHeader } from '
 import { useOrg } from '../lib/auth'
 import { loadMaster, MASTER_LABEL, saveMaster, type MasterItem, type MasterKind } from '../lib/master'
 import { errorText } from '../lib/supabase'
+import MasterInput from '../components/MasterInput'
+import { loadDrivers, saveDriver, type Driver, type DriverDraft } from '../lib/drivers'
 
 const KINDS: MasterKind[] = ['customer', 'supplier', 'location', 'vehicle_type']
-type Tab = MasterKind | 'backup'
+type Tab = MasterKind | 'driver' | 'backup'
 
 export default function DataBackup() {
   const { hash } = useLocation()
@@ -22,9 +24,10 @@ export default function DataBackup() {
         {KINDS.map((k) => (
           <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{MASTER_LABEL[k]}</button>
         ))}
+        <button className={tab === 'driver' ? 'active' : ''} onClick={() => setTab('driver')}>Tài xế</button>
         <button className={tab === 'backup' ? 'active' : ''} onClick={() => setTab('backup')}>Sao lưu / Khôi phục</button>
       </div>
-      {tab === 'backup' ? <BackupInfo /> : <MasterList key={tab} kind={tab} />}
+      {tab === 'backup' ? <BackupInfo /> : tab === 'driver' ? <DriverList /> : <MasterList key={tab} kind={tab} />}
     </section>
   )
 }
@@ -149,6 +152,107 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
           </div>
         </fieldset>
         {item.id && <p className="muted small">Đổi tên ở đây không thay đổi tên đã ghi trên các booking cũ.</p>}
+        {error && <ErrorBox>{error}</ErrorBox>}
+      </form>
+    </Dialog>
+  )
+}
+
+/** Gói 2D: driver list (name, phone, plate, supplier). Picking a driver in a form fills phone + plate. */
+function DriverList() {
+  const org = useOrg()
+  const [items, setItems] = useState<Driver[] | null>(null)
+  const [suppliers, setSuppliers] = useState<MasterItem[]>([])
+  const [error, setError] = useState('')
+  const [editing, setEditing] = useState<DriverDraft | null>(null)
+  const [q, setQ] = useState('')
+  const [showInactive, setShowInactive] = useState(false)
+  const load = useCallback(() => {
+    loadDrivers(org.orgId).then(setItems).catch((e) => setError(errorText(e)))
+    loadMaster(org.orgId, 'supplier').then(setSuppliers).catch(() => {})
+  }, [org.orgId])
+  useEffect(load, [load])
+  const t = q.trim().toLowerCase()
+  const shown = (items ?? []).filter((d) => (showInactive || d.active)
+    && [d.name, d.phone, d.truck_plate, d.supplier_name].some((x) => (x ?? '').toLowerCase().includes(t)))
+  const blank: DriverDraft = { name: '', phone: '', truck_plate: '', supplier_name: '', notes: '', active: true }
+  return (
+    <div className="card flush">
+      <div className="toolbar">
+        <div className="search">
+          <Icon name="search" size={16} />
+          <input type="search" placeholder="Tìm tài xế, SĐT, biển số…" aria-label="Tìm tài xế" value={q} onChange={(e) => setQ(e.target.value)} />
+        </div>
+        <label className="check"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} /> Hiện mục ngưng dùng</label>
+        <span className="count">{items ? `${shown.length} tài xế` : ''}</span>
+        {org.canEdit && <button className="btn btn-primary" onClick={() => setEditing(blank)}><Icon name="plus" /> Thêm tài xế</button>}
+      </div>
+      {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
+      {!items && !error && <div style={{ padding: '0 16px' }}><Loading /></div>}
+      {items && shown.length === 0 && <EmptyState icon="truck" title="Chưa có tài xế">Thêm tài xế để chọn nhanh khi điều xe (tự điền SĐT, biển số).</EmptyState>}
+      {shown.length > 0 && (
+        <ul className="list" data-testid="driver-list">
+          {shown.map((d) => (
+            <li key={d.id}>
+              <button className="list-item" disabled={!org.canEdit} onClick={() => setEditing({
+                id: d.id, version: d.version, name: d.name, phone: d.phone ?? '', truck_plate: d.truck_plate ?? '',
+                supplier_name: d.supplier_name ?? '', notes: d.notes ?? '', active: d.active })}>
+                <div className="li-top"><span className="li-title">{d.name}</span>{!d.active && <span className="tag">Ngưng dùng</span>}</div>
+                <div className="li-line"><span>{[d.phone, d.truck_plate, d.supplier_name, d.notes].filter(Boolean).join(' · ') || '—'}</span></div>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {editing && <DriverEdit item={editing} suppliers={suppliers} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
+    </div>
+  )
+}
+
+function DriverEdit({ item, suppliers, onClose, onSaved }: { item: DriverDraft; suppliers: MasterItem[]; onClose: () => void; onSaved: () => void }) {
+  const org = useOrg()
+  const toast = useToast()
+  const [f, setF] = useState<DriverDraft>(item)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const set = (k: keyof DriverDraft) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
+  async function save(e: FormEvent) {
+    e.preventDefault()
+    if (busy || !f.name.trim()) return
+    setBusy(true)
+    setError('')
+    try {
+      await saveDriver(org.orgId, f)
+      toast('Đã lưu lên máy chủ.')
+      onSaved()
+    } catch (err) {
+      setError(errorText(err))
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog title={item.id ? 'Sửa tài xế' : 'Thêm tài xế'} onClose={() => !busy && onClose()}
+      footer={<>
+        <button type="button" className="btn" onClick={onClose} disabled={busy}>Huỷ</button>
+        <button type="submit" form="driver-edit" className="btn btn-primary" disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+      </>}>
+      <form id="driver-edit" onSubmit={save}>
+        <fieldset disabled={busy}>
+          <div className="form-grid">
+            <Field label="Tên tài xế" required className="span-all"><input value={f.name} onChange={set('name')} required autoFocus maxLength={100} /></Field>
+            <Field label="Điện thoại"><input type="tel" inputMode="tel" value={f.phone} onChange={set('phone')} maxLength={30} /></Field>
+            <Field label="Biển số xe"><input autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={f.truck_plate} onChange={set('truck_plate')} maxLength={20} /></Field>
+            <MasterInput label="Nhà vận tải" className="span-all" value={f.supplier_name} list={suppliers}
+              onChange={(v) => setF((x) => ({ ...x, supplier_name: v }))} />
+            <Field label="Ghi chú" className="span-all"><input value={f.notes} onChange={set('notes')} /></Field>
+            {item.id && (
+              <label className="check span-all">
+                <input type="checkbox" checked={f.active} onChange={(e) => setF((x) => ({ ...x, active: e.target.checked }))} />
+                Đang sử dụng (bỏ chọn để ẩn khỏi gợi ý; booking cũ giữ nguyên)
+              </label>
+            )}
+          </div>
+        </fieldset>
         {error && <ErrorBox>{error}</ErrorBox>}
       </form>
     </Dialog>

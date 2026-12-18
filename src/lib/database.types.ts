@@ -91,6 +91,19 @@ export type BookingUnitRow = Audit & {
   inspection?: boolean
 }
 
+/** Gói 2D (0008): driver list */
+export type DriverRow = Audit & {
+  id: string
+  org_id: string
+  name: string
+  phone: string | null
+  truck_plate: string | null
+  supplier_id: string | null
+  supplier_name: string | null
+  notes: string | null
+  active: boolean
+}
+
 export type ContStage = 'waiting_pack' | 'packed' | 'waiting_co' | 'waiting_delivery' | 'delivered'
 export type TripPurpose = 'pack' | 'deliver'
 export type TripState = 'active' | 'replaced' | 'cancelled'
@@ -251,6 +264,12 @@ export type Database = {
         Relationships: [OrgFk<'locations'>]
       }
       vehicle_types: { Row: MasterRow; Insert: MasterInsert; Update: Partial<MasterInsert>; Relationships: [OrgFk<'vehicle_types'>] }
+      drivers: {
+        Row: DriverRow
+        Insert: Partial<DriverRow> & { org_id: string; name: string }
+        Update: Partial<DriverRow>
+        Relationships: [OrgFk<'drivers'>]
+      }
       bookings: {
         Row: BookingRow
         Insert: Partial<BookingRow> & { org_id: string; transport_type: TransportType; customer_name: string }

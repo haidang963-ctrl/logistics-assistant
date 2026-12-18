@@ -1,4 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import DriverInput from './DriverInput'
+import { useOrg } from '../lib/auth'
+import { loadDrivers, type Driver } from '../lib/drivers'
 import { DateTimeInput } from './DateTimeInputs'
 import { Dialog, ErrorBox, Field } from './ui'
 import { updateUnit, type BookingUnit } from '../lib/bookings'
@@ -13,6 +16,9 @@ export default function UnitQuickEdit({ unit, code, brotex = false, onClose, onS
   brotex?: boolean
 }) {
   const online = useOnline()
+  const org = useOrg()
+  const [drivers, setDrivers] = useState<Driver[]>([])
+  useEffect(() => { loadDrivers(org.orgId).then(setDrivers).catch(() => {}) }, [org.orgId])
   const [f, setF] = useState({
     driver_name: unit.driver_name ?? '', driver_phone: unit.driver_phone ?? '', truck_plate: unit.truck_plate ?? '',
     trailer_plate: unit.trailer_plate ?? '', container_no: unit.container_no ?? '', seal_no: unit.seal_no ?? '',
@@ -63,7 +69,8 @@ export default function UnitQuickEdit({ unit, code, brotex = false, onClose, onS
                 {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
               </select>
             </Field>
-            <Field label="Tài xế"><input value={f.driver_name} onChange={set('driver_name')} /></Field>
+            <DriverInput value={f.driver_name} drivers={drivers} onChange={(v) => setF((x) => ({ ...x, driver_name: v }))}
+              onPick={(d) => setF((x) => ({ ...x, driver_phone: d.phone ?? x.driver_phone, truck_plate: d.truck_plate ?? x.truck_plate }))} />
             <Field label="SĐT tài xế"><input type="tel" inputMode="tel" value={f.driver_phone} onChange={set('driver_phone')} /></Field>
             <Field label="Biển số xe"><input {...caps} value={f.truck_plate} onChange={set('truck_plate')} /></Field>
             <Field label="Biển số rơ moóc"><input {...caps} value={f.trailer_plate} onChange={set('trailer_plate')} /></Field>

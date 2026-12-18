@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { DateTimeInput } from './DateTimeInputs'
 import MasterInput from './MasterInput'
+import DriverInput from './DriverInput'
+import type { Driver } from '../lib/drivers'
 import { Dialog, ErrorBox, Field, Segmented } from './ui'
 // Gói 2C: the container shows only 2 boxes, Đóng hàng and Giao hàng, each with its last driver. "Đổi tài xế" edits
 // right in the box (the database still keeps the old trip as "Đã thay"); older trips are behind "Xem lịch sử".
@@ -36,9 +38,9 @@ export function AnchorTag({ c }: { c: BrotexContainer }) {
 const nowMinute = () => { const d = new Date(); d.setSeconds(0, 0); return d.toISOString() }
 
 /** Stage buttons, packing / delivery times and the dispatch trips of ONE Brotex container. */
-export default function BrotexPanel({ c, trips, canEdit, bookingSupplier, suppliers, onChanged }: {
+export default function BrotexPanel({ c, trips, canEdit, bookingSupplier, suppliers, drivers = [], onChanged }: {
   c: BrotexContainer; trips: UnitTrip[]; canEdit: boolean; bookingSupplier: string | null
-  suppliers: MasterItem[]; onChanged: (msg: string) => void
+  suppliers: MasterItem[]; drivers?: Driver[]; onChanged: (msg: string) => void
 }) {
   const [stageDlg, setStageDlg] = useState<{ stage: ContStage; edit?: boolean } | null>(null)
   const [cancelDlg, setCancelDlg] = useState<UnitTrip | null>(null)
@@ -93,7 +95,7 @@ export default function BrotexPanel({ c, trips, canEdit, bookingSupplier, suppli
 
       <div className="brx-boxes">
         {(['pack', 'deliver'] as const).map((p) => (
-          <TripBox key={p} c={c} purpose={p} trips={sorted.filter((t) => t.purpose === p)} canEdit={canEdit} suppliers={suppliers}
+          <TripBox key={p} c={c} purpose={p} trips={sorted.filter((t) => t.purpose === p)} canEdit={canEdit} suppliers={suppliers} drivers={drivers}
             defaultSupplier={sorted[0]?.supplier_name ?? bookingSupplier ?? ''}
             doneAt={p === 'pack' ? c.packed_at : c.delivered_at}
             onCancel={setCancelDlg} onChanged={onChanged} />
@@ -172,8 +174,8 @@ function StageDialog({ c, stage, edit, packDefault, deliverDefault, onClose, onD
 const TRIP_STATE_TEXT = { active: '', replaced: 'đã thay', cancelled: 'đã huỷ' } as const
 
 /** One box (Đóng hàng or Giao hàng): last driver, inline "Đổi tài xế" / "Điều xe", history behind a small button. */
-function TripBox({ c, purpose, trips, canEdit, suppliers, defaultSupplier, doneAt, onCancel, onChanged }: {
-  c: BrotexContainer; purpose: TripPurpose; trips: UnitTrip[]; canEdit: boolean; suppliers: MasterItem[]
+function TripBox({ c, purpose, trips, canEdit, suppliers, drivers, defaultSupplier, doneAt, onCancel, onChanged }: {
+  c: BrotexContainer; purpose: TripPurpose; trips: UnitTrip[]; canEdit: boolean; suppliers: MasterItem[]; drivers: Driver[]
   defaultSupplier: string; doneAt: string | null; onCancel: (t: UnitTrip) => void; onChanged: (msg: string) => void
 }) {
   const online = useOnline()
@@ -236,7 +238,9 @@ function TripBox({ c, purpose, trips, canEdit, suppliers, defaultSupplier, doneA
               </Field>
               <MasterInput label="Nhà vận tải" value={f.supplier_name} list={suppliers}
                 onChange={(v) => setF((x) => x && ({ ...x, supplier_name: v }))} />
-              <Field label="Tài xế"><input value={f.driver_name} onChange={set('driver_name')} /></Field>
+              <DriverInput value={f.driver_name} drivers={drivers} onChange={(v) => setF((x) => x && ({ ...x, driver_name: v }))}
+                onPick={(d) => setF((x) => x && ({ ...x, driver_phone: d.phone ?? x.driver_phone, truck_plate: d.truck_plate ?? x.truck_plate,
+                  supplier_name: d.supplier_name ?? x.supplier_name }))} />
               <Field label="SĐT tài xế"><input type="tel" inputMode="tel" value={f.driver_phone} onChange={set('driver_phone')} /></Field>
               <Field label="Biển số xe"><input {...caps} value={f.truck_plate} onChange={set('truck_plate')} /></Field>
               <Field label="Ghi chú" className="span-all"><textarea rows={2} value={f.notes} onChange={set('notes')} /></Field>

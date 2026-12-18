@@ -31,6 +31,11 @@ echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
 echo "$OUT" | grep -q "ALL GOI 2A DATABASE TESTS PASSED" || { echo "Gói 2A database test FAILED"; exit 1; }
 
 fresh la_dbtest
+OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/goi2d_test.sql | $PSQL -d la_dbtest 2>&1 || true)
+echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
+echo "$OUT" | grep -q "ALL GOI 2D DATABASE TESTS PASSED" || { echo "Gói 2D database test FAILED"; exit 1; }
+
+fresh la_dbtest
 cat tests/supabase_stub.sql migrations/20261217000001_foundation.sql migrations/20261217000002_booking_save.sql \
   tests/roundtrip_seed.sql | $PSQL -d la_dbtest
 snap() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
@@ -213,6 +218,17 @@ $PSQL -d la_dbtest -f rollback/20261219000007_booking_deadlines_reminders_down.s
 $PSQL -d la_dbtest -f migrations/20261219000007_booking_deadlines_reminders.sql >/dev/null
 [ "$(snap7)" = "$D7" ] || { echo "0007 re-apply changed data"; exit 1; }
 echo "✓ 0007 on existing data: data + grants untouched, Gói 2A test passes, rollback restores data, grants and 0003 functions exactly; re-apply OK"
+
+# ===== Gói 2D (migration 0008: driver list) =====
+D8=$(snap7); ACL8=$(acl)
+$PSQL -d la_dbtest -f migrations/20261219000008_drivers.sql >/dev/null
+[ "$(snap7)" = "$D8" ] || { echo "0008 changed existing data"; exit 1; }
+[ "$(acl | tr ';' '\n' | grep -v 'drivers' | paste -sd';')" = "$ACL8" ] || { echo "0008 changed grants of existing tables"; exit 1; }
+$PSQL -d la_dbtest -f tests/goi2d_test.sql | grep -q "ALL GOI 2D DATABASE TESTS PASSED" || { echo "Gói 2D test failed on existing data"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261219000008_drivers_down.sql >/dev/null
+[ "$(snap7)" = "$D8" ] && [ "$(acl)" = "$ACL8" ] || { echo "0008 rollback changed data or grants"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261219000008_drivers.sql >/dev/null
+echo "✓ 0008 on existing data: data + grants of existing tables untouched, Gói 2D test passes, rollback + re-apply OK"
 
 # Brotex DEV acceptance scripts (brotex_1 snapshot -> 0005 -> brotex_2 verify -> rollback -> verify -> re-apply -> verify x2):
 # no FAIL anywhere, the business/RLS part (D) ran, its test data left nothing behind, and sabotage is caught.
