@@ -28,6 +28,12 @@
 - Đã xoá BrotexExportDialog.tsx, brotexExcel.ts (+test), bookingIdsWithStage, loadBrotexExport.
 - Kiểm tra: build, lint (0 lỗi), vitest, run_db_tests.sh, toàn bộ e2e (smoke, polish, phase1-final, responsive, reminders, acceptance-2a, brotex 19 bước) PASS. e2e/brotex.mjs đã thêm vào npm run test:e2e.
 
+### Gói 2 – tiến độ (phiên Pro)
+- B XONG: Tổng quan 3 khối (src/pages/Dashboard.tsx): Việc gấp = nhắc quá hạn + hôm nay của tôi, chỉ 4 loại (MAIN_KINDS trong src/lib/reminders.ts), đỏ khi quá hạn, gộp "Cần chú ý"; Xe chạy hôm nay và ngày mai (loadDispatch 2 ngày, viền đỏ + "Chưa có tài xế"); Cont đang neo (loadAnchoredContainers, chỉ hiện khi có). Giữ 3 ô: Nhắc việc quá hạn, Nhắc việc hôm nay, Sắp tới (7 ngày). Bỏ "Cập nhật gần đây".
+- C XONG: thẻ cont Brotex (src/components/BrotexContainer.tsx, TripBox): 2 ô Đóng hàng / Giao hàng, tài xế sau cùng; "Điều xe …" / "Đổi tài xế" sửa ngay trong ô (database vẫn dùng add_trip / replace_trip, lần cũ "Đã thay"); "Huỷ chuyến" có lý do; lịch sử sau nút "Xem lịch sử". Bỏ số lần, nhãn trạng thái lần điều xe. Không cần migration.
+- e2e/brotex.mjs cập nhật theo giao diện mới (20 bước PASS).
+- A, D: đang làm (xem dưới).
+
 ### Gói 2 – chưa làm (Dang đã duyệt cả A, B, C, D)
 Xem mục "Gói 2" trong docs/GOI-1-VA-GOI-2.md. A và D cần migration (DEV, Dang dán SQL). Làm sau Gói 1.
 

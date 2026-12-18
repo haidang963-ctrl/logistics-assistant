@@ -617,3 +617,14 @@ body.kb-open .fab { display: none; }
 li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .day-tag { font-size: var(--fs-xs); font-weight: 600; color: var(--blue); background: var(--blue-50); border-radius: 4px; padding: 1px 6px; }
 .tag.warn-tag { color: var(--warning); background: var(--warning-bg); }
+
+/* Gói 2C: Brotex container – 2 boxes Đóng hàng / Giao hàng */
+.brx-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-2); }
+.brx-box { min-width: 0; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); display: grid; gap: 4px; align-content: start; }
+.brx-box-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px var(--sp-2); }
+.brx-box-form .form-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-2); }
+.brx-history-btn { padding-left: 0; font-size: var(--fs-xs); }
+@media (max-width: 760px) {
+  .brx-boxes { grid-template-columns: 1fr; }
+  .brx-box-form .form-grid { grid-template-columns: 1fr; }
+}
