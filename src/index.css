@@ -611,3 +611,9 @@ body.kb-open .fab { display: none; }
 @media (max-width: 760px) {
   .brx-trip-actions .btn { flex: 1; }
 }
+
+/* Gói 2B: Tổng quan */
+.r-dash.is-overdue { box-shadow: inset 3px 0 0 #dc2626; background: #fffafa; }
+li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
+.day-tag { font-size: var(--fs-xs); font-weight: 600; color: var(--blue); background: var(--blue-50); border-radius: 4px; padding: 1px 6px; }
+.tag.warn-tag { color: var(--warning); background: var(--warning-bg); }

@@ -153,3 +153,14 @@ export async function loadBrotexForBookings(bookingIds: string[]): Promise<{ con
   }
   return { containers, trips }
 }
+
+/** Tổng quan "Cont đang neo": packed, not delivered yet, longest anchor first. Days come from the database. */
+export async function loadAnchoredContainers(orgId: string): Promise<BrotexContainer[]> {
+  const { data, error } = await supabase.from('brotex_containers_v').select('*').eq('org_id', orgId)
+    .eq('anchor_provisional', true).order('anchor_days', { ascending: false }).order('packed_at').limit(200)
+  if (error) {
+    if (notMigrated(error)) return []
+    throw error
+  }
+  return data ?? []
+}

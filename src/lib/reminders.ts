@@ -16,6 +16,8 @@ export const KIND_LABEL: Record<ReminderKind, string> = {
   other: 'Nhắc việc khác',
 }
 export const KINDS = Object.keys(KIND_LABEL) as ReminderKind[]
+/** Gói 2A: the only kinds offered for new reminders and shown in "Việc gấp". Old reminders of other kinds stay. */
+export const MAIN_KINDS: ReminderKind[] = ['book_truck', 'cutoff', 'empty_return', 'free_time']
 /** Short badge text for lists */
 export const KIND_SHORT: Record<ReminderKind, string> = {
   book_truck: 'Đặt xe', confirm_supplier: 'Xác nhận NVT', cutoff: 'Cut-off', stuffing: 'Đóng hàng',
