@@ -171,6 +171,24 @@ $PSQL -d la_dbtest -f migrations/20261218000005_brotex.sql >/dev/null
 [ "$(snap5)" = "$D5" ] || { echo "0005 re-apply changed data"; exit 1; }
 echo "✓ 0005 on existing Phase 1 + 2A data: data untouched, old grants untouched, no anon/PUBLIC/DELETE on new objects, 2A checks PASS; Brotex test passes; rollback restores grants + data exactly; re-apply OK"
 
+# ===== Gói 1 (migration 0006: packing_area + inspection) =====
+snap6() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
+  select to_jsonb(b)::text t from bookings b
+  union all select (to_jsonb(u) - array['packing_area','inspection'])::text from booking_units u
+  union all select to_jsonb(a)::text from audit_logs a) x"; }
+D6=$(snap6); ACL6=$(acl)
+$PSQL -d la_dbtest -f migrations/20261219000006_unit_packing_area_inspection.sql >/dev/null
+[ "$(snap6)" = "$D6" ] || { echo "0006 changed existing data"; exit 1; }
+$PSQL -At -d la_dbtest -c "select count(*) from booking_units where inspection or packing_area is not null" | grep -qx 0 || { echo "0006 defaults wrong"; exit 1; }
+$PSQL -d la_dbtest -c "update booking_units set packing_area = repeat('x', 101) where false" >/dev/null
+$PSQL -d la_dbtest -c "do \$\$ begin update booking_units set packing_area = repeat('x', 101); raise exception 'no-check'; exception when check_violation then null; end \$\$" >/dev/null \
+  || { echo "0006 length check missing"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261219000006_unit_packing_area_inspection_down.sql >/dev/null
+[ "$(snap6)" = "$D6" ] && [ "$(acl)" = "$ACL6" ] || { echo "0006 rollback changed data or grants"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261219000006_unit_packing_area_inspection.sql >/dev/null
+[ "$(snap6)" = "$D6" ] || { echo "0006 re-apply changed data"; exit 1; }
+echo "✓ 0006 on existing data: data + grants untouched, defaults empty/false, length check, rollback + re-apply OK"
+
 # Brotex DEV acceptance scripts (brotex_1 snapshot -> 0005 -> brotex_2 verify -> rollback -> verify -> re-apply -> verify x2):
 # no FAIL anywhere, the business/RLS part (D) ran, its test data left nothing behind, and sabotage is caught.
 # a database without Phase 2A (wrong project) is refused
