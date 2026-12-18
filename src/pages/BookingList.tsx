@@ -13,6 +13,7 @@ import { errorText } from '../lib/supabase'
 import { fmtDate, fmtDateTime } from '../lib/time'
 import { STAGES, STAGE_LABEL, loadAnchors, orgHasBrotex, type BookingAnchor } from '../lib/brotex'
 import BrotexExportDialog from '../components/BrotexExportDialog'
+import { exportBookingExcel } from '../lib/bookingExcel'
 import type { ContStage } from '../lib/database.types'
 
 export default function BookingList() {
@@ -36,6 +37,8 @@ export default function BookingList() {
   const [hasBrx, setHasBrx] = useState(false)
   const [anchors, setAnchors] = useState<Map<string, BookingAnchor>>(new Map())
   const [exportOpen, setExportOpen] = useState(false)
+  const [xlsBusy, setXlsBusy] = useState(false)
+  const [xlsNote, setXlsNote] = useState('')
   const key = params.toString()
 
   // Brotex filter, column and Excel button only exist for organizations with a Brotex customer
@@ -99,10 +102,25 @@ export default function BookingList() {
   }
   const hasFilter = Boolean(filter.search || filter.status || filter.transportType || filter.from || filter.to || filter.brotexStage)
 
+  async function exportExcel() {
+    setXlsBusy(true); setXlsNote(''); setError('')
+    try {
+      const r = await exportBookingExcel(org.orgId, filter)
+      setXlsNote(`Đã xuất ${r.bookings} booking, ${r.units} xe/cont`)
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setXlsBusy(false)
+    }
+  }
+
   return (
     <section>
       <PageHeader title="Booking" subtitle="Tạo, tìm và cập nhật booking"
         actions={<>
+          <button className="btn" disabled={xlsBusy} onClick={exportExcel} title="Xuất danh sách booking đang lọc ra Excel (nội bộ, không có giá)">
+            <Icon name="download" size={16} /> {xlsBusy ? 'Đang xuất…' : 'Xuất Excel'}
+          </button>
           {hasBrx && <button className="btn" onClick={() => setExportOpen(true)}><Icon name="download" size={16} /> Xuất Excel Brotex</button>}
           {org.canEdit && <Link to="/bookings/new" className="btn btn-primary"><Icon name="plus" /> Booking mới</Link>}
         </>} />
@@ -125,7 +143,7 @@ export default function BookingList() {
           </select>
           {hasBrx && (
             <select aria-label="Brotex: trạng thái container" value={filter.brotexStage} onChange={(e) => setParam('bstage', e.target.value)}>
-              <option value="">Brotex: trạng thái container</option>
+              <option value="">All booking</option>
               {STAGES.map((s) => <option key={s} value={s}>Brotex: {STAGE_LABEL[s]}</option>)}
             </select>
           )}
@@ -134,8 +152,8 @@ export default function BookingList() {
             <span className="muted">–</span>
             <DateInput aria-label="Vận chuyển đến ngày" value={filter.to ?? ''} onChange={(v) => setParam('to', v)} />
           </div>
-          {hasFilter && <button className="btn btn-ghost" onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Xoá lọc</button>}
-          <span className="count">{loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} booking`}</span>
+          <button className="btn" disabled={!hasFilter} onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Xoá lọc</button>
+          <span className="count">{loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} booking`}{xlsNote && ` · ${xlsNote}`}</span>
         </div>
 
         {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
