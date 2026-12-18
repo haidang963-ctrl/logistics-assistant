@@ -3,6 +3,8 @@ import type { AuditLogRow, BookingRow, BookingStatus, BookingUnitRow, Json, Tran
 import { CLOSED_STATUSES } from './labels'
 import { vnDayStart, addDays } from './time'
 import type { MasterKind } from './master'
+import type { ContStage } from './database.types'
+import { bookingIdsWithStage } from './brotex'
 
 export type Booking = BookingRow
 export type BookingUnit = BookingUnitRow
@@ -13,6 +15,8 @@ export interface BookingFilter {
   transportType?: TransportType | ''
   from?: string // Vietnam date, transport date
   to?: string
+  /** Brotex: bookings having at least one container in this stage */
+  brotexStage?: ContStage | ''
 }
 
 export const PAGE_SIZE = 200
@@ -46,6 +50,11 @@ export async function listBookings(orgId: string, f: BookingFilter, page = 0): P
   if (f.status === 'open') q = q.not('status', 'in', `(${CLOSED_STATUSES.map((x) => `"${x}"`).join(',')})`)
   else if (f.status) q = q.eq('status', f.status)
   if (f.transportType) q = q.eq('transport_type', f.transportType)
+  if (f.brotexStage) {
+    const ids = await bookingIdsWithStage(orgId, f.brotexStage)
+    if (!ids.length) return { rows: [], more: false }
+    q = q.in('id', ids)
+  }
   if (f.from) q = q.gte('transport_at', vnDayStart(f.from))
   if (f.to) q = q.lt('transport_at', vnDayStart(addDays(f.to, 1)))
 

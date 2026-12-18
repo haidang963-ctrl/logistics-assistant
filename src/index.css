@@ -588,3 +588,26 @@ body.kb-open .fab { display: none; }
 .more-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 12px var(--sp-4); flex-wrap: wrap; }
 @media (max-width: 760px) { .more-row .btn { flex: 1; } }
 .rb-nodeadline { background: #fef3c7; color: #92400e; }
+
+/* =========================================================================
+   Brotex containers (booking detail, only for Brotex domestic bookings)
+   ========================================================================= */
+.brx { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px dashed var(--line); display: grid; gap: var(--sp-2); }
+.brx-stages .segmented { display: flex; flex-wrap: wrap; max-width: 100%; }
+.brx-stages .segmented button { flex: 1 1 auto; }
+.brx-stage-select select { margin-top: 4px; }
+.brx-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-4); font-size: var(--fs-sm); }
+.brx-anchor { font-size: var(--fs-xs); font-weight: 700; color: var(--navy); background: #e8eef4; border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+.brx-anchor.provisional { color: var(--warning); background: var(--warning-bg); }
+.brx-trips-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-1); font-size: var(--fs-sm); }
+.brx-trips { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.brx-trip { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); }
+.brx-trip.is-old { opacity: .6; background: var(--hover); }
+.brx-trip .li-title { font-size: var(--fs-sm); }
+.brx-trip-line { margin-top: 2px; overflow-wrap: anywhere; }
+.brx-trip-actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
+.brx-head-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.brx-col { white-space: nowrap; }
+@media (max-width: 760px) {
+  .brx-trip-actions .btn { flex: 1; }
+}

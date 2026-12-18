@@ -31,6 +31,9 @@ export type PartyRow = MasterRow & {
   address: string | null
   tax_code: string | null
 }
+/** Business flow of a customer (migration 0005). Only BROTEX KCN Phước Đông uses brotex_cotton. */
+export type CustomerFlow = 'standard' | 'brotex_cotton'
+export type CustomerRow = PartyRow & { flow: CustomerFlow }
 export type LocationRow = MasterRow & {
   address: string | null
 }
@@ -75,6 +78,54 @@ export type BookingUnitRow = Audit & {
   delivery_at: string | null
   status: BookingStatus
   notes: string | null
+  // Brotex only (0005): container stage + real packing / delivery times. Empty for every other customer.
+  cont_stage: ContStage | null
+  packed_at: string | null
+  delivered_at: string | null
+}
+
+export type ContStage = 'waiting_pack' | 'packed' | 'waiting_co' | 'waiting_delivery' | 'delivered'
+export type TripPurpose = 'pack' | 'deliver'
+export type TripState = 'active' | 'replaced' | 'cancelled'
+
+/** Lần điều xe of one Brotex container (0005). Never deleted; replaced / cancelled rows are frozen. */
+export type UnitTripRow = Audit & {
+  id: string
+  org_id: string
+  unit_id: string
+  booking_id: string
+  trip_no: number
+  purpose: TripPurpose
+  trip_at: string
+  supplier_id: string | null
+  supplier_name: string | null
+  driver_name: string | null
+  driver_phone: string | null
+  truck_plate: string | null
+  notes: string | null
+  state: TripState
+  replaced_by: string | null
+}
+
+/** One row per Brotex container. Anchor days are computed by the database in Asia/Ho_Chi_Minh. */
+export type BrotexContainerRow = {
+  unit_id: string
+  org_id: string
+  booking_id: string
+  booking_code: string
+  booking_date: string
+  customer_name: string
+  seq: number
+  container_no: string | null
+  seal_no: string | null
+  vehicle_type: string | null
+  stage: ContStage
+  packed_at: string | null
+  delivered_at: string | null
+  anchor_days: number | null
+  anchor_provisional: boolean
+  trip_count: number
+  version: number
 }
 
 export type AuditLogRow = {
@@ -178,7 +229,12 @@ export type Database = {
           },
         ]
       }
-      customers: { Row: PartyRow; Insert: PartyInsert; Update: Partial<PartyInsert>; Relationships: [OrgFk<'customers'>] }
+      customers: {
+        Row: CustomerRow
+        Insert: PartyInsert & { flow?: CustomerFlow }
+        Update: Partial<PartyInsert & { flow: CustomerFlow }>
+        Relationships: [OrgFk<'customers'>]
+      }
       suppliers: { Row: PartyRow; Insert: PartyInsert; Update: Partial<PartyInsert>; Relationships: [OrgFk<'suppliers'>] }
       locations: {
         Row: LocationRow
@@ -225,6 +281,16 @@ export type Database = {
           { foreignKeyName: 'reminders_customer_id_fkey'; columns: ['customer_id']; isOneToOne: false; referencedRelation: 'customers'; referencedColumns: ['id'] },
         ]
       }
+      unit_trips: {
+        Row: UnitTripRow
+        Insert: never
+        Update: { notes?: string | null; trip_at?: string }
+        Relationships: [
+          OrgFk<'unit_trips'>,
+          { foreignKeyName: 'unit_trips_unit_id_fkey'; columns: ['unit_id']; isOneToOne: false; referencedRelation: 'booking_units'; referencedColumns: ['id'] },
+          { foreignKeyName: 'unit_trips_booking_id_fkey'; columns: ['booking_id']; isOneToOne: false; referencedRelation: 'bookings'; referencedColumns: ['id'] },
+        ]
+      }
       notifications: {
         Row: NotificationRow
         Insert: never
@@ -232,7 +298,9 @@ export type Database = {
         Relationships: [OrgFk<'notifications'>]
       }
     }
-    Views: { [_ in never]: never }
+    Views: {
+      brotex_containers_v: { Row: BrotexContainerRow; Relationships: [] }
+    }
     Functions: {
       save_booking: {
         Args: { p_org: string; p_booking: Json; p_units?: Json; p_new_master?: Json }
@@ -240,6 +308,21 @@ export type Database = {
       }
       check_my_reminders: { Args: { p_org: string }; Returns: Json }
       snooze_reminder: { Args: { p_id: string; p_version: number; p_until: string }; Returns: ReminderRow }
+      set_unit_stage: {
+        Args: { p_unit: string; p_version: number; p_stage: ContStage; p_packed_at?: string | null; p_delivered_at?: string | null }
+        Returns: Json
+      }
+      add_trip: {
+        Args: { p_unit: string; p_purpose: TripPurpose; p_trip_at: string; p_supplier_name: string | null; p_driver_name: string | null
+          p_driver_phone: string | null; p_truck_plate: string | null; p_notes?: string | null }
+        Returns: Json
+      }
+      replace_trip: {
+        Args: { p_trip: string; p_version: number; p_supplier_name: string | null; p_driver_name: string | null
+          p_driver_phone: string | null; p_truck_plate: string | null; p_trip_at?: string | null; p_notes?: string | null }
+        Returns: Json
+      }
+      cancel_trip: { Args: { p_trip: string; p_version: number; p_reason?: string | null }; Returns: Json }
       set_reminder_status: { Args: { p_id: string; p_version: number; p_status: ReminderStatus; p_reason?: string | null }; Returns: ReminderRow }
     }
     Enums: { [_ in never]: never }

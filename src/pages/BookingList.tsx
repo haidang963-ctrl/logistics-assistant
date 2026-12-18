@@ -11,6 +11,9 @@ import type { BookingStatus, TransportType } from '../lib/database.types'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
 import { errorText } from '../lib/supabase'
 import { fmtDate, fmtDateTime } from '../lib/time'
+import { STAGES, STAGE_LABEL, loadAnchors, orgHasBrotex, type BookingAnchor } from '../lib/brotex'
+import BrotexExportDialog from '../components/BrotexExportDialog'
+import type { ContStage } from '../lib/database.types'
 
 export default function BookingList() {
   const org = useOrg()
@@ -22,6 +25,7 @@ export default function BookingList() {
     transportType: (params.get('type') ?? '') as TransportType | '',
     from: params.get('from') ?? '',
     to: params.get('to') ?? '',
+    brotexStage: (params.get('bstage') ?? '') as ContStage | '',
   }
   const [search, setSearch] = useState(filter.search ?? '')
   const [rows, setRows] = useState<BookingListRow[]>([])
@@ -29,7 +33,21 @@ export default function BookingList() {
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [hasBrx, setHasBrx] = useState(false)
+  const [anchors, setAnchors] = useState<Map<string, BookingAnchor>>(new Map())
+  const [exportOpen, setExportOpen] = useState(false)
   const key = params.toString()
+
+  // Brotex filter, column and Excel button only exist for organizations with a Brotex customer
+  useEffect(() => {
+    orgHasBrotex(org.orgId).then(setHasBrx).catch(() => setHasBrx(false))
+  }, [org.orgId])
+  useEffect(() => {
+    if (!hasBrx || !rows.length) return setAnchors(new Map())
+    let cancelled = false
+    loadAnchors(org.orgId, rows.map((r) => r.id)).then((m) => !cancelled && setAnchors(m)).catch(() => {})
+    return () => { cancelled = true }
+  }, [hasBrx, rows, org.orgId])
 
   // Debounce the search box into the URL
   useEffect(() => {
@@ -79,12 +97,15 @@ export default function BookingList() {
       return n
     }, { replace: true })
   }
-  const hasFilter = Boolean(filter.search || filter.status || filter.transportType || filter.from || filter.to)
+  const hasFilter = Boolean(filter.search || filter.status || filter.transportType || filter.from || filter.to || filter.brotexStage)
 
   return (
     <section>
       <PageHeader title="Booking" subtitle="Tạo, tìm và cập nhật booking"
-        actions={org.canEdit && <Link to="/bookings/new" className="btn btn-primary"><Icon name="plus" /> Booking mới</Link>} />
+        actions={<>
+          {hasBrx && <button className="btn" onClick={() => setExportOpen(true)}><Icon name="download" size={16} /> Xuất Excel Brotex</button>}
+          {org.canEdit && <Link to="/bookings/new" className="btn btn-primary"><Icon name="plus" /> Booking mới</Link>}
+        </>} />
 
       <div className="card flush">
         <div className="toolbar">
@@ -102,6 +123,12 @@ export default function BookingList() {
             <option value="">Loại vận chuyển</option>
             {TRANSPORT_TYPES.map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
           </select>
+          {hasBrx && (
+            <select aria-label="Brotex: trạng thái container" value={filter.brotexStage} onChange={(e) => setParam('bstage', e.target.value)}>
+              <option value="">Brotex: trạng thái container</option>
+              {STAGES.map((s) => <option key={s} value={s}>Brotex: {STAGE_LABEL[s]}</option>)}
+            </select>
+          )}
           <div className="range" title="Lọc theo ngày vận chuyển">
             <DateInput aria-label="Vận chuyển từ ngày" value={filter.from ?? ''} onChange={(v) => setParam('from', v)} />
             <span className="muted">–</span>
@@ -126,7 +153,7 @@ export default function BookingList() {
                 <thead>
                   <tr>
                     <th>Mã booking</th><th>Khách hàng</th><th>Tuyến</th><th>Vận chuyển</th>
-                    <th>Xe / Cont</th><th>Nhà vận tải</th><th>Trạng thái</th>
+                    <th>Xe / Cont</th><th>Nhà vận tải</th>{hasBrx && <th className="brx-col">Neo nhiều nhất</th>}<th>Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -139,6 +166,7 @@ export default function BookingList() {
                       <td className="tight mono">{fmtDateTime(b.transport_at) || <span className="muted">—</span>}</td>
                       <td className="cell-2 tight">{b.unit_count} × {b.vehicle_type || 'xe'}<UnitProgressLine b={b} /></td>
                       <td>{b.supplier_name || <span className="muted">—</span>}</td>
+                      {hasBrx && <td className="brx-col mono" data-testid="max-anchor">{anchorCell(anchors.get(b.id)) || <span className="muted">—</span>}</td>}
                       <td><StatusBadge status={b.status as BookingStatus} /></td>
                     </tr>
                   ))}
@@ -156,6 +184,7 @@ export default function BookingList() {
                     <div className="li-line"><Icon name="clock" size={14} />
                       <span>{fmtDateTime(b.transport_at) || 'Chưa có giờ'} · {b.unit_count} × {b.vehicle_type || 'xe'}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
                     <UnitProgressLine b={b} mobile />
+                    {anchorCell(anchors.get(b.id)) && <div className="li-line small" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</div>}
                   </Link>
                 </li>
               ))}
@@ -164,8 +193,15 @@ export default function BookingList() {
           </>
         )}
       </div>
+      {exportOpen && <BrotexExportDialog onClose={() => setExportOpen(false)} />}
     </section>
   )
+}
+
+/** Largest anchor days among the booking's Brotex containers (computed by the database) */
+function anchorCell(a: BookingAnchor | undefined): string {
+  if (!a || a.days == null) return ''
+  return `${a.days} ngày${a.provisional ? ' (tạm tính)' : ''}`
 }
 
 /** "2/3 xe đã giao", highlighted when the booking status does not match its units */
