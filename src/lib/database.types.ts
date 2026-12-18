@@ -82,6 +82,9 @@ export type BookingUnitRow = Audit & {
   cont_stage: ContStage | null
   packed_at: string | null
   delivered_at: string | null
+  // Gói 1 (0006): khu vực đóng hàng (Brotex, free text) + kiểm hoá. Absent before migration 0006.
+  packing_area?: string | null
+  inspection?: boolean
 }
 
 export type ContStage = 'waiting_pack' | 'packed' | 'waiting_co' | 'waiting_delivery' | 'delivered'

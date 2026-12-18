@@ -1,5 +1,5 @@
-// Brotex e2e: container stages, dispatch trips (add / change driver / cancel), anchor days, list filter + column,
-// internal Excel export. Real app in Chrome with the browser set to US / Japan time and English locale,
+// Brotex e2e: container stages, dispatch trips (add / change driver / cancel), anchor days, Gói 1 (packing area +
+// inspection, list filters, one-sheet booking Excel). Real app in Chrome with the browser set to US / Japan time and English locale,
 // against local PostgreSQL + PostgREST with migration 0005. All data is "[TEST]" and only in the local test DB.
 // Usage: node e2e/brotex.mjs
 import { chromium } from 'playwright'
@@ -262,52 +262,117 @@ const [nAfter] = await api(`/booking_units?booking_id=eq.${normal.id}`)
 if (JSON.stringify(nAfter) !== normalBefore) fail('normal unit changed')
 ok('booking khách thường: giao diện như cũ, không có phần Brotex; đặt trạng thái container qua API bị chặn; dữ liệu không đổi')
 
-// ---------- 3. Booking list: Brotex filter + "Neo nhiều nhất"
+// ---------- 3. Gói 1: Khu vực đóng hàng + Kiểm hoá on the container screen
+await p.goto(`${BASE}/bookings/${brx.id}`)
+await card(p, `BRXU${uniq}1`).getByRole('button', { name: 'Cập nhật xe 1' }).click()
+d = dialog(p)
+await d.getByLabel('Khu vực đóng hàng').fill('[TEST] Kho 3, cửa 2')
+await d.getByLabel(/Kiểm hoá/).check()
+await save(p)
+await card(p, `BRXU${uniq}1`).getByText('[TEST] Kho 3, cửa 2').waitFor()
+await card(p, `BRXU${uniq}1`).getByTestId('inspection-tag').waitFor()
+const [u1db] = await api(`/booking_units?id=eq.${units[0].id}&select=packing_area,inspection`)
+if (u1db.packing_area !== '[TEST] Kho 3, cửa 2' || u1db.inspection !== true) fail(`unit 1 db ${JSON.stringify(u1db)}`)
+await p.locator('table.history').getByText('Khu vực đóng hàng').first().waitFor()
+await p.locator('table.history').getByText('Kiểm hoá').first().waitFor()
+// Open + save without changes: nothing written
+const auditBefore = (await api(`/audit_logs?booking_id=eq.${brx.id}&select=id`)).length
+await card(p, `BRXU${uniq}1`).getByRole('button', { name: 'Cập nhật xe 1' }).click()
+await save(p)
+if ((await api(`/audit_logs?booking_id=eq.${brx.id}&select=id`)).length !== auditBefore) fail('unchanged quick edit wrote history')
+// Normal booking: Kiểm hoá yes, Khu vực đóng hàng no
+await p.goto(`${BASE}/bookings/${normal.id}`)
+await p.getByRole('button', { name: 'Cập nhật xe 1' }).click()
+d = dialog(p)
+if (await d.getByLabel('Khu vực đóng hàng').count()) fail('normal booking must not show Khu vực đóng hàng')
+await d.getByLabel(/Kiểm hoá/).check()
+await save(p)
+await p.getByTestId('inspection-tag').waitFor()
+ok('màn hình cont: "Khu vực đóng hàng" (chỉ cont Brotex) + "Kiểm hoá" (mọi booking) lưu vào database, có lịch sử, mở-lưu không đổi thì không ghi')
+
+// ---------- 4. Booking list: new filters + "Neo nhiều nhất"
+// Test master data for the dropdowns; cont 2 packing trip moved to another supplier (Đổi tài xế/xe), normal unit gets its own type
+const packSupplier = `[TEST] NVT ĐÓNG ${uniq}`, unitType = `[TEST] 20GP ${uniq}`
+sql(`insert into public.suppliers (org_id, name) values ('${org}', '${packSupplier}'), ('${org}', '[TEST] NVT ${uniq}');
+     insert into public.vehicle_types (org_id, name) values ('${org}', '${unitType}'), ('${org}', '[TEST] 40HC ${uniq}');
+     update public.booking_units set vehicle_type = '${unitType}' where id = '${nUnit.id}';`)
+const [packTrip] = await api(`/unit_trips?unit_id=eq.${units[1].id}&purpose=eq.pack&state=eq.active`)
+await rpc('replace_trip', { p_trip: packTrip.id, p_version: packTrip.version, p_supplier_name: packSupplier, p_driver_name: '[TEST] Tài xế H',
+  p_driver_phone: '0909000111', p_truck_plate: '51C-99999', p_trip_at: packTrip.trip_at, p_notes: null })
 await p.goto(`${BASE}/bookings?q=${uniq}`)
 await p.getByRole('columnheader', { name: 'Neo nhiều nhất' }).waitFor()
 const row = p.locator('tr', { hasText: brx.booking_code })
+const nrow = p.locator('tr', { hasText: normal.booking_code })
 await row.getByTestId('max-anchor').getByText('2 ngày').waitFor()
-if ((await p.locator('tr', { hasText: normal.booking_code }).getByTestId('max-anchor').innerText()) !== '—') fail('normal booking anchor cell')
-await p.getByLabel('Brotex: trạng thái container').selectOption('delivered')
-await p.locator('tr', { hasText: normal.booking_code }).waitFor({ state: 'detached' })
-await row.waitFor()
-await p.getByLabel('Brotex: trạng thái container').selectOption('waiting_co')
+if ((await nrow.getByTestId('max-anchor').innerText()) !== '—') fail('normal booking anchor cell')
+if (await p.getByRole('button', { name: 'Xuất Excel Brotex' }).count()) fail('"Xuất Excel Brotex" must be gone')
+if (await p.getByLabel('Brotex: trạng thái container').count()) fail('Brotex stage filter must be gone')
+const labels = await p.locator('.toolbar > select').evaluateAll((s) => s.map((x) => x.getAttribute('aria-label')))
+if (labels.join('|') !== 'Trạng thái|Loại vận chuyển|Khách hàng|Loại xe/cont|Nhà vận tải|Neo') fail(`filters ${labels}`)
+if ((await p.locator('.toolbar > *').last().innerText()) !== 'Xoá lọc') fail('Xoá lọc should be last')
+const only = async (label, value, yes, no) => {
+  await p.getByLabel(label, { exact: true }).selectOption(value)
+  await no.waitFor({ state: 'detached' })
+  await yes.waitFor()
+  await p.getByLabel(label, { exact: true }).selectOption('')
+  await row.waitFor(); await nrow.waitFor()
+}
+await only('Neo', 'yes', row, nrow)
+await only('Neo', 'no', nrow, row)
+await only('Khách hàng', brxName, row, nrow)
+await only('Khách hàng', normalName, nrow, row)
+await only('Loại xe/cont', unitType, nrow, row) // type only on the vehicle, not on the booking
+await only('Nhà vận tải', packSupplier, row, nrow) // supplier only on a Brotex packing trip
+await p.getByLabel('Nhà vận tải', { exact: true }).selectOption(`[TEST] NVT ${uniq}`)
+await row.waitFor(); await nrow.waitFor()
+await p.getByLabel('Loại xe/cont', { exact: true }).selectOption(`[TEST] 40HC ${uniq}`)
 await p.getByText('Không có booking khớp bộ lọc').waitFor()
-ok('danh sách booking: cột "Neo nhiều nhất" = 2 ngày, bộ lọc "Brotex: Đã giao hàng" chỉ còn booking Brotex, "Đang neo chờ CO" trống')
-await p.getByLabel('Brotex: trạng thái container').selectOption('')
+await p.getByRole('button', { name: 'Xoá lọc' }).click()
+await p.getByLabel('Tìm kiếm').fill(uniq)
+await p.waitForURL(new RegExp(`q=${uniq}`))
+await p.locator('.count', { hasText: /^2 booking/ }).waitFor()
+ok('danh sách: bỏ "Xuất Excel Brotex" + lọc Brotex; lọc Khách hàng, Loại xe/cont (cả loại của từng xe), Nhà vận tải (cả NVT lần đóng Brotex), Neo có/không; kết hợp lọc; Xoá lọc ở cuối')
 
-// ---------- 4. Excel
-await p.getByRole('button', { name: 'Xuất Excel Brotex' }).click()
-d = dialog(p)
-p.on('console', (m) => m.type() === 'error' && console.log('console:', m.text()))
-const [download] = await Promise.all([p.waitForEvent('download'), d.getByRole('button', { name: 'Xuất Excel' }).click()]).catch(async (e) => {
-  console.log('dialog text:', await d.innerText().catch(() => '(none)'))
-  throw e
-})
+// ---------- 5. Excel: one sheet, one row per trip
+await p.getByLabel('Khách hàng', { exact: true }).selectOption(brxName)
+await nrow.waitFor({ state: 'detached' })
+await p.getByLabel('Khách hàng', { exact: true }).selectOption('')
+await nrow.waitFor()
+const [download] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Xuất Excel', exact: true }).click()])
 const file = `/tmp/${download.suggestedFilename()}`
 await download.saveAs(file)
-if (!/^BROTEX_NOI-BO_/.test(download.suggestedFilename())) fail(`file name ${download.suggestedFilename()}`)
+if (!/^BOOKING_NOI-BO_xuat-/.test(download.suggestedFilename())) fail(`file name ${download.suggestedFilename()}`)
 const wb = new ExcelJS.Workbook()
 await wb.xlsx.readFile(file)
-const names = wb.worksheets.map((w) => w.name)
-if (names.join('|') !== 'Tổng hợp container|Lịch sử điều xe') fail(`sheets ${names}`)
-const rowsOf = (ws) => { const out = []; ws.eachRow((r) => out.push(r.values.slice(1))); return out }
-const s1 = rowsOf(wb.worksheets[0]), s2 = rowsOf(wb.worksheets[1])
-const monthStart = `${today.slice(0, 8)}01`
-const expC = await api(`/brotex_containers_v?booking_date=gte.${monthStart}&booking_date=lte.${today}&select=unit_id`)
-const expT = await api(`/unit_trips?unit_id=in.(${expC.map((x) => x.unit_id).join(',')})&select=id`)
-if (s1.length - 1 !== expC.length || s2.length - 1 !== expT.length) fail(`Excel rows ${s1.length - 1}/${s2.length - 1} vs ${expC.length}/${expT.length}`)
-const x1 = s1.find((r) => r[2] === `BRXU${uniq}1`)
-if (x1[6] !== '17/12/2026 23:30' || x1[7] !== '20/12/2026 00:30' || x1[9] !== 2 || x1[10] !== 'đã chốt' || x1[5] !== 'Đã giao hàng') fail(`Excel cont 1: ${x1}`)
-const x2 = s1.find((r) => r[2] === `BRXU${uniq}2`)
-if (x2[9] !== view[1].anchor_days || x2[10] !== 'tạm tính') fail(`Excel cont 2: ${x2}`)
-const tr = s2.filter((r) => r[1] === `BRXU${uniq}1`)
-if (tr.map((r) => `${r[2]} ${r[9]}`).join(', ') !== '1 Đã thay, 2 Đã thay, 3 Đang thực hiện, 4 Đang thực hiện') fail(`Excel trips ${tr.map((r) => r[9])}`)
-if (tr[0][4] !== '17/12/2026 22:00') fail('Excel trip time not VN')
-if (JSON.stringify([...s1, ...s2]).match(/giá|lợi nhuận|profit|price/i)) fail('Excel contains prices')
-ok(`Excel "${download.suggestedFilename()}": 2 sheet, ${s1.length - 1} container + ${s2.length - 1} lần điều xe (khớp database), neo 2 / tạm tính khớp màn hình, giờ VN dạng chữ, không có giá`)
+if (wb.worksheets.map((w) => w.name).join('|') !== 'Tổng hợp') fail(`sheets ${wb.worksheets.map((w) => w.name)}`)
+const xr = []; wb.worksheets[0].eachRow((r) => xr.push(r.values.slice(1).map((v) => v ?? '')))
+const H19 = ['Mã booking', 'Ngày booking', 'Loại V/C', 'Khách hàng', 'Tuyến', 'SL x Loại', 'Nhà vận tải', 'Tài xế', 'Điện thoại',
+  'Biển số xe', 'Số cont', 'Khu vực đóng hàng', 'Mục đích', 'Bắt đầu', 'Hoàn thành', 'Trạng thái', 'Số ngày neo', 'Kiểm hoá', 'Remark']
+if (xr[0].join('|') !== H19.join('|')) fail(`header ${xr[0]}`)
+const C = (n) => H19.indexOf(n)
+const body = xr.slice(1)
+if (body.length !== 5) fail(`expected 5 rows (2 cont × 2 + 1 xe), got ${body.length}`)
+const brxRows = body.filter((r) => r[0] === brx.booking_code)
+if (brxRows.map((r) => `${r[C('Số cont')]} ${r[C('Mục đích')]}`).join(', ')
+  !== `BRXU${uniq}1 Đóng hàng, BRXU${uniq}1 Giao hàng, BRXU${uniq}2 Đóng hàng, BRXU${uniq}2 Giao hàng`) fail(`brotex rows ${brxRows.map((r) => r[C('Mục đích')])}`)
+const act = await api(`/unit_trips?booking_id=eq.${brx.id}&state=eq.active&order=trip_no.desc`)
+const last = (u, purpose) => act.find((t) => t.unit_id === u.id && t.purpose === purpose)
+const [p1, d1, p2, d2] = brxRows
+if (p1[C('Tài xế')] !== (last(units[0], 'pack').driver_name ?? '') || d1[C('Tài xế')] !== '[TEST] Tài xế D') fail(`cont 1 drivers ${p1[C('Tài xế')]} / ${d1[C('Tài xế')]}`)
+if (p2[C('Tài xế')] !== '[TEST] Tài xế H' || p2[C('Nhà vận tải')] !== packSupplier || p2[C('Biển số xe')] !== '51C-99999') fail(`cont 2 pack row ${p2}`)
+if (d2[C('Tài xế')] !== '[TEST] Tài xế G') fail('cont 2 delivery: cancelled trip written instead of the last one')
+if (p1[C('Hoàn thành')] !== '17/12/2026 23:30' || d1[C('Hoàn thành')] !== '20/12/2026 00:30' || d1[C('Bắt đầu')] !== '19/12/2026 20:00') fail(`cont 1 times ${p1[C('Hoàn thành')]} ${d1[C('Bắt đầu')]} ${d1[C('Hoàn thành')]}`)
+if (d1[C('Số ngày neo')] !== 2 || p1[C('Số ngày neo')] !== '' || d1[C('Trạng thái')] !== 'Đã giao' || d2[C('Trạng thái')] !== 'Chưa giao') fail(`cont 1 anchor/status ${d1[C('Số ngày neo')]} ${d1[C('Trạng thái')]} ${d2[C('Trạng thái')]}`)
+const v2 = (await api(`/brotex_containers_v?unit_id=eq.${units[1].id}`))[0]
+if (d2[C('Số ngày neo')] !== `${v2.anchor_days} (tạm tính)`) fail(`cont 2 anchor ${d2[C('Số ngày neo')]}`)
+if (p1[C('Khu vực đóng hàng')] !== '[TEST] Kho 3, cửa 2' || p1[C('Kiểm hoá')] !== '✓' || p2[C('Kiểm hoá')] !== '') fail('packing area / inspection')
+if (p1[C('Khách hàng')] !== brxName || d2[C('Tuyến')] !== '[TEST] KCN Phước Đông → [TEST] Cảng Cát Lái') fail('booking info must repeat on every row')
+const n1 = body.find((r) => r[0] === normal.booking_code)
+if (n1[C('Mục đích')] !== 'Giao hàng' || n1[C('SL x Loại')] !== `1 × ${unitType}` || n1[C('Kiểm hoá')] !== '✓' || n1[C('Nhà vận tải')] !== `[TEST] NVT ${uniq}`) fail(`normal row ${n1}`)
+if (JSON.stringify(xr).match(/giá|lợi nhuận|profit|price/i)) fail('Excel contains prices')
+ok(`Excel "${download.suggestedFilename()}": 1 sheet "Tổng hợp", 19 cột; Brotex 2 dòng/cont (Đóng/Giao, tài xế sau cùng, không ghi lần đã thay/huỷ), neo ở dòng giao; xe thường 1 dòng "Giao hàng"; giờ VN; không giá`)
 
-// ---------- 5. Japan time zone, other widths, viewer and staff
+// ---------- 6. Japan time zone, other widths, viewer and staff
 const pj = await open(1366, OWNER, 'Asia/Tokyo')
 await pj.goto(`${BASE}/bookings/${brx.id}`)
 const j1 = card(pj, `BRXU${uniq}1`)

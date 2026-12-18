@@ -31,6 +31,7 @@ function showValue(field: string | null, v: string | null): string {
   if (field === 'transport_type' && v in TRANSPORT_LABEL) return TRANSPORT_LABEL[v as keyof typeof TRANSPORT_LABEL]
   if (field && /_at$/.test(field)) return fmtDateTime(v)
   if (field === 'booking_date') return fmtDate(v)
+  if (field === 'inspection') return v === 'true' ? 'Có' : 'Không'
   return v
 }
 
@@ -230,6 +231,8 @@ export default function BookingDetail() {
                   { label: 'Số container', value: u.container_no },
                   { label: 'Giờ lấy hàng', value: fmtDateTime(u.pickup_at) },
                   { label: 'Giờ giao hàng', value: fmtDateTime(u.delivery_at) },
+                  ...(c || u.packing_area ? [{ label: 'Khu vực đóng hàng', value: u.packing_area }] : []),
+                  ...(u.inspection ? [{ label: 'Kiểm hoá', value: <span className="tag" data-testid="inspection-tag">Có kiểm hoá</span> }] : []),
                   ...(u.notes ? [{ label: 'Ghi chú', value: <span className="pre">{u.notes}</span>, wide: true }] : []),
                 ]} />
                 {c && (
@@ -293,7 +296,7 @@ export default function BookingDetail() {
       </Card>
 
       {editUnit && (
-        <UnitQuickEdit unit={editUnit} code={b.booking_code} onClose={() => setEditUnit(null)}
+        <UnitQuickEdit unit={editUnit} code={b.booking_code} brotex={brxByUnit.has(editUnit.id)} onClose={() => setEditUnit(null)}
           onSaved={(changed) => {
             setEditUnit(null)
             toast(changed ? 'Đã lưu lên máy chủ.' : 'Không có thay đổi.')

@@ -1,4 +1,4 @@
-# Brotex – bàn giao (cập nhật 18/12/2026 21:15 giờ VN)
+# Brotex – bàn giao (cập nhật 19/12/2026 giờ VN, phiên Pro)
 
 ## Đã xong
 - Thiết kế đã duyệt: docs/BROTEX-THIET-KE-DA-DUYET.md (mục 2.8), Dang duyệt 18/12 00:01.
@@ -19,24 +19,14 @@
 - Dang 19/12 00:48 DUYỆT CẢ Gói 1 và Gói 2, "không cần hỏi lại". Chi tiết từng gói: docs/GOI-1-VA-GOI-2.md.
 - Migration chỉ chạy trên DEV (Project Ref fzkpozzdpblzjasgrlk) khi Dang tự dán SQL; không đụng Production, không dùng Supabase HUESA.
 
-### Gói 1 – đã làm
-- Migration 0006 supabase/migrations/20261219000006_unit_packing_area_inspection.sql (+ rollback trong supabase/rollback/):
-  booking_units.packing_area text (≤100 ký tự), booking_units.inspection boolean default false.
-  Đã test local: supabase/tests/run_db_tests.sh có mục 0006 (dữ liệu cũ không đổi, rollback + chạy lại OK), "ALL DB SUITES DONE". CHƯA chạy trên DEV.
-
-### Gói 1 – còn làm (frontend), gợi ý cách làm
-1. src/lib/database.types.ts: thêm packing_area, inspection vào BookingUnitRow.
-2. src/components/UnitQuickEdit.tsx: thêm ô tích "Kiểm hoá" (mọi booking) và ô "Khu vực đóng hàng" (chỉ khi cont Brotex: truyền prop từ BookingDetail, dựa vào brx.containers). save_booking() liệt kê cột cụ thể nên không ghi đè 2 cột mới.
-3. src/lib/bookings.ts BookingFilter: bỏ brotexStage; thêm customer (customer_name), vehicleType (bookings.vehicle_type hoặc booking_units.vehicle_type → danh sách id), supplier (bookings.supplier_name hoặc unit_trips.supplier_name state='active' → id), anchor 'yes'|'no' (brotex_containers_v anchor_days ≥ 1 → in / not in).
-4. src/pages/BookingList.tsx: bỏ nút "Xuất Excel Brotex" + ô lọc Brotex (bstage); thêm 4 ô chọn (Khách hàng, Xe/Cont, Nhà vận tải, Neo) lấy từ src/lib/master.ts; Xoá lọc ở cuối thanh lọc. Giữ cột "Neo nhiều nhất" khi org có Brotex.
-5. src/lib/bookingExcel.ts viết lại: 1 sheet "Tổng hợp", 19 cột theo docs/GOI-1-VA-GOI-2.md (cột 12 Khu vực đóng hàng, 13 Mục đích).
-   Booking thường: mỗi xe 1 dòng (Bắt đầu = pickup_at, Hoàn thành = delivery_at, nhà vận tải = bookings.supplier_name).
-   Brotex (unit có trong brotex_containers_v): đúng 2 dòng Đóng hàng / Giao hàng, lấy unit_trips state='active' theo purpose (tài xế sau cùng);
-   Bắt đầu = trip_at, Hoàn thành = packed_at / delivered_at; Số ngày neo (anchor_days) chỉ ở dòng Giao hàng.
-   Trạng thái 3 giá trị: Cancelled → Huỷ chuyến; Delivered/Completed hoặc đã có delivered_at → Đã giao; còn lại Chưa giao (chỉ trong Excel, app không đổi).
-   Booking không có xe: vẫn 1 dòng thông tin booking. Kiểm hoá = "✓". Remark = special_instructions + unit.notes. Không giá, không internal_notes.
-6. Xoá src/components/BrotexExportDialog.tsx, src/lib/brotexExcel.ts (+ test), loadBrotexExport/bookingIdsWithStage nếu không còn dùng. Cập nhật test src/lib/bookingExcel.test.ts.
-7. Chạy npm run build, npm run lint, npm test, supabase/tests/run_db_tests.sh. Đẩy lên brotex-wip. Viết hướng dẫn DEV cho 0006 (backup, chạy, kiểm tra) giống docs/BROTEX-NGHIEM-THU-DEV.md.
+### Gói 1 – XONG (phiên Pro, 19/12 ~01:30 giờ VN)
+- Migration 0006 supabase/migrations/20261219000006_unit_packing_area_inspection.sql (+ rollback): booking_units.packing_area (≤100 ký tự), booking_units.inspection (mặc định false). CHƯA chạy trên DEV.
+- Hướng dẫn DEV: docs/GOI-1-NGHIEM-THU-DEV.md (đối chiếu Ref, backup, chạy 0006, kiểm tra supabase/acceptance/goi1_2_verify_0006.sql, thử app, rollback).
+- Màn hình cont (UnitQuickEdit): ô tích "Kiểm hoá" (mọi booking), ô "Khu vực đóng hàng" (chỉ cont Brotex). Thẻ cont hiện 2 giá trị; lịch sử ghi tiếng Việt. Chỉ gửi cột đã đổi (trước 0006 app vẫn chạy, chỉ việc tích/nhập 2 ô mới báo lỗi).
+- Danh sách booking: bỏ "Xuất Excel Brotex" + ô lọc Brotex; thêm lọc Khách hàng, Loại xe/cont (cả loại của từng xe), Nhà vận tải (cả NVT lần đóng/giao đang thực hiện của Brotex), Neo (Có neo ≥1 ngày / Không neo; chỉ hiện khi tổ chức có khách Brotex). Xoá lọc ở cuối thanh. Giữ cột "Neo nhiều nhất".
+- Excel (src/lib/bookingExcel.ts): 1 sheet "Tổng hợp", 19 cột. Booking thường mỗi xe 1 dòng; Brotex mỗi cont 2 dòng Đóng/Giao, lần điều xe đang thực hiện mới nhất; neo chỉ ở dòng Giao ("N (tạm tính)" khi chưa giao). Trạng thái: Huỷ chuyến (xe hoặc booking huỷ) / Đã giao (xe Delivered/Completed; Brotex dòng Đóng = đã có giờ đóng, dòng Giao = đã có giờ giao) / Chưa giao.
+- Đã xoá BrotexExportDialog.tsx, brotexExcel.ts (+test), bookingIdsWithStage, loadBrotexExport.
+- Kiểm tra: build, lint (0 lỗi), vitest, run_db_tests.sh, toàn bộ e2e (smoke, polish, phase1-final, responsive, reminders, acceptance-2a, brotex 19 bước) PASS. e2e/brotex.mjs đã thêm vào npm run test:e2e.
 
 ### Gói 2 – chưa làm (Dang đã duyệt cả A, B, C, D)
 Xem mục "Gói 2" trong docs/GOI-1-VA-GOI-2.md. A và D cần migration (DEV, Dang dán SQL). Làm sau Gói 1.

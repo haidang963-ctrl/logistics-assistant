@@ -78,10 +78,10 @@ export async function loadAnchors(orgId: string, bookingIds: string[]): Promise<
   return out
 }
 
-/** Booking ids having at least one container in the given stage (list filter). */
-export async function bookingIdsWithStage(orgId: string, stage: ContStage): Promise<string[]> {
+/** Booking ids having at least one container anchored ≥ 1 day (list filter "Neo"). Days come from the database. */
+export async function anchoredBookingIds(orgId: string): Promise<string[]> {
   const { data, error } = await supabase.from('brotex_containers_v').select('booking_id')
-    .eq('org_id', orgId).eq('stage', stage).limit(2000)
+    .eq('org_id', orgId).gte('anchor_days', 1).limit(5000)
   if (error) {
     if (notMigrated(error)) return []
     throw error
@@ -133,22 +133,23 @@ export async function cancelTrip(t: Pick<UnitTrip, 'id' | 'version'>, reason: st
   if (error) throw error
 }
 
-/** Data for the internal Brotex Excel file: containers of bookings dated in [from, to] + all their trips. */
-export async function loadBrotexExport(orgId: string, from: string, to: string): Promise<{ containers: BrotexContainer[]; trips: UnitTrip[] }> {
-  let q = supabase.from('brotex_containers_v').select('*').eq('org_id', orgId)
-  if (from) q = q.gte('booking_date', from)
-  if (to) q = q.lte('booking_date', to)
-  const c = await q.order('booking_date').order('booking_code').order('seq').limit(5000)
-  if (c.error) throw c.error
-  const containers = c.data ?? []
+/** For the booking Excel file: Brotex containers of these bookings + their current (active) trips. */
+export async function loadBrotexForBookings(bookingIds: string[]): Promise<{ containers: BrotexContainer[]; trips: UnitTrip[] }> {
+  const containers: BrotexContainer[] = []
   const trips: UnitTrip[] = []
-  const ids = containers.map((x) => x.unit_id)
-  for (let i = 0; i < ids.length; i += 150) { // keep request URLs short
-    const t = await supabase.from('unit_trips').select('*').in('unit_id', ids.slice(i, i + 150))
+  for (let i = 0; i < bookingIds.length; i += 100) { // keep request URLs short
+    const ids = bookingIds.slice(i, i + 100)
+    const c = await supabase.from('brotex_containers_v').select('*').in('booking_id', ids).limit(5000)
+    if (c.error) {
+      if (notMigrated(c.error)) return { containers: [], trips: [] }
+      throw c.error
+    }
+    if (!c.data?.length) continue
+    containers.push(...c.data)
+    const t = await supabase.from('unit_trips').select('*').in('booking_id', ids).eq('state', 'active')
       .order('trip_no').limit(10000)
     if (t.error) throw t.error
     trips.push(...(t.data ?? []))
   }
   return { containers, trips }
 }
-

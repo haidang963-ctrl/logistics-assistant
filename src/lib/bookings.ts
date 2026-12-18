@@ -3,8 +3,7 @@ import type { AuditLogRow, BookingRow, BookingStatus, BookingUnitRow, Json, Tran
 import { CLOSED_STATUSES } from './labels'
 import { vnDayStart, addDays } from './time'
 import type { MasterKind } from './master'
-import type { ContStage } from './database.types'
-import { bookingIdsWithStage } from './brotex'
+import { anchoredBookingIds } from './brotex'
 
 export type Booking = BookingRow
 export type BookingUnit = BookingUnitRow
@@ -15,9 +14,18 @@ export interface BookingFilter {
   transportType?: TransportType | ''
   from?: string // Vietnam date, transport date
   to?: string
-  /** Brotex: bookings having at least one container in this stage */
-  brotexStage?: ContStage | ''
+  /** Exact customer name (from the customer list) */
+  customer?: string
+  /** Vehicle / container type: on the booking or on any of its vehicles */
+  vehicleType?: string
+  /** Transport supplier: on the booking or (Brotex) on any active packing / delivery trip */
+  supplier?: string
+  /** Brotex anchor: 'yes' = a container anchored ≥ 1 day, 'no' = none */
+  anchor?: 'yes' | 'no' | ''
 }
+
+/** PostgREST quoted value inside or=(…) / in.(…) */
+const pq = (v: string) => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 
 export const PAGE_SIZE = 200
 
@@ -50,10 +58,29 @@ export async function listBookings(orgId: string, f: BookingFilter, page = 0): P
   if (f.status === 'open') q = q.not('status', 'in', `(${CLOSED_STATUSES.map((x) => `"${x}"`).join(',')})`)
   else if (f.status) q = q.eq('status', f.status)
   if (f.transportType) q = q.eq('transport_type', f.transportType)
-  if (f.brotexStage) {
-    const ids = await bookingIdsWithStage(orgId, f.brotexStage)
-    if (!ids.length) return { rows: [], more: false }
-    q = q.in('id', ids)
+  if (f.customer) q = q.eq('customer_name', f.customer)
+  if (f.vehicleType) {
+    // Bookings of that type, plus bookings where only some vehicles have that type
+    const { data, error } = await supabase.from('booking_units').select('booking_id, bookings!inner(vehicle_type)')
+      .eq('org_id', orgId).eq('vehicle_type', f.vehicleType)
+      .or(`vehicle_type.neq.${pq(f.vehicleType)},vehicle_type.is.null`, { referencedTable: 'bookings' }).limit(500)
+    if (error) throw error
+    q = q.or(orIds(`vehicle_type.eq.${pq(f.vehicleType)}`, (data ?? []).map((r) => r.booking_id)))
+  }
+  if (f.supplier) {
+    // Booking supplier, plus (Brotex) the supplier of any current packing / delivery trip
+    const { data, error } = await supabase.from('unit_trips').select('booking_id, bookings!inner(supplier_name)')
+      .eq('org_id', orgId).eq('state', 'active').eq('supplier_name', f.supplier)
+      .or(`supplier_name.neq.${pq(f.supplier)},supplier_name.is.null`, { referencedTable: 'bookings' }).limit(500)
+    if (error && !/unit_trips/.test(error.message ?? '')) throw error // before migration 0005: booking supplier only
+    q = q.or(orIds(`supplier_name.eq.${pq(f.supplier)}`, (data ?? []).map((r) => r.booking_id)))
+  }
+  if (f.anchor) {
+    const ids = await anchoredBookingIds(orgId)
+    if (f.anchor === 'yes') {
+      if (!ids.length) return { rows: [], more: false }
+      q = q.in('id', ids)
+    } else if (ids.length) q = q.not('id', 'in', `(${ids.join(',')})`)
   }
   if (f.from) q = q.gte('transport_at', vnDayStart(f.from))
   if (f.to) q = q.lt('transport_at', vnDayStart(addDays(f.to, 1)))
@@ -65,6 +92,11 @@ export async function listBookings(orgId: string, f: BookingFilter, page = 0): P
   if (error) throw error
   const rows = (data ?? []) as unknown as BookingListRow[]
   return { rows: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE }
+}
+
+function orIds(first: string, ids: string[]): string {
+  const u = [...new Set(ids)]
+  return u.length ? `${first},id.in.(${u.join(',')})` : first
 }
 
 export async function getBooking(id: string): Promise<{ booking: Booking; units: BookingUnit[] }> {

@@ -57,4 +57,7 @@ export const FIELD_LABEL: Record<string, string> = {
   cont_stage: 'Trạng thái container',
   packed_at: 'Ngày giờ đóng hàng',
   delivered_at: 'Ngày giờ giao hàng',
+  // Gói 1 (0006)
+  packing_area: 'Khu vực đóng hàng',
+  inspection: 'Kiểm hoá',
 }
