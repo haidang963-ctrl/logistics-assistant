@@ -21,6 +21,11 @@ echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
 echo "$OUT" | grep -q "ALL REMINDER DATABASE TESTS PASSED" || { echo "Reminder database test FAILED"; exit 1; }
 
 fresh la_dbtest
+OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/brotex_test.sql | $PSQL -d la_dbtest 2>&1 || true)
+echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
+echo "$OUT" | grep -q "ALL BROTEX DATABASE TESTS PASSED" || { echo "Brotex database test FAILED"; exit 1; }
+
+fresh la_dbtest
 cat tests/supabase_stub.sql migrations/20261217000001_foundation.sql migrations/20261217000002_booking_save.sql \
   tests/roundtrip_seed.sql | $PSQL -d la_dbtest
 snap() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
@@ -133,5 +138,65 @@ catch "create policy leak_r on public.customers for select to authenticated usin
 catch "create policy leak on public.customers for insert to authenticated with check (true);" "D3"
 catch "alter table public.notifications drop constraint notifications_once;" "E2"
 echo "✓ verify catches: wrong 0003 version, grants via PUBLIC (table / function / delete), extra notification rights, RLS off, leaking read / update / insert policies, missing unique key"
+
+# ===== Brotex (migration 0005) =====
+# On the database above (Phase 1 + 2A data, 0003 + 0004 applied): existing data and grants untouched,
+# 2A acceptance checks still pass, rollback restores grants exactly, re-apply works.
+snap5() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
+  select to_jsonb(b)::text t from bookings b
+  union all select (to_jsonb(u) - array['cont_stage','packed_at','delivered_at'])::text from booking_units u
+  union all select (to_jsonb(c) - 'flow')::text from customers c
+  union all select to_jsonb(r)::text from reminders r union all select to_jsonb(n)::text from notifications n
+  union all select to_jsonb(a)::text from audit_logs a) x"; }
+D5=$(snap5); ACL5=$(acl); SIDU5=$(sidu)
+$PSQL -d la_dbtest -f migrations/20261218000005_brotex.sql >/dev/null
+[ "$(snap5)" = "$D5" ] || { echo "0005 changed existing data"; exit 1; }
+[ "$(sidu | tr ';' '\n' | grep -v '^brotex_containers_v:\|^unit_trips:' | paste -sd';')" = "$SIDU5" ] || { echo "0005 changed S/I/U/D of existing tables"; exit 1; }
+sidu | tr ';' '\n' | grep -E '^(unit_trips|brotex_containers_v):(public|anon)' && { echo "0005 gives anon/PUBLIC access"; exit 1; }
+sidu | tr ';' '\n' | grep -qx 'unit_trips:authenticated:DELETE' && { echo "unit_trips DELETE granted"; exit 1; }
+OUT=$($PSQL -At -F '|' -d la_dbtest -f acceptance/2a_2_verify_after.sql)
+echo "$OUT" | grep '|C[0-9]*\.' | grep -v '|PASS|' && { echo "2A security checks not PASS after 0005"; exit 1; }
+echo "$OUT" | grep -E '\|(A2|D[0-9]|E[0-9])\. ' | grep -v '|PASS|' && { echo "2A checks not PASS after 0005"; exit 1; }
+$PSQL -d la_dbtest -f tests/brotex_test.sql | grep -q "ALL BROTEX DATABASE TESTS PASSED" || { echo "Brotex test failed on existing data"; exit 1; }
+[ "$(snap5)" = "$D5" ] || { echo "Brotex test left data behind"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261218000005_brotex_down.sql >/dev/null
+[ "$(acl)" = "$ACL5" ] || { echo "0005 rollback did not restore the grants"; diff <(echo "$ACL5" | tr ';' '\n') <(acl | tr ';' '\n'); exit 1; }
+[ "$(snap5)" = "$D5" ] || { echo "0005 rollback changed data"; exit 1; }
+$PSQL -At -d la_dbtest -c "select count(*) from information_schema.columns where table_schema = 'public' and column_name in ('flow','cont_stage','packed_at','delivered_at')" | grep -qx 0 \
+  || { echo "0005 rollback left columns"; exit 1; }
+verify "after 0005 rollback" 7
+OUT=$($PSQL -At -F '|' -d la_dbtest -f acceptance/2a_2_verify_after.sql)
+echo "$OUT" | grep -q '|CẢNH BÁO|' && { echo "warnings after 0005 rollback:"; echo "$OUT" | grep 'CẢNH BÁO'; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261218000005_brotex.sql >/dev/null
+[ "$(snap5)" = "$D5" ] || { echo "0005 re-apply changed data"; exit 1; }
+echo "✓ 0005 on existing Phase 1 + 2A data: data untouched, old grants untouched, no anon/PUBLIC/DELETE on new objects, 2A checks PASS; Brotex test passes; rollback restores grants + data exactly; re-apply OK"
+
+# Two people change the same driver at the same moment: one wins, the other is told to reload; no duplicate, no orphan.
+fresh la_brx
+cat tests/supabase_stub.sql migrations/*.sql | $PSQL -d la_brx >/dev/null
+$PSQL -d la_brx >/dev/null <<'SQL'
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000a1', 'owner@a.test');
+select public.bootstrap_organization('[TEST] Org A', 'owner@a.test');
+set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+select public.save_booking((select id from organizations), '{"transport_type":"Domestic","customer_name":"[TEST] BROTEX"}',
+  '[{"container_no":"TESTBRX0009"}]', '[{"kind":"customer","name":"[TEST] BROTEX"}]');
+update customers set flow = 'brotex_cotton';
+select public.add_trip((select id from booking_units), 'deliver', now(), 'NVT', 'Tài xế 1', '0901', '51C-1');
+SQL
+TRIP=$($PSQL -At -d la_brx -c "select id from unit_trips")
+for i in $(seq 1 8); do
+  $PSQL -At -d la_brx -c "set role authenticated; set request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+    select public.replace_trip('$TRIP', 1, 'NVT', 'Tài xế mới $i', '090$i', '51C-$i')" > /tmp/brx_$i.out 2>&1 &
+done
+wait
+OKS=$(grep -l '"state": "active"' /tmp/brx_*.out | wc -l); CONF=$(grep -l 'CONFLICT' /tmp/brx_*.out | wc -l)
+STATE=$($PSQL -At -d la_brx -c "select string_agg(state, ',' order by trip_no) from unit_trips")
+LINK=$($PSQL -At -d la_brx -c "select count(*) from unit_trips o join unit_trips n on n.id = o.replaced_by where n.trip_no = 2")
+DRV=$($PSQL -At -d la_brx -c "select u.driver_name = t.driver_name from booking_units u join unit_trips t on t.unit_id = u.id and t.state = 'active'")
+rm -f /tmp/brx_*.out
+[ "$OKS" = "1" ] && [ "$CONF" = "7" ] && [ "$STATE" = "replaced,active" ] && [ "$LINK" = "1" ] && [ "$DRV" = "t" ] \
+  || { echo "concurrent replace_trip: ok=$OKS conflict=$CONF states=$STATE link=$LINK driver=$DRV"; exit 1; }
+sudo -u postgres dropdb la_brx
+echo "✓ 8 simultaneous driver changes on one trip: exactly 1 succeeds, 7 told to reload; 2 rows (Đã thay → Đang thực hiện), linked, driver copied"
 sudo -u postgres dropdb la_dbtest
 echo "ALL DB SUITES DONE"
