@@ -15,6 +15,12 @@
    2 sheet Booking + Xe - Container, nội bộ, không giá, không ghi chú nội bộ, tối đa 5000 booking.
    (Excel chung vốn là Phase 4 trong ROADMAP; làm sớm theo yêu cầu của Dang.)
 
+## Việc tiếp theo (19/12 00:44, Duet còn ~15 USD, dừng việc nặng)
+- Gói 1 (Excel chung 1 sheet, bộ lọc mới, migration nhỏ packing_area + inspection): Dang ĐÃ DUYỆT 19/12 00:34, chưa làm. Chi tiết: docs/GOI-1-VA-GOI-2.md.
+- Gói 2 (tinh gọn: A nhắc việc 4 loại, B tổng quan 3 khối, C màn hình cont Brotex 2 ô, D danh sách tài xế): mới đề xuất, Dang chưa chọn mục.
+- Lịch đề xuất: 19/12 sau 08:40 làm Gói 1 + B + C; 20/12 làm A + D. Migration chỉ chạy trên DEV fzkpozzdpblzjasgrlk sau khi Dang xác nhận; Dang tự dán SQL.
+- Nút Xoá lọc chuyển lên cạnh bộ lọc; nút "Xuất Excel Brotex" và ô lọc Brotex sẽ bỏ (thuộc Gói 1).
+
 ## Còn lại
 - Commit c0fbd88: build, typecheck, lint, 33 unit test đều qua (18/12 21:15). e2e chưa chạy lại.
 - Dang test lại 2 mục trên ở localhost:5173.
