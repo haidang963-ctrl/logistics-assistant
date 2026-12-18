@@ -1,4 +1,4 @@
-# Brotex – bàn giao (cập nhật 19/12/2026 giờ VN, phiên Pro)
+# Brotex – bàn giao (cập nhật 19/12/2026 ~03:00 giờ VN, phiên Pro: Gói 1 + Gói 2 xong, chờ Dang chạy DEV)
 
 ## Đã xong
 - Thiết kế đã duyệt: docs/BROTEX-THIET-KE-DA-DUYET.md (mục 2.8), Dang duyệt 18/12 00:01.
@@ -28,19 +28,25 @@
 - Đã xoá BrotexExportDialog.tsx, brotexExcel.ts (+test), bookingIdsWithStage, loadBrotexExport.
 - Kiểm tra: build, lint (0 lỗi), vitest, run_db_tests.sh, toàn bộ e2e (smoke, polish, phase1-final, responsive, reminders, acceptance-2a, brotex 19 bước) PASS. e2e/brotex.mjs đã thêm vào npm run test:e2e.
 
-### Gói 2 – tiến độ (phiên Pro)
+### Gói 2 – XONG (phiên Pro, 19/12)
 - B XONG: Tổng quan 3 khối (src/pages/Dashboard.tsx): Việc gấp = nhắc quá hạn + hôm nay của tôi, chỉ 4 loại (MAIN_KINDS trong src/lib/reminders.ts), đỏ khi quá hạn, gộp "Cần chú ý"; Xe chạy hôm nay và ngày mai (loadDispatch 2 ngày, viền đỏ + "Chưa có tài xế"); Cont đang neo (loadAnchoredContainers, chỉ hiện khi có). Giữ 3 ô: Nhắc việc quá hạn, Nhắc việc hôm nay, Sắp tới (7 ngày). Bỏ "Cập nhật gần đây".
 - C XONG: thẻ cont Brotex (src/components/BrotexContainer.tsx, TripBox): 2 ô Đóng hàng / Giao hàng, tài xế sau cùng; "Điều xe …" / "Đổi tài xế" sửa ngay trong ô (database vẫn dùng add_trip / replace_trip, lần cũ "Đã thay"); "Huỷ chuyến" có lý do; lịch sử sau nút "Xem lịch sử". Bỏ số lần, nhãn trạng thái lần điều xe. Không cần migration.
 - e2e/brotex.mjs cập nhật theo giao diện mới (20 bước PASS).
-- A, D: đang làm (xem dưới).
+- A XONG (commit c2bbd32): migration 0007 supabase/migrations/20261219000007_booking_deadlines_reminders.sql (+ rollback, test supabase/tests/goi2a_test.sql). Booking có 3 mốc: Hạn cut-off, Hạn trả rỗng, Hết hạn lệnh (form booking, khối "Mốc hạn"). Database tự tạo 1 nhắc việc cho mỗi mốc, dời theo khi đổi ngày, "Đã huỷ" khi xoá ngày. Nhắc việc còn 4 loại (Đặt xe, Giao hàng trước cut-off, Hạn trả rỗng, Hết hạn lệnh / hết miễn phí neo), nhắc trước cố định 1 ngày + thông báo trước 2 giờ, bỏ ô "Nhắc trước". Nhắc việc tự động không sửa Deadline ở màn nhắc việc (sửa trong booking). App dùng save_booking_v2, tự lùi về save_booking khi DEV chưa có 0007. CHƯA chạy trên DEV.
+- D XONG (commit 90c5b35): migration 0008 supabase/migrations/20261219000008_drivers.sql (+ rollback, test goi2d_test.sql): bảng drivers (tên, SĐT, biển số, NVT), không xoá. Dữ liệu → tab "Tài xế". Ô Tài xế (sửa xe/cont, form booking, ô Brotex) chọn tên → tự điền SĐT, biển số (ô Brotex điền cả NVT). Form tạo booking trên điện thoại chỉ hiện ô bắt buộc, còn lại sau "Thêm chi tiết". Khách hàng / NVT / loại xe / địa điểm vốn đã chọn từ danh sách (MasterInput), không đổi. CHƯA chạy trên DEV.
+- Kiểm tra cuối (19/12): run_db_tests.sh (mọi bộ + rollback/chạy lại 0006/0007/0008), vitest 33/33, build, lint 0 lỗi, e2e trên database mới (smoke, polish, phase1-final, responsive, reminders 11, acceptance-2a 11, brotex 20, goi2 7) PASS.
+- Script kiểm tra DEV: supabase/acceptance/goi2_2_verify_0007_0008.sql (chỉ đọc).
 
-### Gói 2 – chưa làm (Dang đã duyệt cả A, B, C, D)
-Xem mục "Gói 2" trong docs/GOI-1-VA-GOI-2.md. A và D cần migration (DEV, Dang dán SQL). Làm sau Gói 1.
+### Bước tiếp theo (Gói 1 + Gói 2 đã code xong trên brotex-wip)
+1. Dang đối chiếu Ref DEV (2 cách viết: fzkpozzdpblzjasgrlk / fzpkpozzdpblzjasgrlk, xem thanh địa chỉ Dashboard), backup pg_dump.
+2. Dang dán 0006 → 0007 → 0008 trên DEV + 2 script kiểm tra, theo docs/GOI-2-NGHIEM-THU-DEV.md.
+3. Dang thử app local mục 7 của hướng dẫn đó, góp ý. Phiên sau sửa theo góp ý, không thêm việc ngoài docs/GOI-1-VA-GOI-2.md.
+4. Sau khi Dang nghiệm thu: gộp brotex-wip vào main (cần Dang đồng ý). Production chưa được duyệt.
 
 ## Còn lại
 - Commit c0fbd88: build, typecheck, lint, 33 unit test đều qua (18/12 21:15). e2e chưa chạy lại.
 - Dang test lại 2 mục trên ở localhost:5173.
-- Chưa làm: tiền cược cont, kiểm hoá (chờ Dang duyệt riêng). Chưa đụng Production.
+- Chưa làm: tiền cược cont (chờ Dang duyệt riêng). Kiểm hoá đã làm trong Gói 1. Chưa đụng Production.
 - Không dùng Supabase HUESA. Không gửi mật khẩu/key qua chat.
 
 ## Cách chạy local (Windows, thư mục của Dang)
