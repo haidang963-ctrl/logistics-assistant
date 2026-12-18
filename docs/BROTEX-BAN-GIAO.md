@@ -16,7 +16,7 @@
    (Excel chung vốn là Phase 4 trong ROADMAP; làm sớm theo yêu cầu của Dang.)
 
 ## Còn lại
-- Chạy typecheck/build + e2e cho commit c0fbd88 (chưa chạy vì máy Duet chưa cài thư viện).
+- Commit c0fbd88: build, typecheck, lint, 33 unit test đều qua (18/12 21:15). e2e chưa chạy lại.
 - Dang test lại 2 mục trên ở localhost:5173.
 - Chưa làm: tiền cược cont, kiểm hoá (chờ Dang duyệt riêng). Chưa đụng Production.
 - Không dùng Supabase HUESA. Không gửi mật khẩu/key qua chat.
