@@ -1,10 +1,13 @@
-# Bàn giao Logistics Assistant (cập nhật 19/12/2026 09:20 giờ VN)
+# Bàn giao Logistics Assistant (cập nhật 19/12/2026 12:45 giờ VN)
 
 ## ▶ PHIÊN SAU BẮT ĐẦU TỪ ĐÂY (Claude Duet hoặc phiên khác)
-- Code: repo haidang963-ctrl/logistics-assistant. **brotex-wip là bản mới nhất**; main có đủ code tới lúc gộp 09:15 (PR #1), sau đó brotex-wip chỉ thêm tài liệu. Làm tiếp trên nhánh brotex-wip, xong phần nào đẩy lên và cập nhật file này.
+- Code: repo haidang963-ctrl/logistics-assistant. **brotex-wip là bản mới nhất**; main có code tới lúc gộp 09:15 (PR #1); sau đó brotex-wip có thêm Phase 3A + Excel Brotex (chưa gộp main). Làm tiếp trên nhánh brotex-wip, xong phần nào đẩy lên và cập nhật file này.
 - Supabase DEV: project logistics-assistant-dev, **Project Ref fzpkpozzdpblzjasgrlk** (Dang xác nhận 19/12). Không đụng Production, không dùng project HUESA SMART FARM. Claude không vào được Supabase: Dang tự dán SQL (copy bằng nút "Copy raw file" trên GitHub → SQL Editor → New query → Run), sao lưu pg_dump trước mỗi migration, lưu file vào C:\Users\LENOVO (không lưu ở system32).
-- Migration trên DEV: 0001–0009 ĐÃ chạy. **0010** (tài xế CCCD/GPLX, khách hàng tên công ty + người liên hệ) CHƯA chạy: Dang bảo khoan, làm Phase 3 trước. Kiểm tra sau khi chạy: supabase/acceptance/goi3_2_verify_0010.sql.
-- **Việc tiếp theo:** Phase 3 Báo giá – đề xuất docs/PHASE3-BAO-GIA-DE-XUAT.md đang CHỜ Dang duyệt + trả lời 6 câu hỏi (mục 6). Chưa code khi chưa duyệt. Sau khi duyệt: làm 3A → 3B → 3C, mỗi phần có migration + rollback + test.
+- Migration trên DEV: 0001–0009 ĐÃ chạy. **0010** (tài xế CCCD/GPLX, khách hàng người liên hệ) và **0011** (Phase 3A giá NVT) CHƯA chạy. Hướng dẫn chạy cả hai: docs/PHASE3A-NGHIEM-THU-DEV.md (kiểm tra goi3_2_verify_0010.sql, p3a_2_verify_0011.sql).
+- Phase 3 Báo giá: Dang DUYỆT mockup 19/12 12:18 (docs/PHASE3-BAO-GIA-DE-XUAT.md, docs/phase3-mau/). Mỗi phụ thu là 1 cột riêng (PT xăng dầu %, hạ trái tuyến, kiểm hoá, neo xe/ngày, nâng hạ/lần). Giá mua chỉ chủ tổ chức + người chủ cho phép (bảng buy_price_viewers, chặn ở database). Mặc định: giá chưa VAT (có ô tích), theo đúng tuyến.
+  - **3A XONG** (local): migration 0011 + rollback + supabase/tests/phase3a_test.sql; src/lib/rates.ts, src/pages/Quotations.tsx (Tra giá, Giá nhà vận tải, Quyền xem giá mua); e2e/phase3a.mjs 5 bước. Chờ Dang chạy 0011 trên DEV và thử.
+  - **Tiếp theo:** 3B phiếu báo giá khách (In/PDF + Excel ngang, theo mockup), rồi 3C gợi ý giá trong booking, giá bán/giá mua theo xe.
+- Excel Brotex (Dang 19/12, không cần migration): 2 nút ở danh sách Booking "Excel Brotex lấy hàng" (lần Đóng hàng, giấy vào cổng) và "Excel Brotex giao hàng" (lần Giao hàng, giấy ra cổng); mỗi NVT một bảng "BROTEX / NVT": STT, ngày DD/MM/YY, tài xế, SĐT, số xe, số cont (src/lib/bookingExcel.ts buildBrotexGateTables).
 - Dang muốn: làm xong hết các phase (báo giá, Excel, báo cáo, phân quyền…) trên DEV rồi mới đưa lên Production **một lần**.
 - Máy Dang: code ở D:\AGENT AI\Logistics Assistant\brotex-wip-1912\logistics-assistant-brotex-wip (cập nhật = tải ZIP nhánh brotex-wip, giải nén đè; file .env.development.local giữ nguyên). Chạy: PowerShell mới → cd vào thư mục đó → npm.cmd run dev → http://localhost:5173 (Ctrl+F5). Cẩn thận còn app cũ chạy ở cửa sổ khác.
 - Dang hay dán mật khẩu database vào chat: nhắc đổi mật khẩu (Project Settings → Database → Reset database password); hướng dẫn luôn để `<mật-khẩu>`.

@@ -122,7 +122,7 @@ function RateTable({ rates, highlightFirst, onOpen, testId }: {
           {rates.map((r, i) => (
             <tr key={r.id} className={onOpen ? 'clickable' : ''} onClick={() => onOpen?.(r)} style={highlightFirst && i === 0 ? { background: 'var(--success-bg)' } : undefined}>
               <td><strong>{r.supplier_name}</strong>{highlightFirst && i === 0 && <> <span className="tag ok-tag">Rẻ nhất</span></>}</td>
-              <td>{routeText(r) || '—'}</td>
+              <td style={{ minWidth: 220 }}>{routeText(r) || '—'}</td>
               <td className="tight">{r.vehicle_type || '—'}</td>
               <td className="tight mono" style={{ textAlign: 'right' }}><strong>{fmtMoney(r.base_price)}</strong>
                 <span className="sub">{r.vat_included ? 'đã gồm VAT' : 'chưa VAT'}</span></td>
@@ -312,6 +312,14 @@ function AccessPanel() {
   const [error, setError] = useState('')
   const load = useCallback(() => { loadBuyPriceAccess(org.orgId).then(setList).catch((e) => setError(errorText(e))) }, [org.orgId])
   useEffect(load, [load])
+  function toggle(m: MemberAccess, allow: boolean) {
+    setError('')
+    setList((l) => l?.map((x) => (x.user_id === m.user_id ? { ...x, allowed: allow } : x)) ?? l) // show the tick at once
+    setBuyPriceAccess(org.orgId, m.user_id, allow)
+      .then(() => toast(allow ? `Đã cho ${m.name} xem giá mua.` : `Đã tắt quyền xem giá mua của ${m.name}.`))
+      .catch((err) => setError(errorText(err)))
+      .finally(load)
+  }
   const ROLE: Record<string, string> = { owner: 'Chủ tổ chức', admin: 'Quản trị', staff: 'Nhân viên', viewer: 'Chỉ xem' }
   return (
     <Card title="Ai được xem và nhập giá mua (giá nhà vận tải, lãi)">
@@ -322,9 +330,7 @@ function AccessPanel() {
           <li key={m.user_id} className="list-item" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span><strong>{m.name}</strong> <span className="muted small">· {ROLE[m.role] ?? m.role}</span></span>
             <label className="check"><input type="checkbox" aria-label={`Cho ${m.name} xem giá mua`} checked={m.allowed} disabled={m.role === 'owner'}
-              onChange={(e) => setBuyPriceAccess(org.orgId, m.user_id, e.target.checked)
-                .then(() => { toast(e.target.checked ? `Đã cho ${m.name} xem giá mua.` : `Đã tắt quyền xem giá mua của ${m.name}.`); load() })
-                .catch((err) => setError(errorText(err)))} /> Được xem giá mua</label>
+              onChange={(e) => toggle(m, e.target.checked)} /> Được xem giá mua</label>
           </li>
         ))}</ul>
       )}
