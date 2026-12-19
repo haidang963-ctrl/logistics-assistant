@@ -1,6 +1,6 @@
 # Bàn giao Logistics Assistant (cập nhật 19/12/2026 12:45 giờ VN)
 
-## ▶ PHIÊN SAU BẮT ĐẦU TỪ ĐÂY (Claude Duet hoặc phiên khác)
+## ▶ PHIÊN SAU: đọc docs/BAT-DAU-PHIEN-MOI.md trước (bản ngắn). Phần dưới là chi tiết.
 - Code: repo haidang963-ctrl/logistics-assistant. **brotex-wip là bản mới nhất**; main có code tới lúc gộp 09:15 (PR #1); sau đó brotex-wip có thêm Phase 3A + Excel Brotex (chưa gộp main). Làm tiếp trên nhánh brotex-wip, xong phần nào đẩy lên và cập nhật file này.
 - Supabase DEV: project logistics-assistant-dev, **Project Ref fzpkpozzdpblzjasgrlk** (Dang xác nhận 19/12). Không đụng Production, không dùng project HUESA SMART FARM. Claude không vào được Supabase: Dang tự dán SQL (copy bằng nút "Copy raw file" trên GitHub → SQL Editor → New query → Run), sao lưu pg_dump trước mỗi migration, lưu file vào C:\Users\LENOVO (không lưu ở system32).
 - Migration trên DEV: 0001–0009 ĐÃ chạy. **0010** (tài xế CCCD/GPLX, khách hàng người liên hệ), **0011** (Phase 3A giá NVT) **0012** (Phase 3B báo giá khách) và **0013** (Phase 3C giá theo xe) CHƯA chạy. Hướng dẫn chạy cả bốn: docs/PHASE3-NGHIEM-THU-DEV.md (kiểm tra goi3_2_verify_0010.sql, p3a_2_verify_0011.sql, p3b_2_verify_0012.sql, p3c_2_verify_0013.sql).
