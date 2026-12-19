@@ -102,50 +102,52 @@ try {
   const vnFull = (iso) => `${vnText(Date.parse(iso))} ${new Date(Date.parse(iso) + 7 * H).toISOString().slice(11, 16)}`
   const rpc = (fn, body, user = OWNER) => api(`/rpc/${fn}`, { method: 'POST', body: JSON.stringify(body) }, user)
 
-  // ---------- 1. Every reminder type, created the way an operator would, with its links
-  const BEFORE = { '30 phút': 30, '2 giờ': 120, '1 ngày': 1440, '2 ngày': 2880 }
+  // ---------- 1. Every reminder type. Gói 2A: the form offers 4 types with a fixed "nhắc trước" (1 ngày + 2 giờ);
+  // the 5 other types only exist as older reminders, so they are created through the API here.
+  const BEFORE = { '30 phút': 30, '2 giờ': 120, '1 ngày': 1440 }
   const CASES = [
-    { kind: 'book_truck', label: 'Đặt xe', from: 'booking', chip: /^Giờ vận chuyển/, before: '1 ngày', source: 'booking_transport', due: booking.transport_at },
-    { kind: 'confirm_supplier', label: 'Xác nhận NVT', from: 1, chip: /^Giờ lấy hàng xe 1/, before: '2 giờ', who: STAFF,
+    { kind: 'book_truck', label: 'Đặt xe', from: 'booking', chip: /^Giờ vận chuyển/, source: 'booking_transport', due: booking.transport_at },
+    { kind: 'confirm_supplier', api: true, from: 1, before: '2 giờ', who: STAFF,
       title: `[TEST] Xác nhận nhà vận tải + tài xế xe 1 ${uniq}`, source: 'unit_pickup', due: units[0].pickup_at },
-    { kind: 'cutoff', label: 'Cut-off', from: 'booking', manual: at(d3, '05:00'), before: '1 ngày' },
-    { kind: 'stuffing', label: 'Đóng hàng', from: 2, chip: /^Giờ lấy hàng xe 2/, before: '2 giờ', source: 'unit_pickup', due: units[1].pickup_at },
-    { kind: 'delivery', label: 'Giao hàng', from: 1, chip: /^Giờ giao hàng xe 1/, before: '2 giờ', source: 'unit_delivery', due: units[0].delivery_at },
-    { kind: 'container_drop', label: 'Hạ cont', from: 2, chip: /^Giờ giao hàng xe 2/, before: '1 ngày', source: 'unit_delivery', due: units[1].delivery_at },
-    { kind: 'empty_return', label: 'Trả rỗng', from: 1, manual: at(d4, '17:00'), custom: at(d4, '08:30') },
-    { kind: 'free_time', label: 'Miễn phí neo', from: 'booking', manual: at(vnDate(Date.now() + 6 * 24 * H), '17:00'), before: '2 ngày' },
-    { kind: 'other', label: 'Khác', from: 'page', manual: at(d4, '09:00'), before: '30 phút', who: STAFF, title: `[TEST] Phát sinh: phí lưu bãi ${uniq}` },
+    { kind: 'cutoff', label: 'Giao hàng trước cut-off', from: 'booking', manual: at(d3, '05:00') },
+    { kind: 'stuffing', api: true, from: 2, before: '2 giờ', source: 'unit_pickup', due: units[1].pickup_at },
+    { kind: 'delivery', api: true, from: 1, before: '2 giờ', source: 'unit_delivery', due: units[0].delivery_at },
+    { kind: 'container_drop', api: true, from: 2, before: '1 ngày', source: 'unit_delivery', due: units[1].delivery_at },
+    { kind: 'empty_return', label: 'Hạn trả rỗng', from: 1, manual: at(d4, '17:00') },
+    { kind: 'free_time', label: 'Hết hạn lệnh / hết miễn phí neo', from: 'booking', manual: at(vnDate(Date.now() + 6 * 24 * H), '17:00') },
+    { kind: 'other', api: true, from: 'page', manual: at(d4, '09:00'), before: '30 phút', who: STAFF, title: `[TEST] Phát sinh: phí lưu bãi ${uniq}` },
   ]
   const R = {}
   {
     const page = await open(1366, OWNER, 900, VN, 'vi-VN')
     for (const c of CASES) {
-      if (c.from === 'page') { await page.goto(`${BASE}/reminders`); await page.getByRole('button', { name: 'Nhắc việc mới' }).first().click() }
-      else {
+      const due = c.due ?? c.manual
+      if (c.api) {
+        await api('/reminders', { method: 'POST', body: JSON.stringify({ org_id: org, kind: c.kind, customer_id: cust.id,
+          title: c.title ?? `[TEST] ${c.kind} · ${booking.booking_code}`, booking_id: c.from === 'page' ? null : booking.id,
+          unit_id: typeof c.from === 'number' ? units[c.from - 1].id : null, due_at: due, source: c.source ?? 'manual',
+          remind_before_min: BEFORE[c.before], remind_at: new Date(Date.parse(due) - BEFORE[c.before] * 60e3).toISOString(),
+          assigned_to: (c.who ?? OWNER).id }) })
+      } else {
         if (!page.url().endsWith(`/bookings/${booking.id}`)) await page.goto(`${BASE}/bookings/${booking.id}`)
         await page.getByRole('button', { name: c.from === 'booking' ? 'Thêm nhắc việc' : `Nhắc việc cho xe ${c.from}` }).click()
+        const dlg = page.getByRole('dialog', { name: 'Nhắc việc mới' })
+        await dlg.getByRole('radio', { name: c.label, exact: true }).click()
+        if (c.chip) await dlg.getByRole('button', { name: c.chip }).click()
+        else await fillDT(dlg, 'Deadline', Date.parse(c.manual))
+        await dlg.getByRole('button', { name: 'Tạo nhắc việc' }).click()
+        await page.getByText('Đã tạo nhắc việc.').last().waitFor()
+        await dlg.waitFor({ state: 'detached' })
       }
-      const dlg = page.getByRole('dialog', { name: 'Nhắc việc mới' })
-      await dlg.getByRole('radio', { name: c.label, exact: true }).click()
-      if (c.from === 'page') await dlg.getByLabel(/^Khách hàng/).selectOption(cust.id)
-      if (c.chip) await dlg.getByRole('button', { name: c.chip }).click()
-      else await fillDT(dlg, 'Deadline', Date.parse(c.manual))
-      if (c.custom) { await dlg.getByRole('radio', { name: 'Tự chọn' }).click(); await fillDT(dlg, 'Thời điểm nhắc', Date.parse(c.custom)) }
-      else await dlg.getByRole('radio', { name: c.before, exact: true }).click()
-      if (c.who) await dlg.getByLabel(/^Người phụ trách/).selectOption(c.who.id)
-      if (c.title) await dlg.getByLabel('Tiêu đề *').fill(c.title)
-      await dlg.getByRole('button', { name: 'Tạo nhắc việc' }).click()
-      await page.getByText('Đã tạo nhắc việc.').last().waitFor()
-      await dlg.waitFor({ state: 'detached' })
       const r = await latest()
-      const due = c.due ?? c.manual
       const want = {
         kind: c.kind, booking_id: c.from === 'page' ? null : booking.id, unit_id: typeof c.from === 'number' ? units[c.from - 1].id : null,
         customer_id: cust.id, assigned_to: (c.who ?? OWNER).id, created_by: OWNER.id, source: c.source ?? 'manual', status: 'open',
+        remind_before_min: c.api ? BEFORE[c.before] : 1440,
       }
       for (const [k, v] of Object.entries(want)) if (r[k] !== v) fail(`${c.kind}: ${k} = ${r[k]}, expected ${v}`)
       if (!same(r.due_at, due)) fail(`${c.kind}: deadline ${r.due_at} expected ${due}`)
-      const remind = c.custom ?? new Date(Date.parse(due) - BEFORE[c.before] * 60e3).toISOString()
+      const remind = new Date(Date.parse(due) - (c.api ? BEFORE[c.before] : 1440) * 60e3).toISOString()
       if (!same(r.remind_at, remind)) fail(`${c.kind}: reminder time ${r.remind_at} expected ${remind}`)
       if (!c.title && !r.title.includes(booking.booking_code)) fail(`${c.kind}: auto title "${r.title}"`)
       R[c.kind] = r
@@ -155,7 +157,7 @@ try {
     await page.screenshot({ path: `${SHOTS}/1366-booking-9-types.png`, fullPage: true })
     await page.context().close()
   }
-  ok('9 loại nhắc việc tạo trên giao diện, đúng liên kết: Đặt xe (theo giờ vận chuyển), Xác nhận NVT + tài xế (xe 1, giao nhân viên), Cut-off, Đóng hàng, Giao hàng, Hạ cont, Trả rỗng (giờ nhắc tự chọn), Miễn phí neo, Phát sinh (chỉ gắn khách)')
+  ok('4 loại nhắc việc tạo trên giao diện (Đặt xe theo giờ vận chuyển, Giao hàng trước cut-off, Hạn trả rỗng của xe 1, Hết hạn lệnh), nhắc trước cố định 1 ngày; 5 loại cũ (Xác nhận NVT giao nhân viên, Đóng hàng, Giao hàng, Hạ cont, Phát sinh chỉ gắn khách) vẫn dùng được; đúng liên kết')
 
   // ---------- 2. Assignee: "Của tôi" vs "Tất cả", one "assigned" notification each
   {
@@ -182,7 +184,7 @@ try {
   // ---------- 3. Deadline and reminder time stay independent
   {
     const page = await open(1366, OWNER, 900, VN, 'vi-VN')
-    // a) Edit only the deadline of a hand-picked reminder time → reminder time unchanged
+    // a) Gói 2A: edit the deadline → the reminder time follows the fixed rule (1 day before)
     await page.goto(`${BASE}/reminders?r=${R.empty_return.id}`)
     await page.getByRole('dialog', { name: R.empty_return.title }).getByRole('button', { name: 'Sửa' }).click()
     let form = page.getByRole('dialog', { name: 'Sửa nhắc việc' })
@@ -190,15 +192,15 @@ try {
     await form.getByRole('button', { name: 'Lưu thay đổi' }).click()
     await page.getByText('Đã lưu lên máy chủ.').last().waitFor()
     let e = await reminder(R.empty_return.id)
-    if (!same(e.due_at, at(d4, '18:00')) || !same(e.remind_at, at(d4, '08:30'))) fail(`edit deadline: ${e.due_at} / ${e.remind_at}`)
-    // b) Edit only the reminder time → deadline unchanged
+    if (!same(e.due_at, at(d4, '18:00')) || !same(e.remind_at, at(d3, '18:00'))) fail(`edit deadline: ${e.due_at} / ${e.remind_at}`)
+    // b) Edit something else (priority) → deadline and reminder time unchanged
     await page.getByRole('dialog', { name: R.empty_return.title }).getByRole('button', { name: 'Sửa' }).click()
     form = page.getByRole('dialog', { name: 'Sửa nhắc việc' })
-    await fillDT(form, 'Thời điểm nhắc', Date.parse(at(d4, '09:15')))
+    await form.getByRole('radio', { name: 'Cao' }).click()
     await form.getByRole('button', { name: 'Lưu thay đổi' }).click()
     await page.getByText('Đã lưu lên máy chủ.').last().waitFor()
     e = await reminder(R.empty_return.id)
-    if (!same(e.due_at, at(d4, '18:00')) || !same(e.remind_at, at(d4, '09:15'))) fail(`edit reminder time: ${e.due_at} / ${e.remind_at}`)
+    if (!same(e.due_at, at(d4, '18:00')) || !same(e.remind_at, at(d3, '18:00')) || e.priority !== 'high') fail(`edit other field: ${e.due_at} / ${e.remind_at}`)
     // c) Snooze → only the reminder time
     const until = new Date(Date.now() + 2 * H).toISOString()
     await rpc('snooze_reminder', { p_id: R.cutoff.id, p_version: R.cutoff.version, p_until: until })
@@ -234,7 +236,7 @@ try {
     if (logs.filter((l) => l.field === 'due_at').length !== 1 || logs.filter((l) => l.field === 'remind_at').length !== 1) fail('history per field')
     await page.context().close()
   }
-  ok('Deadline và Thời điểm nhắc độc lập: sửa deadline giữ giờ nhắc tự chọn; sửa giờ nhắc giữ deadline; hoãn chỉ đổi giờ nhắc; đổi giờ xe không tự đổi deadline (có nút "Cập nhật theo giờ mới", giữ giờ đã hoãn)')
+  ok('Deadline và Thời điểm nhắc: sửa deadline → nhắc trước 1 ngày theo deadline mới; sửa mục khác giữ cả hai; hoãn chỉ đổi giờ nhắc; đổi giờ xe không tự đổi deadline (có nút "Cập nhật theo giờ mới", giữ giờ đã hoãn)')
 
   // ---------- 4. Overdue never disappears, never duplicated
   const TO = `[TEST] Quá hạn trả rỗng ${uniq}`
@@ -323,28 +325,28 @@ try {
     await phone.goto(`${BASE}/reminders`)
     await phone.getByRole('button', { name: 'Nhắc việc mới' }).click()
     const dlg = phone.getByRole('dialog', { name: 'Nhắc việc mới' })
-    await dlg.getByRole('radio', { name: 'Khác' }).click()
+    await dlg.getByRole('radio', { name: 'Đặt xe' }).click()
     await fillDT(dlg, 'Deadline', Date.parse(at(d4, '08:00')))
-    await dlg.getByRole('radio', { name: '30 phút' }).click()
     await dlg.getByLabel('Tiêu đề *').fill(TZ)
-    if (!(await dlg.getByTestId('remind-preview').textContent()).includes(`${vnText(Date.parse(at(d4, '08:00')))} 07:30`)) fail('preview in VN time')
+    const pv = await dlg.getByTestId('remind-preview').textContent()
+    if (!pv.includes(`${vnText(Date.parse(at(d3, '08:00')))} 08:00 (trước 1 ngày)`) || !pv.includes(`${vnText(Date.parse(at(d4, '08:00')))} 06:00 (trước 2 giờ)`)) fail(`preview in VN time: ${pv}`)
     await dlg.getByRole('button', { name: 'Tạo nhắc việc' }).click()
     await phone.getByText('Đã tạo nhắc việc.').last().waitFor()
     const r = await byTitle(TZ)
-    if (r.due_at.slice(0, 16) !== `${d4}T01:00` || r.remind_at.slice(0, 16) !== `${d4}T00:30`) fail(`stored UTC: ${r.due_at} ${r.remind_at}`)
+    if (r.due_at.slice(0, 16) !== `${d4}T01:00` || r.remind_at.slice(0, 16) !== `${d3}T01:00`) fail(`stored UTC: ${r.due_at} ${r.remind_at}`)
     const laptop = await open(1366, OWNER, 900, 'Asia/Tokyo', 'ja-JP')
     for (const p of [phone, laptop]) {
       await p.goto(`${BASE}/reminders?r=${r.id}`)
       const d = p.getByRole('dialog', { name: TZ })
       await d.getByText(`${vnText(Date.parse(at(d4, '08:00')))} 08:00`, { exact: true }).waitFor()
-      await d.getByText(`${vnText(Date.parse(at(d4, '08:00')))} 07:30 (trước 30 phút)`, { exact: true }).waitFor()
+      await d.getByText(`${vnText(Date.parse(at(d3, '08:00')))} 08:00 (trước 1 ngày)`, { exact: true }).waitFor()
       const issue = await dateIssues(p)
       if (issue) fail(`date format ${issue}`)
     }
     R.tz = r
     await phone.context().close(); await laptop.context().close()
   }
-  ok('Múi giờ: điện thoại đặt giờ Mỹ (en-US) nhập 08:00 → lưu 01:00 UTC; điện thoại và laptop đặt giờ Nhật đều hiện 08:00 / nhắc 07:30 giờ Việt Nam, DD/MM/YYYY 24h')
+  ok('Múi giờ: điện thoại đặt giờ Mỹ (en-US) nhập 08:00 → lưu 01:00 UTC; điện thoại và laptop đặt giờ Nhật đều hiện 08:00 / nhắc 08:00 hôm trước giờ Việt Nam, DD/MM/YYYY 24h')
 
   // ---------- 7. Two devices: edit on one, stale edit on the other is refused, completion shows up on focus
   {
@@ -431,11 +433,10 @@ try {
     await dlg.getByRole('button', { name: 'Sửa' }).click()
     const form = page.getByRole('dialog', { name: 'Sửa nhắc việc' })
     await fillDT(form, 'Deadline', Date.parse(at(d4, '10:00')))
-    await form.getByRole('radio', { name: '2 giờ', exact: true }).click()
     await form.getByRole('button', { name: 'Lưu thay đổi' }).click()
     await page.getByText('Đã lưu lên máy chủ.').waitFor()
     const e = await reminder(old.id)
-    if (!same(e.due_at, at(d4, '10:00')) || !same(e.remind_at, at(d4, '08:00')) || e.title !== TL) fail('setting the deadline later')
+    if (!same(e.due_at, at(d4, '10:00')) || !same(e.remind_at, at(d3, '10:00')) || e.title !== TL) fail('setting the deadline later')
     await page.context().close()
   }
   ok('Nhắc việc cũ không có Deadline: nằm ở mục riêng "Chưa thiết lập Deadline", không bị tính quá hạn, không thông báo, không hoãn được; bấm Sửa đặt Deadline thì thành nhắc việc bình thường, dữ liệu cũ giữ nguyên')

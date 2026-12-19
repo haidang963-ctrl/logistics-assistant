@@ -3,6 +3,7 @@ import type { AuditLogRow, BookingRow, BookingStatus, BookingUnitRow, Json, Tran
 import { CLOSED_STATUSES } from './labels'
 import { vnDayStart, addDays } from './time'
 import type { MasterKind } from './master'
+import { anchoredBookingIds } from './brotex'
 
 export type Booking = BookingRow
 export type BookingUnit = BookingUnitRow
@@ -13,7 +14,18 @@ export interface BookingFilter {
   transportType?: TransportType | ''
   from?: string // Vietnam date, transport date
   to?: string
+  /** Exact customer name (from the customer list) */
+  customer?: string
+  /** Vehicle / container type: on the booking or on any of its vehicles */
+  vehicleType?: string
+  /** Transport supplier: on the booking or (Brotex) on any active packing / delivery trip */
+  supplier?: string
+  /** Brotex anchor: 'yes' = a container anchored ≥ 1 day, 'no' = none */
+  anchor?: 'yes' | 'no' | ''
 }
+
+/** PostgREST quoted value inside or=(…) / in.(…) */
+const pq = (v: string) => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
 
 export const PAGE_SIZE = 200
 
@@ -46,6 +58,30 @@ export async function listBookings(orgId: string, f: BookingFilter, page = 0): P
   if (f.status === 'open') q = q.not('status', 'in', `(${CLOSED_STATUSES.map((x) => `"${x}"`).join(',')})`)
   else if (f.status) q = q.eq('status', f.status)
   if (f.transportType) q = q.eq('transport_type', f.transportType)
+  if (f.customer) q = q.eq('customer_name', f.customer)
+  if (f.vehicleType) {
+    // Bookings of that type, plus bookings where only some vehicles have that type
+    const { data, error } = await supabase.from('booking_units').select('booking_id, bookings!inner(vehicle_type)')
+      .eq('org_id', orgId).eq('vehicle_type', f.vehicleType)
+      .or(`vehicle_type.neq.${pq(f.vehicleType)},vehicle_type.is.null`, { referencedTable: 'bookings' }).limit(500)
+    if (error) throw error
+    q = q.or(orIds(`vehicle_type.eq.${pq(f.vehicleType)}`, (data ?? []).map((r) => r.booking_id)))
+  }
+  if (f.supplier) {
+    // Booking supplier, plus (Brotex) the supplier of any current packing / delivery trip
+    const { data, error } = await supabase.from('unit_trips').select('booking_id, bookings!inner(supplier_name)')
+      .eq('org_id', orgId).eq('state', 'active').eq('supplier_name', f.supplier)
+      .or(`supplier_name.neq.${pq(f.supplier)},supplier_name.is.null`, { referencedTable: 'bookings' }).limit(500)
+    if (error && !/unit_trips/.test(error.message ?? '')) throw error // before migration 0005: booking supplier only
+    q = q.or(orIds(`supplier_name.eq.${pq(f.supplier)}`, (data ?? []).map((r) => r.booking_id)))
+  }
+  if (f.anchor) {
+    const ids = await anchoredBookingIds(orgId)
+    if (f.anchor === 'yes') {
+      if (!ids.length) return { rows: [], more: false }
+      q = q.in('id', ids)
+    } else if (ids.length) q = q.not('id', 'in', `(${ids.join(',')})`)
+  }
   if (f.from) q = q.gte('transport_at', vnDayStart(f.from))
   if (f.to) q = q.lt('transport_at', vnDayStart(addDays(f.to, 1)))
 
@@ -56,6 +92,11 @@ export async function listBookings(orgId: string, f: BookingFilter, page = 0): P
   if (error) throw error
   const rows = (data ?? []) as unknown as BookingListRow[]
   return { rows: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE }
+}
+
+function orIds(first: string, ids: string[]): string {
+  const u = [...new Set(ids)]
+  return u.length ? `${first},id.in.(${u.join(',')})` : first
 }
 
 export async function getBooking(id: string): Promise<{ booking: Booking; units: BookingUnit[] }> {
@@ -82,6 +123,9 @@ export interface UnitDraft {
   delivery_at: string | null
   status: BookingStatus
   notes: string
+  /** Gói 1 (migration 0006): saved right after save_booking, matched by position (= seq) */
+  packing_area: string
+  inspection: boolean
 }
 
 export interface BookingDraft {
@@ -99,7 +143,19 @@ export interface BookingDraft {
   status: BookingStatus
   special_instructions: string
   internal_notes: string
+  /** Gói 2A: dates that create reminders automatically (migration 0007) */
+  cutoff_at: string | null
+  empty_return_at: string | null
+  order_expiry_at: string | null
+  /** Khu vực đóng hàng of the booking (migration 0009), saved right after save_booking */
+  packing_area: string
 }
+
+export const DEADLINE_FIELDS = [
+  { key: 'cutoff_at', label: 'Giao hàng trước cut-off' },
+  { key: 'empty_return_at', label: 'Hạn trả rỗng' },
+  { key: 'order_expiry_at', label: 'Hết hạn lệnh / miễn phí neo' },
+] as const
 
 /** Saves booking + units in one database transaction. Resolves only after the server confirms. */
 export async function saveBooking(
@@ -108,14 +164,59 @@ export async function saveBooking(
   units: UnitDraft[],
   newMaster: { kind: MasterKind; name: string }[],
 ): Promise<Booking> {
-  const { data, error } = await supabase.rpc('save_booking', {
+  const args = {
     p_org: orgId,
-    p_booking: booking as unknown as Json,
-    p_units: units as unknown as Json,
+    p_booking: (({ packing_area: _a, ...x }) => x)(booking) as unknown as Json,
+    p_units: units.map(({ packing_area: _p, inspection: _i, ...u }) => u) as unknown as Json,
     p_new_master: newMaster as unknown as Json,
-  })
+  }
+  // save_booking_v2 (0007) also saves the 3 dates in the same transaction
+  const { data, error } = await supabase.rpc('save_booking_v2', args)
+  if (error && (error.code === 'PGRST202' || /save_booking_v2/.test(error.message ?? ''))) {
+    // Database without migration 0007 yet: save as before, the dates cannot be stored
+    if (booking.cutoff_at || booking.empty_return_at || booking.order_expiry_at)
+      throw new Error('Chưa lưu được mốc ngày cut-off / trả rỗng / hết hạn lệnh: cơ sở dữ liệu chưa cập nhật (migration 0007). Hãy xoá các ngày này hoặc liên hệ quản trị.')
+    const old = await supabase.rpc('save_booking', args)
+    if (old.error) throw old.error
+    await saveBookingPackingArea(old.data as unknown as Booking, booking.packing_area)
+    await saveUnitExtras(old.data as unknown as Booking, units)
+    return old.data as unknown as Booking
+  }
   if (error) throw error
+  await saveBookingPackingArea(data as unknown as Booking, booking.packing_area)
+  await saveUnitExtras(data as unknown as Booking, units)
   return data as unknown as Booking
+}
+
+/** Booking-level Khu vực đóng hàng (0009): save_booking does not know the column, so it is written right after. */
+async function saveBookingPackingArea(b: Booking, value: string) {
+  const area = value.trim() || null
+  if ((b.packing_area ?? null) === area) return
+  const { error } = await supabase.from('bookings').update({ packing_area: area }).eq('id', b.id).select('id')
+  if (error) {
+    const missing = error.code === 'PGRST204' || /packing_area/.test(error.message ?? '')
+    throw new Error(missing
+      ? 'Booking đã lưu, nhưng chưa lưu được Khu vực đóng hàng: cơ sở dữ liệu chưa cập nhật (migration 0009).'
+      : `Booking đã lưu, nhưng chưa lưu được Khu vực đóng hàng: ${error.message}`)
+  }
+}
+
+/** Khu vực đóng hàng + Kiểm hoá per xe/cont: save_booking does not know these columns, so they are written
+ *  right after it (units are stored in form order, seq 1..n). Only changed values are sent. */
+async function saveUnitExtras(b: Booking, units: UnitDraft[]) {
+  const { data, error } = await supabase.from('booking_units').select('*').eq('booking_id', b.id).order('seq')
+  if (error) throw error
+  const rows = (data ?? []) as (BookingUnit & { packing_area?: string | null; inspection?: boolean | null })[]
+  for (let i = 0; i < Math.min(rows.length, units.length); i++) {
+    const r = rows[i], u = units[i]
+    const patch: Partial<BookingUnit> = {}
+    const area = u.packing_area.trim() || null
+    if ((r.packing_area ?? null) !== area) patch.packing_area = area
+    if ((r.inspection ?? false) !== u.inspection) patch.inspection = u.inspection
+    if (!Object.keys(patch).length) continue
+    const up = await supabase.from('booking_units').update(patch).eq('id', r.id).select('id')
+    if (up.error) throw new Error(`Booking đã lưu, nhưng chưa lưu được Khu vực đóng hàng / Kiểm hoá của xe ${i + 1}: ${up.error.message}`)
+  }
 }
 
 /** Quick status change with optimistic locking */

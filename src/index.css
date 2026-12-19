@@ -588,3 +588,48 @@ body.kb-open .fab { display: none; }
 .more-row { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: 12px var(--sp-4); flex-wrap: wrap; }
 @media (max-width: 760px) { .more-row .btn { flex: 1; } }
 .rb-nodeadline { background: #fef3c7; color: #92400e; }
+
+/* =========================================================================
+   Brotex containers (booking detail, only for Brotex domestic bookings)
+   ========================================================================= */
+.brx { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px dashed var(--line); display: grid; gap: var(--sp-2); }
+.brx-stages .segmented { display: flex; flex-wrap: wrap; max-width: 100%; }
+.brx-stages .segmented button { flex: 1 1 auto; }
+.brx-stage-select select { margin-top: 4px; }
+.brx-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-4); font-size: var(--fs-sm); }
+.brx-anchor { font-size: var(--fs-xs); font-weight: 700; color: var(--navy); background: #e8eef4; border-radius: 4px; padding: 2px 6px; white-space: nowrap; }
+.brx-anchor.provisional { color: var(--warning); background: var(--warning-bg); }
+.brx-trips-head { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); margin-top: var(--sp-1); font-size: var(--fs-sm); }
+.brx-trips { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-2); }
+.brx-trip { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); }
+.brx-trip.is-old { opacity: .6; background: var(--hover); }
+.brx-trip .li-title { font-size: var(--fs-sm); }
+.brx-trip-line { margin-top: 2px; overflow-wrap: anywhere; }
+.brx-trip-actions { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
+.brx-head-tags { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.brx-col { white-space: nowrap; }
+@media (max-width: 760px) {
+  .brx-trip-actions .btn { flex: 1; }
+}
+
+/* Gói 2B: Tổng quan */
+.r-dash.is-overdue { box-shadow: inset 3px 0 0 #dc2626; background: #fffafa; }
+li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
+.day-tag { font-size: var(--fs-xs); font-weight: 600; color: var(--blue); background: var(--blue-50); border-radius: 4px; padding: 1px 6px; }
+.tag.warn-tag { color: var(--warning); background: var(--warning-bg); }
+.tag.danger { color: var(--error); background: var(--error-bg); }
+
+/* Gói 2C: Brotex container – 2 boxes Đóng hàng / Giao hàng */
+.brx-boxes { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-2); }
+.brx-box { min-width: 0; overflow-wrap: anywhere; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--sp-2) var(--sp-3); font-size: var(--fs-sm); display: grid; gap: 4px; align-content: start; }
+.brx-box-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px var(--sp-2); }
+.brx-box-form .form-grid { grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--sp-2); }
+.brx-history-btn { padding-left: 0; font-size: var(--fs-xs); }
+@media (max-width: 760px) {
+  .brx-boxes { grid-template-columns: 1fr; }
+  .brx-box-form .form-grid { grid-template-columns: 1fr; }
+}
+.deadline-block { margin-top: var(--sp-3); padding-top: var(--sp-3); border-top: 1px dashed var(--line); }
+.deadline-block > .field-label { margin-bottom: var(--sp-2); }
+.kind-grid.kind-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.more-details { margin: var(--sp-3) 0; min-height: 48px; }

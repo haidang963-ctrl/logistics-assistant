@@ -26,6 +26,16 @@ echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
 echo "$OUT" | grep -q "ALL BROTEX DATABASE TESTS PASSED" || { echo "Brotex database test FAILED"; exit 1; }
 
 fresh la_dbtest
+OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/goi2a_test.sql | $PSQL -d la_dbtest 2>&1 || true)
+echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
+echo "$OUT" | grep -q "ALL GOI 2A DATABASE TESTS PASSED" || { echo "Gói 2A database test FAILED"; exit 1; }
+
+fresh la_dbtest
+OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/goi2d_test.sql | $PSQL -d la_dbtest 2>&1 || true)
+echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
+echo "$OUT" | grep -q "ALL GOI 2D DATABASE TESTS PASSED" || { echo "Gói 2D database test FAILED"; exit 1; }
+
+fresh la_dbtest
 cat tests/supabase_stub.sql migrations/20261217000001_foundation.sql migrations/20261217000002_booking_save.sql \
   tests/roundtrip_seed.sql | $PSQL -d la_dbtest
 snap() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
@@ -170,6 +180,139 @@ echo "$OUT" | grep -q '|CẢNH BÁO|' && { echo "warnings after 0005 rollback:";
 $PSQL -d la_dbtest -f migrations/20261218000005_brotex.sql >/dev/null
 [ "$(snap5)" = "$D5" ] || { echo "0005 re-apply changed data"; exit 1; }
 echo "✓ 0005 on existing Phase 1 + 2A data: data untouched, old grants untouched, no anon/PUBLIC/DELETE on new objects, 2A checks PASS; Brotex test passes; rollback restores grants + data exactly; re-apply OK"
+
+# ===== Gói 1 (migration 0006: packing_area + inspection) =====
+snap6() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
+  select to_jsonb(b)::text t from bookings b
+  union all select (to_jsonb(u) - array['packing_area','inspection'])::text from booking_units u
+  union all select to_jsonb(a)::text from audit_logs a) x"; }
+D6=$(snap6); ACL6=$(acl)
+$PSQL -d la_dbtest -f migrations/20261219000006_unit_packing_area_inspection.sql >/dev/null
+[ "$(snap6)" = "$D6" ] || { echo "0006 changed existing data"; exit 1; }
+$PSQL -At -d la_dbtest -c "select count(*) from booking_units where inspection or packing_area is not null" | grep -qx 0 || { echo "0006 defaults wrong"; exit 1; }
+$PSQL -d la_dbtest -c "update booking_units set packing_area = repeat('x', 101) where false" >/dev/null
+$PSQL -d la_dbtest -c "do \$\$ begin update booking_units set packing_area = repeat('x', 101); raise exception 'no-check'; exception when check_violation then null; end \$\$" >/dev/null \
+  || { echo "0006 length check missing"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261219000006_unit_packing_area_inspection_down.sql >/dev/null
+[ "$(snap6)" = "$D6" ] && [ "$(acl)" = "$ACL6" ] || { echo "0006 rollback changed data or grants"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261219000006_unit_packing_area_inspection.sql >/dev/null
+[ "$(snap6)" = "$D6" ] || { echo "0006 re-apply changed data"; exit 1; }
+echo "✓ 0006 on existing data: data + grants untouched, defaults empty/false, length check, rollback + re-apply OK"
+
+# ===== Gói 2A (migration 0007: booking dates -> automatic reminders) =====
+snap7() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
+  select (to_jsonb(b) - array['cutoff_at','empty_return_at','order_expiry_at'])::text t from bookings b
+  union all select to_jsonb(u)::text from booking_units u union all select to_jsonb(r)::text from reminders r
+  union all select to_jsonb(a)::text from audit_logs a) x"; }
+fdefs() { $PSQL -At -d la_dbtest -c "select md5(string_agg(pg_get_functiondef(p.oid), '|' order by proname))
+  from pg_proc p where pronamespace = 'public'::regnamespace and proname in ('check_my_reminders','reminder_kind_label','save_booking')"; }
+D7=$(snap7); ACL7=$(acl); F7=$(fdefs)
+$PSQL -d la_dbtest -f migrations/20261219000007_booking_deadlines_reminders.sql >/dev/null
+[ "$(snap7)" = "$D7" ] || { echo "0007 changed existing data"; exit 1; }
+$PSQL -At -d la_dbtest -c "select count(*) from bookings where cutoff_at is not null or empty_return_at is not null or order_expiry_at is not null" | grep -qx 0 || { echo "0007 filled dates"; exit 1; }
+$PSQL -d la_dbtest -f tests/goi2a_test.sql | grep -q "ALL GOI 2A DATABASE TESTS PASSED" || { echo "Gói 2A test failed on existing data"; exit 1; }
+[ "$(snap7)" = "$D7" ] || { echo "Gói 2A test left data behind"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261219000007_booking_deadlines_reminders_down.sql >/dev/null
+[ "$(snap7)" = "$D7" ] && [ "$(acl)" = "$ACL7" ] || { echo "0007 rollback changed data or grants"; exit 1; }
+[ "$(fdefs)" = "$F7" ] || { echo "0007 rollback did not restore the 0003 functions exactly"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261219000007_booking_deadlines_reminders.sql >/dev/null
+[ "$(snap7)" = "$D7" ] || { echo "0007 re-apply changed data"; exit 1; }
+echo "✓ 0007 on existing data: data + grants untouched, Gói 2A test passes, rollback restores data, grants and 0003 functions exactly; re-apply OK"
+
+# ===== Gói 2D (migration 0008: driver list) =====
+D8=$(snap7); ACL8=$(acl)
+$PSQL -d la_dbtest -f migrations/20261219000008_drivers.sql >/dev/null
+[ "$(snap7)" = "$D8" ] || { echo "0008 changed existing data"; exit 1; }
+[ "$(acl | tr ';' '\n' | grep -v 'drivers' | paste -sd';')" = "$ACL8" ] || { echo "0008 changed grants of existing tables"; exit 1; }
+$PSQL -d la_dbtest -f tests/goi2d_test.sql | grep -q "ALL GOI 2D DATABASE TESTS PASSED" || { echo "Gói 2D test failed on existing data"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261219000008_drivers_down.sql >/dev/null
+[ "$(snap7)" = "$D8" ] && [ "$(acl)" = "$ACL8" ] || { echo "0008 rollback changed data or grants"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261219000008_drivers.sql >/dev/null
+echo "✓ 0008 on existing data: data + grants of existing tables untouched, Gói 2D test passes, rollback + re-apply OK"
+
+# ===== Gói 1 follow-up (migration 0009: bookings.packing_area) =====
+snap9() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
+  select (to_jsonb(b) - array['cutoff_at','empty_return_at','order_expiry_at','packing_area'])::text t from bookings b
+  union all select to_jsonb(u)::text from booking_units u union all select to_jsonb(r)::text from reminders r
+  union all select to_jsonb(a)::text from audit_logs a) x"; }
+D9=$(snap9); ACL9=$(acl)
+$PSQL -d la_dbtest -f migrations/20261219000009_booking_packing_area.sql >/dev/null
+[ "$(snap9)" = "$D9" ] && [ "$(acl)" = "$ACL9" ] || { echo "0009 changed existing data or grants"; exit 1; }
+[ "$($PSQL -At -d la_dbtest -c "select count(*) from bookings where packing_area is not null")" = "0" ] || { echo "0009 filled values"; exit 1; }
+$PSQL -d la_dbtest -c "update bookings set packing_area = repeat('x', 101) where true" >/dev/null 2>&1 && { echo "0009 accepted 101 chars"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261219000009_booking_packing_area_down.sql >/dev/null
+[ "$(snap9)" = "$D9" ] && [ "$(acl)" = "$ACL9" ] || { echo "0009 rollback changed data or grants"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261219000009_booking_packing_area.sql >/dev/null
+echo "✓ 0009 on existing data: data + grants untouched, ≤ 100 chars enforced, rollback + re-apply OK"
+
+# ===== migration 0010: driver papers + customer contact =====
+snap10() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
+  select (to_jsonb(d) - array['id_number','id_issued_on','license_no','license_expires_on'])::text t from drivers d
+  union all select (to_jsonb(c) - array['company_name','contact_name','contact_phone'])::text from customers c
+  union all select to_jsonb(b)::text from bookings b union all select to_jsonb(a)::text from audit_logs a) x"; }
+$PSQL -d la_dbtest -c "insert into drivers (org_id, name, phone) select id, '[TEST] TX 0010', '0901' from organizations limit 1" >/dev/null 2>&1 || true
+D10=$(snap10); ACL10=$(acl)
+$PSQL -d la_dbtest -f migrations/20261219000010_driver_papers_customer_contact.sql >/dev/null
+[ "$(snap10)" = "$D10" ] && [ "$(acl)" = "$ACL10" ] || { echo "0010 changed existing data or grants"; exit 1; }
+$PSQL -d la_dbtest -c "update customers set contact_phone = repeat('9', 31) where true" >/dev/null 2>&1 && [ "$($PSQL -At -d la_dbtest -c 'select count(*) from customers')" != "0" ] && { echo "0010 accepted 31-char phone"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261219000010_driver_papers_customer_contact_down.sql >/dev/null
+[ "$(snap10)" = "$D10" ] && [ "$(acl)" = "$ACL10" ] || { echo "0010 rollback changed data or grants"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261219000010_driver_papers_customer_contact.sql >/dev/null
+echo "✓ 0010 on existing data: data + grants untouched, length limits enforced, rollback + re-apply OK"
+
+# Brotex DEV acceptance scripts (brotex_1 snapshot -> 0005 -> brotex_2 verify -> rollback -> verify -> re-apply -> verify x2):
+# no FAIL anywhere, the business/RLS part (D) ran, its test data left nothing behind, and sabotage is caught.
+# a database without Phase 2A (wrong project) is refused
+fresh la_dbtest
+cat tests/supabase_stub.sql migrations/20261217000001_foundation.sql migrations/20261217000002_booking_save.sql | $PSQL -d la_dbtest >/dev/null
+$PSQL -d la_dbtest -f acceptance/brotex_1_snapshot_before.sql >/dev/null 2>&1 && { echo "brotex_1 ran without 2A"; exit 1; }
+fresh la_dbtest
+cat tests/supabase_stub.sql migrations/20261217000001_foundation.sql migrations/20261217000002_booking_save.sql tests/roundtrip_seed.sql \
+  migrations/20261218000003_reminders.sql migrations/20261218000004_revoke_truncate_anon_sequences.sql | $PSQL -d la_dbtest >/dev/null
+$PSQL -d la_dbtest -f acceptance/brotex_1_snapshot_before.sql >/dev/null
+$PSQL -d la_dbtest -f acceptance/brotex_1_snapshot_before.sql >/dev/null 2>&1 && { echo "brotex_1 ran twice"; exit 1; }
+brx_left() { $PSQL -At -d la_dbtest -c "select (select count(*) from organizations where name like '[TEST] BRX %')
+  + (select count(*) from auth.users where email like 'la-brx-%@example.invalid') + (select count(*) from bookings where customer_name like '[TEST] BRX%')
+  + (select count(*) from customers where name like '[TEST] BRX%')"; }
+bverify() {  # $1 = label, $2 = min number of PASS lines from part D, $3 = 1 when the A0 "after rollback" line must be there
+  OUT=$($PSQL -At -F '|' -d la_dbtest -f acceptance/brotex_2_verify_after.sql)
+  echo "$OUT" | grep -q '|FAIL|' && { echo "brotex verify FAILED ($1):"; echo "$OUT" | grep '|FAIL|'; exit 1; }
+  echo "$OUT" | grep -q '|CẢNH BÁO|' && { echo "brotex verify warnings ($1):"; echo "$OUT" | grep '|CẢNH BÁO|'; exit 1; }
+  [ "$(echo "$OUT" | grep -c '|D[0-9]\. .*|PASS|')" -ge "$2" ] || { echo "Brotex part D did not run ($1)"; echo "$OUT"; exit 1; }
+  [ "$3" = 1 ] && { echo "$OUT" | grep -q '|A0\. .*|PASS|' || { echo "A0 missing after rollback"; exit 1; }; }
+  [ "$(brx_left)" = "0" ] || { echo "Brotex test data left behind ($1)"; exit 1; }
+}
+bverify "before 0005" 0 1
+$PSQL -d la_dbtest -f migrations/20261218000005_brotex.sql >/dev/null; bverify "after 0005" 10 0
+$PSQL -d la_dbtest -f acceptance/brotex_1_snapshot_before.sql >/dev/null 2>&1 && { echo "brotex_1 ran after 0005"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261218000005_brotex_down.sql >/dev/null; bverify "after 0005 rollback" 0 1
+$PSQL -d la_dbtest -f migrations/20261218000005_brotex.sql >/dev/null; bverify "after 0005 re-apply" 10 0; bverify "run again" 10 0
+# new [TEST] data after migration is allowed; an old row edited later is a warning; an old row changed in place / deleted is a FAIL
+OUT=$( { echo "begin; set local role authenticated; set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000000a1';
+  select public.save_booking((select id from organizations limit 1), '{\"transport_type\":\"Domestic\",\"customer_name\":\"[TEST] mới\"}', '[{\"container_no\":\"TESTNEW0001\"}]');
+  reset role;"; cat acceptance/brotex_2_verify_after.sql; echo "rollback;"; } | $PSQL -At -F '|' -d la_dbtest 2>&1 )
+echo "$OUT" | grep -q '|B\. Bảng bookings|PASS|.*thêm 1 dòng mới' || { echo "new booking not reported as new row"; echo "$OUT" | grep 'B\. Bảng'; exit 1; }
+echo "$OUT" | grep -q '|FAIL|' && { echo "new booking made verify FAIL"; exit 1; }
+OUT=$( { echo "begin; update bookings set internal_notes = 'sửa' where id = (select id from bookings order by created_at limit 1);"; cat acceptance/brotex_2_verify_after.sql; echo "rollback;"; } | $PSQL -At -F '|' -d la_dbtest 2>&1 )
+echo "$OUT" | grep -q '|B\. Bảng bookings|CẢNH BÁO|' || { echo "edited old booking not a warning"; echo "$OUT" | grep 'B\. Bảng bookings'; exit 1; }
+bcatch() {  # $1 = sabotage SQL, $2 = item expected to FAIL
+  OUT=$( { echo "begin;"; echo "$1"; cat acceptance/brotex_2_verify_after.sql; echo "rollback;"; } | $PSQL -At -F '|' -d la_dbtest 2>&1 )
+  echo "$OUT" | grep -q "|$2[^|]*|FAIL|" || { echo "brotex verify did NOT catch: $1 (expected $2 FAIL)"; echo "$OUT" | head -50; exit 1; }
+}
+bcatch "alter table bookings disable trigger user; update bookings set internal_notes = 'x', updated_at = '2000-01-01' where id = (select id from bookings limit 1); alter table bookings enable trigger user;" "B. Bảng bookings"
+bcatch "alter table audit_logs disable trigger user; delete from audit_logs where id = (select min(id) from audit_logs); alter table audit_logs enable trigger user;" "B. Bảng audit_logs"
+bcatch "create or replace function public.anchor_days(p_packed timestamptz, p_delivered timestamptz) returns integer language sql stable as \$\$ select (p_delivered::date - p_packed::date - 1) \$\$;" "A1"
+bcatch "alter table public.unit_trips disable trigger unit_trips_no_delete;" "A4"
+bcatch "alter view public.brotex_containers_v set (security_invoker = false);" "A7"
+bcatch "grant select on public.unit_trips to anon;" "C1"
+bcatch "grant select on public.brotex_containers_v to public;" "C1"
+bcatch "grant delete on public.unit_trips to authenticated;" "C2"
+bcatch "grant execute on function public.add_trip(uuid, text, timestamptz, text, text, text, text, text) to anon;" "C3"
+bcatch "create policy leak on public.unit_trips for select to authenticated using (true);" "D8"
+bcatch "drop policy unit_trips_update on public.unit_trips; create policy unit_trips_update on public.unit_trips for update to authenticated using (public.is_member(org_id));" "D7"
+bcatch "alter table public.booking_units drop constraint booking_units_stage_delivered;" "A5"
+bcatch "alter table public.unit_trips drop constraint unit_trips_replaced_needs_link;" "A5"
+echo "✓ Brotex DEV acceptance scripts: snapshot refuses twice / after 0005; PASS before, after 0005, after rollback, after re-apply, twice; test data fully undone; new rows allowed, later edits warned; catches changed/deleted old rows, wrong function, disabled trigger, view without security_invoker, anon/PUBLIC/DELETE grants, leaking read/update policies, missing constraints"
 
 # Two people change the same driver at the same moment: one wins, the other is told to reload; no duplicate, no orphan.
 fresh la_brx

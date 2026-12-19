@@ -53,4 +53,15 @@ export const FIELD_LABEL: Record<string, string> = {
   pickup_at: 'Giờ lấy hàng',
   delivery_at: 'Giờ giao hàng',
   notes: 'Ghi chú',
+  // Brotex (0005)
+  cont_stage: 'Trạng thái container',
+  packed_at: 'Ngày giờ đóng hàng',
+  delivered_at: 'Ngày giờ giao hàng',
+  // Gói 2A (0007)
+  cutoff_at: 'Giao hàng trước cut-off',
+  empty_return_at: 'Hạn trả rỗng',
+  order_expiry_at: 'Hết hạn lệnh / miễn phí neo',
+  // Gói 1 (0006)
+  packing_area: 'Khu vực đóng hàng',
+  inspection: 'Kiểm hoá',
 }

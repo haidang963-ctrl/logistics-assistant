@@ -50,6 +50,11 @@ try {
   const todayVn = today.split('-').reverse().join('/')
   await phone.getByLabel(/^Loại vận chuyển/).selectOption('Export')
   await phone.getByRole('combobox', { name: /^Khách hàng/ }).fill('Công ty Alpha')
+  // Gói 2D: on a phone a new booking shows only the required fields; the rest is behind "Thêm chi tiết"
+  if (await phone.getByRole('combobox', { name: 'Điểm lấy hàng', exact: true }).count()) throw new Error('phone form should hide optional fields')
+  if (await phone.getByLabel(/^Trạng thái booking/).count()) throw new Error('phone form should hide the status')
+  await shot(phone, '02a-phone-new-booking-required-only')
+  await phone.getByRole('button', { name: /Thêm chi tiết/ }).click()
   await phone.getByRole('combobox', { name: 'Điểm lấy hàng', exact: true }).fill('Cảng Cát Lái')
   await phone.getByRole('combobox', { name: 'Điểm giao hàng', exact: true }).fill('KCN Sóng Thần')
   await phone.getByLabel('Ngày vận chuyển', { exact: true }).pressSequentially(todayVn.replaceAll('/', ''))
@@ -148,7 +153,7 @@ try {
 
   // ---- Dashboard counts
   await laptop.goto(BASE)
-  await laptop.getByText('Booking đang hoạt động').waitFor()
+  await laptop.getByText(/^Xe chạy hôm nay và ngày mai/).waitFor() // Gói 2B dashboard
   await shot(laptop, '09-laptop-dashboard')
   ok('Laptop: dashboard renders')
 

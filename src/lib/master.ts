@@ -23,6 +23,10 @@ export interface MasterItem {
   address?: string | null
   tax_code?: string | null
   notes?: string | null
+  /** customers, migration 0010 */
+  company_name?: string | null
+  contact_name?: string | null
+  contact_phone?: string | null
   version: number
 }
 
@@ -48,6 +52,13 @@ export async function saveMaster(orgId: string, kind: MasterKind, item: Partial<
     Object.assign(fields, { phone: item.phone || null, email: item.email || null, address: item.address || null, tax_code: item.tax_code || null })
   }
   if (kind === 'location') fields.address = item.address || null
+  if (kind === 'customer') {
+    // migration 0010: sent only when filled in or already present, so customers still save before 0010 is run
+    for (const k of ['company_name', 'contact_name', 'contact_phone'] as const) {
+      const v = item[k]?.trim() || null
+      if (v !== null || k in item) fields[k] = v
+    }
+  }
 
   if (item.id) {
     const { data, error } = await supabase

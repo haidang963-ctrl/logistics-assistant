@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import StatusBadge from '../components/StatusBadge'
@@ -11,17 +11,26 @@ import type { BookingStatus, TransportType } from '../lib/database.types'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
 import { errorText } from '../lib/supabase'
 import { fmtDate, fmtDateTime } from '../lib/time'
+import { loadAnchors, orgHasBrotex, type BookingAnchor } from '../lib/brotex'
+import { exportBookingExcel } from '../lib/bookingExcel'
+import { loadAllMaster, type MasterLists } from '../lib/master'
 
 export default function BookingList() {
   const org = useOrg()
   const nav = useNavigate()
   const [params, setParams] = useSearchParams()
+  const latest = useRef(params)
+  useEffect(() => { latest.current = params }, [params])
   const filter: BookingFilter = {
     search: params.get('q') ?? '',
     status: (params.get('status') ?? '') as BookingFilter['status'],
     transportType: (params.get('type') ?? '') as TransportType | '',
     from: params.get('from') ?? '',
     to: params.get('to') ?? '',
+    customer: params.get('customer') ?? '',
+    vehicleType: params.get('vtype') ?? '',
+    supplier: params.get('supplier') ?? '',
+    anchor: (params.get('anchor') ?? '') as BookingFilter['anchor'],
   }
   const [search, setSearch] = useState(filter.search ?? '')
   const [rows, setRows] = useState<BookingListRow[]>([])
@@ -29,7 +38,24 @@ export default function BookingList() {
   const [page, setPage] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [hasBrx, setHasBrx] = useState(false)
+  const [anchors, setAnchors] = useState<Map<string, BookingAnchor>>(new Map())
+  const [master, setMaster] = useState<MasterLists | null>(null)
+  const [xlsBusy, setXlsBusy] = useState(false)
+  const [xlsNote, setXlsNote] = useState('')
   const key = params.toString()
+
+  // "Neo nhiều nhất" column and the "Neo" filter only exist for organizations with a Brotex customer
+  useEffect(() => {
+    orgHasBrotex(org.orgId).then(setHasBrx).catch(() => setHasBrx(false))
+    loadAllMaster(org.orgId).then(setMaster).catch(() => setMaster(null))
+  }, [org.orgId])
+  useEffect(() => {
+    if (!hasBrx || !rows.length) return setAnchors(new Map())
+    let cancelled = false
+    loadAnchors(org.orgId, rows.map((r) => r.id)).then((m) => !cancelled && setAnchors(m)).catch(() => {})
+    return () => { cancelled = true }
+  }, [hasBrx, rows, org.orgId])
 
   // Debounce the search box into the URL
   useEffect(() => {
@@ -72,19 +98,43 @@ export default function BookingList() {
   }
 
   function setParam(k: string, v: string) {
-    setParams((p) => {
-      const n = new URLSearchParams(p)
-      if (v) n.set(k, v)
-      else n.delete(k)
-      return n
-    }, { replace: true })
+    // Build on the latest URL we set: quick successive changes must not overwrite each other
+    const n = new URLSearchParams(latest.current)
+    if (v) n.set(k, v)
+    else n.delete(k)
+    if (n.toString() === latest.current.toString()) return
+    latest.current = n
+    setParams(n, { replace: true })
   }
-  const hasFilter = Boolean(filter.search || filter.status || filter.transportType || filter.from || filter.to)
+  const hasFilter = Boolean(filter.search || filter.status || filter.transportType || filter.from || filter.to
+    || filter.customer || filter.vehicleType || filter.supplier || filter.anchor)
+  /** Options of a master-data filter; keeps the chosen value even if it is no longer in the list */
+  const opts = (list: { name: string; active: boolean }[] | undefined, cur: string) => {
+    const names = (list ?? []).filter((i) => i.active || i.name === cur).map((i) => i.name)
+    return cur && !names.includes(cur) ? [cur, ...names] : names
+  }
+
+  async function exportExcel() {
+    setXlsBusy(true); setXlsNote(''); setError('')
+    try {
+      const r = await exportBookingExcel(org.orgId, filter)
+      setXlsNote(`Đã xuất ${r.bookings} booking, ${r.rows} dòng`)
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setXlsBusy(false)
+    }
+  }
 
   return (
     <section>
       <PageHeader title="Booking" subtitle="Tạo, tìm và cập nhật booking"
-        actions={org.canEdit && <Link to="/bookings/new" className="btn btn-primary"><Icon name="plus" /> Booking mới</Link>} />
+        actions={<>
+          <button className="btn" disabled={xlsBusy} onClick={exportExcel} title="Xuất danh sách booking đang lọc ra Excel (nội bộ, không có giá)">
+            <Icon name="download" size={16} /> {xlsBusy ? 'Đang xuất…' : 'Xuất Excel'}
+          </button>
+          {org.canEdit && <Link to="/bookings/new" className="btn btn-primary"><Icon name="plus" /> Booking mới</Link>}
+        </>} />
 
       <div className="card flush">
         <div className="toolbar">
@@ -102,13 +152,32 @@ export default function BookingList() {
             <option value="">Loại vận chuyển</option>
             {TRANSPORT_TYPES.map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
           </select>
+          <select aria-label="Khách hàng" value={filter.customer} onChange={(e) => setParam('customer', e.target.value)}>
+            <option value="">Khách hàng</option>
+            {opts(master?.customer, filter.customer ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+          <select aria-label="Loại xe/cont" value={filter.vehicleType} onChange={(e) => setParam('vtype', e.target.value)}>
+            <option value="">Loại xe/cont</option>
+            {opts(master?.vehicle_type, filter.vehicleType ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+          <select aria-label="Nhà vận tải" value={filter.supplier} onChange={(e) => setParam('supplier', e.target.value)}>
+            <option value="">Nhà vận tải</option>
+            {opts(master?.supplier, filter.supplier ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+          {(hasBrx || filter.anchor) && (
+            <select aria-label="Neo" value={filter.anchor} onChange={(e) => setParam('anchor', e.target.value)}>
+              <option value="">Neo</option>
+              <option value="yes">Có neo (≥ 1 ngày)</option>
+              <option value="no">Không neo</option>
+            </select>
+          )}
           <div className="range" title="Lọc theo ngày vận chuyển">
             <DateInput aria-label="Vận chuyển từ ngày" value={filter.from ?? ''} onChange={(v) => setParam('from', v)} />
             <span className="muted">–</span>
             <DateInput aria-label="Vận chuyển đến ngày" value={filter.to ?? ''} onChange={(v) => setParam('to', v)} />
           </div>
-          {hasFilter && <button className="btn btn-ghost" onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Xoá lọc</button>}
-          <span className="count">{loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} booking`}</span>
+          <span className="count">{loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} booking`}{xlsNote && ` · ${xlsNote}`}</span>
+          <button className="btn" disabled={!hasFilter} onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Xoá lọc</button>
         </div>
 
         {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
@@ -126,7 +195,7 @@ export default function BookingList() {
                 <thead>
                   <tr>
                     <th>Mã booking</th><th>Khách hàng</th><th>Tuyến</th><th>Vận chuyển</th>
-                    <th>Xe / Cont</th><th>Nhà vận tải</th><th>Trạng thái</th>
+                    <th>Xe / Cont</th><th>Nhà vận tải</th>{hasBrx && <th className="brx-col">Neo nhiều nhất</th>}<th>Trạng thái</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -139,6 +208,7 @@ export default function BookingList() {
                       <td className="tight mono">{fmtDateTime(b.transport_at) || <span className="muted">—</span>}</td>
                       <td className="cell-2 tight">{b.unit_count} × {b.vehicle_type || 'xe'}<UnitProgressLine b={b} /></td>
                       <td>{b.supplier_name || <span className="muted">—</span>}</td>
+                      {hasBrx && <td className="brx-col mono" data-testid="max-anchor">{anchorCell(anchors.get(b.id)) || <span className="muted">—</span>}</td>}
                       <td><StatusBadge status={b.status as BookingStatus} /></td>
                     </tr>
                   ))}
@@ -156,6 +226,7 @@ export default function BookingList() {
                     <div className="li-line"><Icon name="clock" size={14} />
                       <span>{fmtDateTime(b.transport_at) || 'Chưa có giờ'} · {b.unit_count} × {b.vehicle_type || 'xe'}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
                     <UnitProgressLine b={b} mobile />
+                    {anchorCell(anchors.get(b.id)) && <div className="li-line small" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</div>}
                   </Link>
                 </li>
               ))}
@@ -166,6 +237,12 @@ export default function BookingList() {
       </div>
     </section>
   )
+}
+
+/** Largest anchor days among the booking's Brotex containers (computed by the database) */
+function anchorCell(a: BookingAnchor | undefined): string {
+  if (!a || a.days == null) return ''
+  return `${a.days} ngày${a.provisional ? ' (tạm tính)' : ''}`
 }
 
 /** "2/3 xe đã giao", highlighted when the booking status does not match its units */

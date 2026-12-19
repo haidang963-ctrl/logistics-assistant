@@ -5,7 +5,7 @@ import StatusBadge from '../components/StatusBadge'
 import { useToast } from '../components/toast'
 import { Card, Dialog, EmptyState, ErrorBox, InfoGrid, Loading } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { getBooking, getHistory, route, setBookingStatus, type Booking, type BookingUnit } from '../lib/bookings'
+import { DEADLINE_FIELDS, getBooking, getHistory, route, setBookingStatus, type Booking, type BookingUnit } from '../lib/bookings'
 import type { AuditLogRow, BookingStatus } from '../lib/database.types'
 import { FIELD_LABEL, STATUSES, STATUS_LABEL, TRANSPORT_LABEL } from '../lib/labels'
 import { errorText } from '../lib/supabase'
@@ -16,6 +16,11 @@ import ReminderDetail, { ReminderBadges } from '../components/ReminderDetail'
 import ReminderForm, { type ReminderPreset } from '../components/ReminderForm'
 import { KIND_SHORT, isOverdue, loadBookingReminders, type ReminderItem } from '../lib/reminders'
 import { useNotifications } from '../lib/notifications'
+import BrotexPanel, { AnchorTag, StageBadge, brotexTitle } from '../components/BrotexContainer'
+import { STAGE_LABEL, loadBookingBrotex, type BrotexContainer, type UnitTrip } from '../lib/brotex'
+import type { ContStage } from '../lib/database.types'
+import { loadMaster, type MasterItem } from '../lib/master'
+import { loadDrivers, type Driver } from '../lib/drivers'
 
 // Link columns are derived from names; showing them in history would only add noise.
 const HIDDEN_FIELDS = new Set(['customer_id', 'supplier_id', 'pickup_location_id', 'delivery_location_id', 'vehicle_type_id', 'seq'])
@@ -23,9 +28,11 @@ const HIDDEN_FIELDS = new Set(['customer_id', 'supplier_id', 'pickup_location_id
 function showValue(field: string | null, v: string | null): string {
   if (v === null || v === '') return '(trống)'
   if (field === 'status' && v in STATUS_LABEL) return STATUS_LABEL[v as BookingStatus]
+  if (field === 'cont_stage' && v in STAGE_LABEL) return STAGE_LABEL[v as ContStage]
   if (field === 'transport_type' && v in TRANSPORT_LABEL) return TRANSPORT_LABEL[v as keyof typeof TRANSPORT_LABEL]
   if (field && /_at$/.test(field)) return fmtDateTime(v)
   if (field === 'booking_date') return fmtDate(v)
+  if (field === 'inspection') return v === 'true' ? 'Có' : 'Không'
   return v
 }
 
@@ -52,17 +59,21 @@ export default function BookingDetail() {
   const [newReminder, setNewReminder] = useState<ReminderPreset | null>(null)
   const [openReminder, setOpenReminder] = useState<string | null>(null)
   const [showClosed, setShowClosed] = useState(false)
+  const [brx, setBrx] = useState<{ containers: BrotexContainer[]; trips: UnitTrip[] }>({ containers: [], trips: [] })
+  const [suppliers, setSuppliers] = useState<MasterItem[]>([])
+  const [drivers, setDrivers] = useState<Driver[]>([])
   const { tick, refresh } = useNotifications()
   const announced = useRef(false)
 
   const load = useCallback(async () => {
     setError('')
     try {
-      const [d, h, r] = await Promise.all([getBooking(id), getHistory(id), loadBookingReminders(id)])
+      const [d, h, r, x] = await Promise.all([getBooking(id), getHistory(id), loadBookingReminders(id), loadBookingBrotex(id)])
       setBooking(d.booking)
       setUnits(d.units)
       setHistory(h)
       setReminders(r)
+      setBrx(x)
     } catch (e) {
       setError(errorText(e))
     }
@@ -71,6 +82,14 @@ export default function BookingDetail() {
   useEffect(() => {
     void load()
   }, [load])
+  // Supplier suggestions for the Brotex trip form (only loaded for Brotex bookings)
+  const isBrotex = brx.containers.length > 0
+  useEffect(() => {
+    if (isBrotex && org.canEdit) {
+      loadMaster(org.orgId, 'supplier').then(setSuppliers).catch(() => {})
+      loadDrivers(org.orgId).then(setDrivers).catch(() => {})
+    }
+  }, [isBrotex, org.canEdit, org.orgId])
   // Reminders also change on other devices: refresh them with every in-app check (≤ 60 s)
   useEffect(() => {
     if (tick > 1) loadBookingReminders(id).then(setReminders).catch(() => {})
@@ -106,6 +125,7 @@ export default function BookingDetail() {
   const progress = unitProgress(units)
   const mismatch = statusMismatch(b.status, units)
 
+  const brxByUnit = new Map(brx.containers.map((c) => [c.unit_id, c]))
   const unitLabel = new Map(units.map((u) => [u.id, `Xe/Cont #${u.seq}${u.container_no ? ` (${u.container_no})` : ''}`]))
   const rows: HistoryRow[] = (history?.logs ?? [])
     .filter((l) => !l.field || !HIDDEN_FIELDS.has(l.field))
@@ -146,6 +166,7 @@ export default function BookingDetail() {
         </div>
         <div className="summary-facts">
           <div><div className="fact-label">Tuyến</div><div className="fact-value">{route(b) || '—'}</div></div>
+          {b.packing_area && <div><div className="fact-label">Khu vực đóng hàng</div><div className="fact-value" data-testid="booking-packing-area">{b.packing_area}</div></div>}
           <div><div className="fact-label">Ngày giờ vận chuyển</div><div className="fact-value">{fmtDateTime(b.transport_at) || '—'}</div></div>
           <div><div className="fact-label">Nhà vận tải</div><div className="fact-value">{b.supplier_name || '—'}</div></div>
           <div><div className="fact-label">Xe / container</div><div className="fact-value">{b.unit_count} × {b.vehicle_type || 'xe'}</div></div>
@@ -176,6 +197,7 @@ export default function BookingDetail() {
           { label: 'Ngày booking', value: fmtDate(b.booking_date) },
           { label: 'Cập nhật lần cuối', value: fmtDateTime(b.updated_at) },
           { label: 'Tạo lúc', value: fmtDateTime(b.created_at) },
+          ...DEADLINE_FIELDS.filter((d) => b[d.key]).map((d) => ({ label: d.label, value: fmtDateTime(b[d.key]) })),
           { label: 'Yêu cầu đặc biệt', value: b.special_instructions && <span className="pre">{b.special_instructions}</span>, wide: true },
           { label: 'Ghi chú nội bộ', value: b.internal_notes && <span className="pre">{b.internal_notes}</span>, wide: true },
         ]} />
@@ -187,10 +209,19 @@ export default function BookingDetail() {
           <EmptyState icon="truck" title="Chưa có xe/container" />
         ) : (
           <div className="units">
-            {units.map((u) => (
-              <div key={u.id} className="unit-card">
+            {units.map((u) => {
+              const c = brxByUnit.get(u.id)
+              return (
+              <div key={u.id} className="unit-card" data-testid={c ? 'brx-card' : undefined}>
                 <div className="li-top">
-                  <span className="li-title">Xe {u.seq}/{units.length} · {u.vehicle_type || 'Xe'}{u.container_no && ` · ${u.container_no}`}</span>
+                  {c ? (
+                    <span className="li-title">
+                      <span className="unit-no" style={{ marginLeft: 0, marginRight: 6 }}>#{u.seq}</span>{brotexTitle(c)}
+                      <span className="brx-head-tags" style={{ marginLeft: 8 }}><StageBadge stage={c.stage} /><AnchorTag c={c} /></span>
+                    </span>
+                  ) : (
+                    <span className="li-title">Xe {u.seq}/{units.length} · {u.vehicle_type || 'Xe'}{u.container_no && ` · ${u.container_no}`}</span>
+                  )}
                   <span className="unit-actions">
                     <StatusBadge status={u.status} />
                     {org.canEdit && <button className="btn btn-sm" onClick={() => setEditUnit(u)} aria-label={`Cập nhật xe ${u.seq}`}>Cập nhật</button>}
@@ -207,10 +238,18 @@ export default function BookingDetail() {
                   { label: 'Số container', value: u.container_no },
                   { label: 'Giờ lấy hàng', value: fmtDateTime(u.pickup_at) },
                   { label: 'Giờ giao hàng', value: fmtDateTime(u.delivery_at) },
+                  ...(u.packing_area ? [{ label: 'Khu vực đóng hàng', value: u.packing_area }] : []),
+                  ...(u.inspection ? [{ label: 'Kiểm hoá', value: <span className="tag" data-testid="inspection-tag">Có kiểm hoá</span> }] : []),
                   ...(u.notes ? [{ label: 'Ghi chú', value: <span className="pre">{u.notes}</span>, wide: true }] : []),
                 ]} />
+                {c && (
+                  <BrotexPanel c={c} trips={brx.trips.filter((t) => t.unit_id === u.id)} canEdit={org.canEdit}
+                    bookingSupplier={b.supplier_name} suppliers={suppliers} drivers={drivers}
+                    onChanged={(msg) => { toast(msg); void load() }} />
+                )}
               </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </Card>

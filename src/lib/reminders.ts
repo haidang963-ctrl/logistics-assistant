@@ -7,25 +7,32 @@ export type Reminder = ReminderRow
 export const KIND_LABEL: Record<ReminderKind, string> = {
   book_truck: 'Đặt xe',
   confirm_supplier: 'Xác nhận nhà vận tải / tài xế',
-  cutoff: 'Cut-off',
+  cutoff: 'Giao hàng trước cut-off',
   stuffing: 'Hạn đóng hàng',
   container_drop: 'Hạn hạ container',
-  empty_return: 'Hạn trả container rỗng',
+  empty_return: 'Hạn trả rỗng',
   delivery: 'Hạn giao hàng',
-  free_time: 'Hết miễn phí neo container',
+  free_time: 'Hết hạn lệnh / hết miễn phí neo',
   other: 'Nhắc việc khác',
 }
 export const KINDS = Object.keys(KIND_LABEL) as ReminderKind[]
+/** Gói 2A: the only kinds offered for new reminders and shown in "Việc gấp". Old reminders of other kinds stay. */
+export const MAIN_KINDS: ReminderKind[] = ['book_truck', 'cutoff', 'empty_return', 'free_time']
 /** Short badge text for lists */
 export const KIND_SHORT: Record<ReminderKind, string> = {
   book_truck: 'Đặt xe', confirm_supplier: 'Xác nhận NVT', cutoff: 'Cut-off', stuffing: 'Đóng hàng',
-  container_drop: 'Hạ cont', empty_return: 'Trả rỗng', delivery: 'Giao hàng', free_time: 'Miễn phí neo', other: 'Khác',
+  container_drop: 'Hạ cont', empty_return: 'Trả rỗng', delivery: 'Giao hàng', free_time: 'Hết hạn lệnh', other: 'Khác',
 }
 export const STATUS_TEXT: Record<ReminderStatus, string> = { open: 'Chưa hoàn thành', done: 'Đã hoàn thành', cancelled: 'Đã huỷ' }
 export const PRIORITY_LABEL: Record<ReminderPriority, string> = { low: 'Thấp', normal: 'Bình thường', high: 'Cao' }
 export const SOURCE_LABEL: Record<ReminderSource, string> = {
   manual: 'Nhập tay', booking_transport: 'Giờ vận chuyển (booking)', unit_pickup: 'Giờ lấy hàng (xe)', unit_delivery: 'Giờ giao hàng (xe)',
+  booking_cutoff: 'Tự động từ mốc cut-off của booking', booking_empty_return: 'Tự động từ hạn trả rỗng của booking',
+  booking_order_expiry: 'Tự động từ hạn lệnh của booking',
 }
+/** Gói 2A: fixed "nhắc trước": 1 day (reminder time) + a second notification 2 hours before the deadline */
+export const FIXED_BEFORE_MIN = 1440
+export const isAutoSource = (s: ReminderSource) => s === 'booking_cutoff' || s === 'booking_empty_return' || s === 'booking_order_expiry'
 /** "Nhắc trước" choices in minutes */
 export const BEFORE_OPTIONS: { min: number; label: string }[] = [
   { min: 0, label: 'Đúng hạn' }, { min: 30, label: '30 phút' }, { min: 120, label: '2 giờ' },
