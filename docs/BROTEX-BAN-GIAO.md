@@ -41,7 +41,7 @@
 - Ô "Khu vực đóng hàng" + ô tích "Kiểm hoá" có ở MỌI booking (không chỉ Brotex), cả trong từng dòng xe/cont của form Tạo/Sửa booking và trong nút Cập nhật. Form booking lưu 2 ô này ngay sau save_booking (không cần migration mới). Excel cột 12 có dữ liệu cho mọi booking.
 - Sửa thêm: thanh lọc danh sách booking đổi lọc nhanh liên tiếp không bị mất lọc (giống Reminders.tsx).
 
-- Dang chốt 19/12 08:41 (phương án A): "Khu vực đóng hàng" của BOOKING nằm cạnh "Điểm lấy hàng" (mục 2 form booking), migration 0009 supabase/migrations/20261219000009_booking_packing_area.sql (+ rollback, kiểm tra supabase/acceptance/goi1b_2_verify_0009.sql). App ghi cột này ngay sau save_booking. Xe/cont vẫn có ô riêng ở nút Cập nhật (khi khác booking). Excel cột 12 = khu vực của xe/cont, không có thì của booking. Form: dòng xe/cont chỉ còn ô tích Kiểm hoá. 0009 CHƯA chạy trên DEV (Dang dán).
+- Dang chốt 19/12 08:41 (phương án A): "Khu vực đóng hàng" của BOOKING nằm cạnh "Điểm lấy hàng" (mục 2 form booking), migration 0009 supabase/migrations/20261219000009_booking_packing_area.sql (+ rollback, kiểm tra supabase/acceptance/goi1b_2_verify_0009.sql). App ghi cột này ngay sau save_booking. Xe/cont vẫn có ô riêng ở nút Cập nhật (khi khác booking). Excel cột 12 = khu vực của xe/cont, không có thì của booking. Form: dòng xe/cont chỉ còn ô tích Kiểm hoá. 0009 ĐÃ chạy trên DEV 19/12 08:49 (backup la_dev_truoc_0009.dump), kiểm tra 4 PASS.
 
 ### Bước tiếp theo (Gói 1 + Gói 2 đã code xong trên brotex-wip)
 1. XONG 19/12 07:25: Ref DEV xác nhận fzpkpozzdpblzjasgrlk. Backup la_dev_truoc_goi1_goi2.dump (179 KB, C:\Users\LENOVO).
