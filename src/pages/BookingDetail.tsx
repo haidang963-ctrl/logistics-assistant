@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import StatusBadge from '../components/StatusBadge'
@@ -12,6 +12,8 @@ import { errorText } from '../lib/supabase'
 import { statusCounts, statusMismatch, unitProgress, progressText } from '../lib/status'
 import { fmtDate, fmtDateTime } from '../lib/time'
 import UnitQuickEdit from '../components/UnitQuickEdit'
+import { canSeeUnitBuyPrices, loadUnitBuyPrices, type UnitBuyPrice } from '../lib/pricing'
+import { fmtMoney } from '../lib/rates'
 import ReminderDetail, { ReminderBadges } from '../components/ReminderDetail'
 import ReminderForm, { type ReminderPreset } from '../components/ReminderForm'
 import { KIND_SHORT, isOverdue, loadBookingReminders, type ReminderItem } from '../lib/reminders'
@@ -62,13 +64,17 @@ export default function BookingDetail() {
   const [brx, setBrx] = useState<{ containers: BrotexContainer[]; trips: UnitTrip[] }>({ containers: [], trips: [] })
   const [suppliers, setSuppliers] = useState<MasterItem[]>([])
   const [drivers, setDrivers] = useState<Driver[]>([])
+  const [buyPrices, setBuyPrices] = useState<UnitBuyPrice[]>([])
+  const [canSeeBuy, setCanSeeBuy] = useState(false)
   const { tick, refresh } = useNotifications()
   const announced = useRef(false)
 
   const load = useCallback(async () => {
     setError('')
     try {
-      const [d, h, r, x] = await Promise.all([getBooking(id), getHistory(id), loadBookingReminders(id), loadBookingBrotex(id)])
+      const [d, h, r, x, bp] = await Promise.all([getBooking(id), getHistory(id), loadBookingReminders(id), loadBookingBrotex(id),
+        loadUnitBuyPrices(id).catch(() => [])])
+      setBuyPrices(bp)
       setBooking(d.booking)
       setUnits(d.units)
       setHistory(h)
@@ -82,6 +88,7 @@ export default function BookingDetail() {
   useEffect(() => {
     void load()
   }, [load])
+  useEffect(() => { canSeeUnitBuyPrices(org.orgId).then(setCanSeeBuy).catch(() => setCanSeeBuy(false)) }, [org.orgId])
   // Supplier suggestions for the Brotex trip form (only loaded for Brotex bookings)
   const isBrotex = brx.containers.length > 0
   useEffect(() => {
@@ -240,6 +247,7 @@ export default function BookingDetail() {
                   { label: 'Giờ giao hàng', value: fmtDateTime(u.delivery_at) },
                   ...(u.packing_area ? [{ label: 'Khu vực đóng hàng', value: u.packing_area }] : []),
                   ...(u.inspection ? [{ label: 'Kiểm hoá', value: <span className="tag" data-testid="inspection-tag">Có kiểm hoá</span> }] : []),
+                  ...priceItems(u.sell_price, buyPrices.filter((p) => p.unit_id === u.id && p.buy_price != null), canSeeBuy),
                   ...(u.notes ? [{ label: 'Ghi chú', value: <span className="pre">{u.notes}</span>, wide: true }] : []),
                 ]} />
                 {c && (
@@ -304,6 +312,7 @@ export default function BookingDetail() {
 
       {editUnit && (
         <UnitQuickEdit unit={editUnit} code={b.booking_code} onClose={() => setEditUnit(null)}
+          pricing={'sell_price' in editUnit ? { booking: b, trips: brx.trips, buy: buyPrices, canSeeBuy } : undefined}
           onSaved={(changed) => {
             setEditUnit(null)
             toast(changed ? 'Đã lưu lên máy chủ.' : 'Không có thay đổi.')
@@ -377,4 +386,16 @@ function BookingReminders({ items, showClosed, onToggle, onOpen }: {
       )}
     </>
   )
+}
+
+/** Giá bán / Giá mua / Lãi of a xe/cont (Phase 3C). Buy price and margin only for people allowed to see buy prices. */
+function priceItems(sell: number | null | undefined, buy: UnitBuyPrice[], canSeeBuy: boolean) {
+  const items: { label: string; value: ReactNode }[] = []
+  if (sell != null) items.push({ label: 'Giá bán', value: <span className="mono" data-testid="unit-sell">{fmtMoney(sell)}</span> })
+  if (canSeeBuy && buy.length) {
+    const total = buy.reduce((n, p) => n + Number(p.buy_price), 0)
+    items.push({ label: 'Giá mua', value: <span className="mono" data-testid="unit-buy">{fmtMoney(total)}</span> })
+    if (sell != null) items.push({ label: 'Lãi', value: <span className="mono" data-testid="unit-profit" style={{ color: Number(sell) - total >= 0 ? 'var(--success)' : 'var(--danger)' }}>{fmtMoney(Number(sell) - total)}</span> })
+  }
+  return items
 }

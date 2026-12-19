@@ -14,6 +14,7 @@ import { loadDrivers, type Driver } from '../lib/drivers'
 import { inMaster, loadAllMaster, type MasterKind, type MasterLists } from '../lib/master'
 import { errorText } from '../lib/supabase'
 import { fmtDateTime, vnToday } from '../lib/time'
+import PriceHint from '../components/PriceHint'
 import { DateInput, DateTimeInput, TimeInput, useVnDateTime } from '../components/DateTimeInputs'
 
 const EMPTY_MASTER: MasterLists = { customer: [], supplier: [], location: [], vehicle_type: [] }
@@ -295,6 +296,7 @@ export default function BookingForm() {
               onChange={(v) => setField('supplier_name', v)}
               save={wantSave('supplier', b.supplier_name)} onSaveChange={toggleSave('supplier', b.supplier_name)} />
           </div>
+          <PriceHint customer={b.customer_name} from={b.pickup_location} to={b.delivery_location} type={b.vehicle_type} />
         </Section>
 
         <Section number={4} title={`Xe / Container (${units.length})`}
