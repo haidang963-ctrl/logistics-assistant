@@ -37,7 +37,7 @@ New query → dán `supabase/acceptance/goi1_2_verify_0006.sql` → Run.
 1. Danh sách Booking: **không còn** nút "Xuất Excel Brotex" và ô "All booking". Thanh lọc có: Trạng thái, Loại vận chuyển, Khách hàng, Loại xe/cont, Nhà vận tải, Neo, ngày; **Xoá lọc** ở cuối.
 2. Lọc **Khách hàng** = `[TEST] BROTEX KCN PHƯỚC ĐÔNG` → chỉ còn booking Brotex. **Neo** = Có neo → chỉ booking có cont neo ≥ 1 ngày. **Nhà vận tải** = nhà vận tải của một lần đóng/giao → booking Brotex đó hiện ra.
 3. Mở BK-2612-0003 → **Cập nhật** một cont → có ô **Khu vực đóng hàng** và ô tích **Kiểm hoá** → lưu → thẻ cont hiện "Khu vực đóng hàng" và "Có kiểm hoá"; Lịch sử ghi "Khu vực đóng hàng", "Kiểm hoá".
-4. Booking khách thường → Cập nhật xe → chỉ có **Kiểm hoá** (không có Khu vực đóng hàng).
+4. Booking khách thường → Cập nhật xe, hoặc Sửa booking (từng dòng xe/cont) → cũng có **Khu vực đóng hàng** và **Kiểm hoá** (Dang 19/12: mọi booking).
 5. **Xuất Excel** → file `BOOKING_NOI-BO_xuat-….xlsx`, 1 sheet "Tổng hợp", 19 cột. Cont Brotex: đúng 2 dòng Đóng hàng / Giao hàng, tài xế sau cùng; số ngày neo chỉ ở dòng Giao hàng. Xe thường: 1 dòng, Mục đích "Giao hàng" / "Giao hàng xuất" / "Giao hàng nhập". Trạng thái: Chưa giao / Đã giao / Huỷ chuyến. Không có giá, không có ghi chú nội bộ.
 
 Nếu app mở trước khi chạy 0006: danh sách, chi tiết và Excel vẫn chạy (2 cột mới để trống); chỉ việc **tích Kiểm hoá / nhập Khu vực đóng hàng** sẽ báo lỗi cho tới khi chạy 0006.

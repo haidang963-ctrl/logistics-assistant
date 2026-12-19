@@ -51,6 +51,8 @@ function emptyUnit(b: BookingDraft): UnitDraft {
     delivery_at: null,
     status: 'New',
     notes: '',
+    packing_area: '',
+    inspection: false,
   }
 }
 
@@ -103,7 +105,7 @@ export default function BookingForm() {
             id: u.id, version: u.version, vehicle_type: s(u.vehicle_type), driver_name: s(u.driver_name),
             driver_phone: s(u.driver_phone), truck_plate: s(u.truck_plate), trailer_plate: s(u.trailer_plate),
             container_no: s(u.container_no), seal_no: s(u.seal_no), pickup_at: u.pickup_at, delivery_at: u.delivery_at,
-            status: u.status, notes: s(u.notes),
+            status: u.status, notes: s(u.notes), packing_area: s(u.packing_area), inspection: u.inspection ?? false,
           })))
         }
       })
@@ -339,6 +341,14 @@ export default function BookingForm() {
                 <Field label="Giờ giao hàng" className="span-2">
                   <DateTimeInput label="Giờ giao hàng" value={u.delivery_at} onChange={(v) => setUnit(i, { delivery_at: v })} />
                 </Field>
+                <Field label="Khu vực đóng hàng" className="span-2">
+                  <input maxLength={100} value={u.packing_area} placeholder="VD: Kho 3, cửa số 2"
+                    onChange={(e) => setUnit(i, { packing_area: e.target.value })} />
+                </Field>
+                <label className="check span-2" style={{ alignSelf: 'end' }}>
+                  <input type="checkbox" checked={u.inspection} onChange={(e) => setUnit(i, { inspection: e.target.checked })} />
+                  <span>Kiểm hoá</span>
+                </label>
                 <Field label="Ghi chú" className="span-all">
                   <input value={u.notes} onChange={(e) => setUnit(i, { notes: e.target.value })} />
                 </Field>

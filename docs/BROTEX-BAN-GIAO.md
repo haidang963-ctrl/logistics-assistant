@@ -37,6 +37,10 @@
 - Kiểm tra cuối (19/12): run_db_tests.sh (mọi bộ + rollback/chạy lại 0006/0007/0008), vitest 33/33, build, lint 0 lỗi, e2e trên database mới (smoke, polish, phase1-final, responsive, reminders 11, acceptance-2a 11, brotex 20, goi2 7) PASS.
 - Script kiểm tra DEV: supabase/acceptance/goi2_2_verify_0007_0008.sql (chỉ đọc).
 
+### Góp ý Dang 19/12 07:53–07:55 (đã sửa)
+- Ô "Khu vực đóng hàng" + ô tích "Kiểm hoá" có ở MỌI booking (không chỉ Brotex), cả trong từng dòng xe/cont của form Tạo/Sửa booking và trong nút Cập nhật. Form booking lưu 2 ô này ngay sau save_booking (không cần migration mới). Excel cột 12 có dữ liệu cho mọi booking.
+- Sửa thêm: thanh lọc danh sách booking đổi lọc nhanh liên tiếp không bị mất lọc (giống Reminders.tsx).
+
 ### Bước tiếp theo (Gói 1 + Gói 2 đã code xong trên brotex-wip)
 1. XONG 19/12 07:25: Ref DEV xác nhận fzpkpozzdpblzjasgrlk. Backup la_dev_truoc_goi1_goi2.dump (179 KB, C:\Users\LENOVO).
 2. XONG 19/12 07:36: 0006, 0007, 0008 đã chạy trên DEV; goi1_2 (6 PASS) và goi2_2 (13 PASS), 0 FAIL.

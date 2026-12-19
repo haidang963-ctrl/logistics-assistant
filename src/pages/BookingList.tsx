@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import StatusBadge from '../components/StatusBadge'
@@ -19,6 +19,8 @@ export default function BookingList() {
   const org = useOrg()
   const nav = useNavigate()
   const [params, setParams] = useSearchParams()
+  const latest = useRef(params)
+  useEffect(() => { latest.current = params }, [params])
   const filter: BookingFilter = {
     search: params.get('q') ?? '',
     status: (params.get('status') ?? '') as BookingFilter['status'],
@@ -96,12 +98,13 @@ export default function BookingList() {
   }
 
   function setParam(k: string, v: string) {
-    setParams((p) => {
-      const n = new URLSearchParams(p)
-      if (v) n.set(k, v)
-      else n.delete(k)
-      return n
-    }, { replace: true })
+    // Build on the latest URL we set: quick successive changes must not overwrite each other
+    const n = new URLSearchParams(latest.current)
+    if (v) n.set(k, v)
+    else n.delete(k)
+    if (n.toString() === latest.current.toString()) return
+    latest.current = n
+    setParams(n, { replace: true })
   }
   const hasFilter = Boolean(filter.search || filter.status || filter.transportType || filter.from || filter.to
     || filter.customer || filter.vehicleType || filter.supplier || filter.anchor)

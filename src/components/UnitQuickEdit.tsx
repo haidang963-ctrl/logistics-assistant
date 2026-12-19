@@ -10,10 +10,9 @@ import { STATUSES, STATUS_LABEL } from '../lib/labels'
 import { errorText } from '../lib/supabase'
 
 /** Quick update of ONE vehicle/container (dispatch and booking detail). Other units are never touched. */
-export default function UnitQuickEdit({ unit, code, brotex = false, onClose, onSaved }: {
+export default function UnitQuickEdit({ unit, code, onClose, onSaved }: {
   unit: BookingUnit; code: string; onClose: () => void; onSaved: (changed: boolean) => void
   /** Brotex container: also shows "Khu vực đóng hàng" */
-  brotex?: boolean
 }) {
   const online = useOnline()
   const org = useOrg()
@@ -40,7 +39,7 @@ export default function UnitQuickEdit({ unit, code, brotex = false, onClose, onS
       driver_name: f.driver_name.trim() || null, driver_phone: f.driver_phone.trim() || null,
       truck_plate: up(f.truck_plate), trailer_plate: up(f.trailer_plate), container_no: up(f.container_no),
       seal_no: up(f.seal_no), pickup_at: f.pickup_at, delivery_at: f.delivery_at, status: f.status,
-      inspection: f.inspection, ...(brotex ? { packing_area: f.packing_area.trim() || null } : {}),
+      inspection: f.inspection, packing_area: f.packing_area.trim() || null,
     }
     // Send only the fields the user changed: nothing is written (and no history entry appears) for an unchanged form.
     // Before migration 0006 inspection is absent: treat it as "not ticked" so it is only sent when ticked.
@@ -82,11 +81,9 @@ export default function UnitQuickEdit({ unit, code, brotex = false, onClose, onS
             <Field label="Giờ giao hàng">
               <DateTimeInput label="Giờ giao hàng" value={f.delivery_at} onChange={(v) => setF((x) => ({ ...x, delivery_at: v }))} />
             </Field>
-            {brotex && (
-              <Field label="Khu vực đóng hàng" className="span-all">
-                <input maxLength={100} value={f.packing_area} onChange={set('packing_area')} placeholder="VD: Kho 3, cửa số 2" />
-              </Field>
-            )}
+            <Field label="Khu vực đóng hàng" className="span-all">
+              <input maxLength={100} value={f.packing_area} onChange={set('packing_area')} placeholder="VD: Kho 3, cửa số 2" />
+            </Field>
             <label className="check span-all">
               <input type="checkbox" checked={f.inspection} onChange={(e) => setF((x) => ({ ...x, inspection: e.target.checked }))} />
               <span>Kiểm hoá <span className="muted small">(chi tiết ghi ở Ghi chú / Remark)</span></span>

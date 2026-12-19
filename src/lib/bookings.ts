@@ -123,6 +123,9 @@ export interface UnitDraft {
   delivery_at: string | null
   status: BookingStatus
   notes: string
+  /** Gói 1 (migration 0006): saved right after save_booking, matched by position (= seq) */
+  packing_area: string
+  inspection: boolean
 }
 
 export interface BookingDraft {
@@ -162,7 +165,7 @@ export async function saveBooking(
   const args = {
     p_org: orgId,
     p_booking: booking as unknown as Json,
-    p_units: units as unknown as Json,
+    p_units: units.map(({ packing_area: _p, inspection: _i, ...u }) => u) as unknown as Json,
     p_new_master: newMaster as unknown as Json,
   }
   // save_booking_v2 (0007) also saves the 3 dates in the same transaction
@@ -173,10 +176,30 @@ export async function saveBooking(
       throw new Error('Chưa lưu được mốc ngày cut-off / trả rỗng / hết hạn lệnh: cơ sở dữ liệu chưa cập nhật (migration 0007). Hãy xoá các ngày này hoặc liên hệ quản trị.')
     const old = await supabase.rpc('save_booking', args)
     if (old.error) throw old.error
+    await saveUnitExtras(old.data as unknown as Booking, units)
     return old.data as unknown as Booking
   }
   if (error) throw error
+  await saveUnitExtras(data as unknown as Booking, units)
   return data as unknown as Booking
+}
+
+/** Khu vực đóng hàng + Kiểm hoá per xe/cont: save_booking does not know these columns, so they are written
+ *  right after it (units are stored in form order, seq 1..n). Only changed values are sent. */
+async function saveUnitExtras(b: Booking, units: UnitDraft[]) {
+  const { data, error } = await supabase.from('booking_units').select('*').eq('booking_id', b.id).order('seq')
+  if (error) throw error
+  const rows = (data ?? []) as (BookingUnit & { packing_area?: string | null; inspection?: boolean | null })[]
+  for (let i = 0; i < Math.min(rows.length, units.length); i++) {
+    const r = rows[i], u = units[i]
+    const patch: Partial<BookingUnit> = {}
+    const area = u.packing_area.trim() || null
+    if ((r.packing_area ?? null) !== area) patch.packing_area = area
+    if ((r.inspection ?? false) !== u.inspection) patch.inspection = u.inspection
+    if (!Object.keys(patch).length) continue
+    const up = await supabase.from('booking_units').update(patch).eq('id', r.id).select('id')
+    if (up.error) throw new Error(`Booking đã lưu, nhưng chưa lưu được Khu vực đóng hàng / Kiểm hoá của xe ${i + 1}: ${up.error.message}`)
+  }
 }
 
 /** Quick status change with optimistic locking */

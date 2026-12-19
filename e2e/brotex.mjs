@@ -290,15 +290,18 @@ const auditBefore = (await api(`/audit_logs?booking_id=eq.${brx.id}&select=id`))
 await card(p, `BRXU${uniq}1`).getByRole('button', { name: 'Cập nhật xe 1' }).click()
 await save(p)
 if ((await api(`/audit_logs?booking_id=eq.${brx.id}&select=id`)).length !== auditBefore) fail('unchanged quick edit wrote history')
-// Normal booking: Kiểm hoá yes, Khu vực đóng hàng no
+// Normal booking (Dang 19/12): Khu vực đóng hàng + Kiểm hoá on every booking
 await p.goto(`${BASE}/bookings/${normal.id}`)
 await p.getByRole('button', { name: 'Cập nhật xe 1' }).click()
 d = dialog(p)
-if (await d.getByLabel('Khu vực đóng hàng').count()) fail('normal booking must not show Khu vực đóng hàng')
+await d.getByLabel('Khu vực đóng hàng').fill('[TEST] Khu B')
 await d.getByLabel(/Kiểm hoá/).check()
 await save(p)
 await p.getByTestId('inspection-tag').waitFor()
-ok('màn hình cont: "Khu vực đóng hàng" (chỉ cont Brotex) + "Kiểm hoá" (mọi booking) lưu vào database, có lịch sử, mở-lưu không đổi thì không ghi')
+await p.getByText('[TEST] Khu B', { exact: true }).first().waitFor()
+const [nU] = await api(`/booking_units?id=eq.${nUnit.id}&select=packing_area`)
+if (nU.packing_area !== '[TEST] Khu B') fail(`normal unit packing_area ${JSON.stringify(nU)}`)
+ok('màn hình cont: "Khu vực đóng hàng" + "Kiểm hoá" (mọi booking) lưu vào database, có lịch sử, mở-lưu không đổi thì không ghi')
 
 // ---------- 4. Booking list: new filters + "Neo nhiều nhất"
 // Test master data for the dropdowns; cont 2 packing trip moved to another supplier (Đổi tài xế/xe), normal unit gets its own type

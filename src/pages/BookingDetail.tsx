@@ -302,7 +302,7 @@ export default function BookingDetail() {
       </Card>
 
       {editUnit && (
-        <UnitQuickEdit unit={editUnit} code={b.booking_code} brotex={brxByUnit.has(editUnit.id)} onClose={() => setEditUnit(null)}
+        <UnitQuickEdit unit={editUnit} code={b.booking_code} onClose={() => setEditUnit(null)}
           onSaved={(changed) => {
             setEditUnit(null)
             toast(changed ? 'Đã lưu lên máy chủ.' : 'Không có thay đổi.')
