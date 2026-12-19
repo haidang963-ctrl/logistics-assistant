@@ -19,7 +19,9 @@ const SIDEBAR: NavItem[] = [
   { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
   { to: '/calendar', label: 'Lịch', short: 'Lịch', icon: 'calendar' },
   { to: '/quotations', label: 'Báo giá', short: 'Báo giá', icon: 'tag' },
+  { to: '/reports', label: 'Báo cáo', short: 'Báo cáo', icon: 'chart' },
   { to: '/data', label: 'Dữ liệu & Sao lưu', short: 'Dữ liệu', icon: 'db' },
+  { to: '/admin', label: 'Quản trị', short: 'Quản trị', icon: 'shield' },
 ]
 /** Phone bottom nav: 4 main sections + "Thêm" */
 const BOTTOM = SIDEBAR.filter((n) => ['/', '/bookings', '/dispatch', '/quotations'].includes(n.to))
@@ -27,6 +29,8 @@ const BOTTOM = SIDEBAR.filter((n) => ['/', '/bookings', '/dispatch', '/quotation
 const MORE: NavItem[] = [
   { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
   { to: '/calendar', label: 'Lịch', short: 'Lịch', icon: 'calendar' },
+  { to: '/reports', label: 'Báo cáo', short: 'Báo cáo', icon: 'chart' },
+  { to: '/admin', label: 'Quản trị', short: 'Quản trị', icon: 'shield' },
   { to: '/data', label: 'Dữ liệu', short: 'Dữ liệu', icon: 'db' },
   { to: '/data#sao-luu', label: 'Sao lưu', short: 'Sao lưu', icon: 'history' },
 ]
@@ -73,7 +77,7 @@ function Shell({ children }: { children: ReactNode }) {
       <aside className="sidebar">
         <div className="brand"><BrandMark /><span>Logistics Assistant</span>{envBadge}<BellButton className="on-dark" /></div>
         <nav aria-label="Điều hướng chính">
-          {SIDEBAR.map((n) => (
+          {SIDEBAR.filter((n) => n.to !== '/admin' || org.isAdmin).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === '/'} title={n.label}>
               <Icon name={n.icon} /><span>{n.label}</span>
               {n.to === '/reminders' && overdue > 0 && <span className="nav-count" title={`${overdue} việc quá hạn`}>{overdue}</span>}
@@ -116,11 +120,12 @@ function Shell({ children }: { children: ReactNode }) {
 
 function MoreSheet({ overdue, onClose }: { overdue: number; onClose: () => void }) {
   const nav = useNavigate()
+  const { isAdmin } = useOrg()
   const go = (to: string) => { onClose(); nav(to) }
   return (
     <Dialog title="Thêm" onClose={onClose}>
       <ul className="more-list">
-        {MORE.map((m) => (
+        {MORE.filter((m) => m.to !== '/admin' || isAdmin).map((m) => (
           <li key={m.to}>
             <button type="button" onClick={() => go(m.to)}>
               <Icon name={m.icon} size={20} /><span>{m.label}</span>

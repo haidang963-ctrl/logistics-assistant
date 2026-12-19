@@ -12,7 +12,7 @@ import { useOrg } from '../lib/auth'
 import type { MasterLists } from '../lib/master'
 import {
   PRINT_FIELDS, QUOTES_NOT_MIGRATED, QUOTE_STATE_LABEL, blankLine, blankQuote, copyDraft, exportQuoteExcel, loadPrintInfo,
-  loadQuote, loadQuotes, quoteDraft, quoteState, saveQuote, savePrintInfo, setQuoteStatus, suggestSell,
+  loadQuote, loadQuotes, logoFromFile, quoteDraft, quoteState, saveQuote, savePrintInfo, savePrintLogo, setQuoteStatus, suggestSell,
   type LineDraft, type PrintInfo, type Quote, type QuoteDraft, type QuoteState, type QuoteStatus,
 } from '../lib/quotes'
 import { SURCHARGES, fmtMoney, lookupRates, moneyDigits, type SupplierRate } from '../lib/rates'
@@ -87,14 +87,26 @@ function PrintInfoDialog({ onClose }: { onClose: () => void }) {
   const org = useOrg()
   const toast = useToast()
   const [v, setV] = useState<PrintInfo | null>(null)
+  const [logo, setLogo] = useState<{ old: string | null; now: string | null }>({ old: null, now: null })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { loadPrintInfo(org.orgId).then(({ name, ...p }) => setV({ ...p, print_name: p.print_name || name })).catch((e) => setError(errorText(e))) }, [org.orgId])
+  useEffect(() => {
+    loadPrintInfo(org.orgId).then(({ name, logo: l, ...p }) => { setV({ ...p, print_name: p.print_name || name }); setLogo({ old: l, now: l }) })
+      .catch((e) => setError(errorText(e)))
+  }, [org.orgId])
   async function save(e: FormEvent) {
     e.preventDefault()
     if (!v) return
     setBusy(true)
-    try { await savePrintInfo(org.orgId, v); toast('Đã lưu thông tin in trên báo giá.'); onClose() } catch (err) { setError(errorText(err)); setBusy(false) }
+    try {
+      await savePrintInfo(org.orgId, v)
+      if (logo.now !== logo.old) await savePrintLogo(org.orgId, logo.now)
+      toast('Đã lưu thông tin in trên báo giá.'); onClose()
+    } catch (err) { setError(errorText(err)); setBusy(false) }
+  }
+  async function pickLogo(f: File | undefined) {
+    if (!f) return
+    try { const d = await logoFromFile(f); setLogo((l) => ({ ...l, now: d })) } catch (err) { setError(errorText(err)) }
   }
   return (
     <Dialog title="Thông tin công ty in trên báo giá" onClose={() => !busy && onClose()}
@@ -104,6 +116,13 @@ function PrintInfoDialog({ onClose }: { onClose: () => void }) {
         <form id="print-info" onSubmit={save}><div className="form-grid">
           {PRINT_FIELDS.map((f) => <Field key={f.key} label={f.label} className="span-all">
             <input value={v[f.key]} onChange={(e) => setV({ ...v, [f.key]: e.target.value })} /></Field>)}
+          <Field label="Logo (in góc trái bản in)" className="span-all">
+            <div className="logo-pick">
+              {logo.now ? <img src={logo.now} alt="Logo" className="logo-preview" /> : <span className="muted small">Chưa có logo</span>}
+              <input type="file" accept="image/png,image/jpeg,image/webp" aria-label="Chọn logo" onChange={(e) => pickLogo(e.target.files?.[0])} />
+              {logo.now && <button type="button" className="btn btn-sm" onClick={() => setLogo((l) => ({ ...l, now: null }))}>Bỏ logo</button>}
+            </div>
+          </Field>
         </div></form>
       )}
       {error && <ErrorBox>{error}</ErrorBox>}

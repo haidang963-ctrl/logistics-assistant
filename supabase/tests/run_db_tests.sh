@@ -46,6 +46,11 @@ echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
 echo "$OUT" | grep -q "ALL PHASE 3B DATABASE TESTS PASSED" || { echo "Phase 3B database test FAILED"; exit 1; }
 
 fresh la_dbtest
+OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/phase5_test.sql | $PSQL -d la_dbtest 2>&1 || true)
+echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
+echo "$OUT" | grep -q "ALL PHASE 5 DATABASE TESTS PASSED" || { echo "Phase 5 database test FAILED"; exit 1; }
+
+fresh la_dbtest
 OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/phase4_test.sql | $PSQL -d la_dbtest 2>&1 || true)
 echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
 echo "$OUT" | grep -q "ALL PHASE 4 DATABASE TESTS PASSED" || { echo "Phase 4 database test FAILED"; exit 1; }
@@ -337,6 +342,19 @@ $PSQL -d la_dbtest -f rollback/20261220000014_backup_restore_down.sql >/dev/null
 [ "$(snap14)" = "$D14" ] && [ "$(acl)" = "$ACL14" ] || { echo "0014 rollback changed data or grants"; exit 1; }
 $PSQL -d la_dbtest -f migrations/20261220000014_backup_restore.sql >/dev/null
 echo "✓ 0014 on existing data: data + triggers untouched, Phase 4 test passes, rollback restores data + grants; re-apply OK"
+
+# ===== migration 0015: members + logo (Phase 5) =====
+snap15() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
+  select (to_jsonb(m) - 'disabled')::text t from organization_members m union all select (to_jsonb(o) - 'print_logo')::text from organizations o
+  union all select to_jsonb(b)::text from bookings b union all select to_jsonb(a)::text from audit_logs a
+  union all select policyname||qual from pg_policies where tablename = 'organization_members') x"; }
+D15=$(snap15); ACL15=$(acl)
+$PSQL -d la_dbtest -f migrations/20261220000015_members_logo.sql >/dev/null
+$PSQL -d la_dbtest -f tests/phase5_test.sql | grep -q "ALL PHASE 5 DATABASE TESTS PASSED" || { echo "Phase 5 test failed on existing data"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261220000015_members_logo_down.sql >/dev/null
+[ "$(snap15)" = "$D15" ] && [ "$(acl)" = "$ACL15" ] || { echo "0015 rollback changed data, member policy or grants"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261220000015_members_logo.sql >/dev/null
+echo "✓ 0015 on existing data: Phase 5 test passes, rollback restores members, policy + grants; re-apply OK"
 
 # Brotex DEV acceptance scripts (brotex_1 snapshot -> 0005 -> brotex_2 verify -> rollback -> verify -> re-apply -> verify x2):
 # no FAIL anywhere, the business/RLS part (D) ran, its test data left nothing behind, and sabotage is caught.

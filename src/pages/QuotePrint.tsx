@@ -12,7 +12,7 @@ import { fmtDate } from '../lib/time'
 export default function QuotePrint() {
   const { id } = useParams()
   const org = useOrg()
-  const [data, setData] = useState<{ q: Quote; info: PrintInfo & { name: string }; cust: CustomerInfo | null; by: string } | null>(null)
+  const [data, setData] = useState<{ q: Quote; info: PrintInfo & { name: string; logo: string | null }; cust: CustomerInfo | null; by: string } | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
     if (!id) return
@@ -44,7 +44,7 @@ export default function QuotePrint() {
       </div>
       <article className="print-sheet" data-testid="quote-print">
         <header className="print-top">
-          <div><div className="print-company">{(info.print_name || info.name).toUpperCase()}</div>{contact && <div className="print-muted">{contact}</div>}</div>
+          <div className="print-brand">{info.logo && <img src={info.logo} alt="" className="print-logo" />}<div><div className="print-company">{(info.print_name || info.name).toUpperCase()}</div>{contact && <div className="print-muted">{contact}</div>}</div></div>
           <div style={{ textAlign: 'right' }}>Số: <strong>{q.quote_code}</strong><br />Ngày: {fmtDate(q.quote_date)}</div>
         </header>
         <h1 className="print-title">BẢNG BÁO GIÁ VẬN CHUYỂN</h1>

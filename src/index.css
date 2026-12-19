@@ -763,3 +763,30 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .table.compact td, .table.compact th { padding: 6px 8px; }
 .hist-list { list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); }
 .hist-list li { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+
+/* ---------- Phase 5: Báo cáo, Quản trị, logo ---------- */
+.rep-filters { align-items: center; }
+.rep-date { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); }
+.rep-date input { width: 130px; }
+.rep-totals { display: flex; flex-wrap: wrap; gap: var(--sp-4); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--line); }
+.rep-totals div { display: flex; flex-direction: column; min-width: 110px; }
+.rep-totals b { font-size: var(--fs-xl); font-variant-numeric: tabular-nums; }
+.rep-totals span { font-size: var(--fs-sm); color: var(--text-2); }
+.rep-table { padding: var(--sp-3) var(--sp-4) 0; }
+.rep-table h3 { font-size: var(--fs-md); margin: 0 0 var(--sp-2); }
+.rep-note { padding: 0 var(--sp-4) var(--sp-3); }
+.table td.num, .table th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.warn-text { color: var(--warning); }
+.admin-grid { display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); align-items: start; }
+@media (max-width: 1100px) { .admin-grid { grid-template-columns: 1fr; } }
+.member { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.member.is-locked { background: #fafafa; }
+.member-main { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.member-actions { display: flex; gap: var(--sp-2); align-items: center; }
+.add-member { display: flex; gap: var(--sp-2); flex-wrap: wrap; }
+.add-member input { flex: 1 1 200px; min-width: 0; }
+.log-change { max-width: 360px; overflow-wrap: anywhere; font-size: var(--fs-sm); }
+.logo-pick { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; }
+.logo-preview { max-height: 48px; max-width: 160px; border: 1px solid var(--line); border-radius: 4px; }
+.print-brand { display: flex; gap: 14px; align-items: center; }
+.print-logo { max-height: 64px; max-width: 200px; object-fit: contain; }

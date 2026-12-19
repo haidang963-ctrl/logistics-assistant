@@ -20,6 +20,8 @@ const PATHS = {
   box: 'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',
   user: 'M20 21a8 8 0 0 0-16 0M12 13a5 5 0 1 0 0-10 5 5 0 0 0 0 10z',
   calendar: 'M3 5h18v16H3zM16 3v4M8 3v4M3 10h18',
+  chart: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z',
   history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
   chevron: 'M9 18l6-6-6-6',
   arrow: 'M5 12h14M13 6l6 6-6 6',

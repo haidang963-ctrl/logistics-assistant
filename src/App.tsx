@@ -13,6 +13,8 @@ import Quotations from './pages/Quotations'
 import DataBackup from './pages/DataBackup'
 import Reminders from './pages/Reminders'
 import Calendar from './pages/Calendar'
+import Reports from './pages/Reports'
+import Admin from './pages/Admin'
 import QuotePrint from './pages/QuotePrint'
 
 export default function App() {
@@ -31,7 +33,7 @@ export default function App() {
     return (
       <div className="center-box card">
         <h2>Chưa được cấp quyền</h2>
-        <p>{error || 'Tài khoản của bạn chưa được thêm vào tổ chức nào. Hãy liên hệ quản trị viên.'}</p>
+        <p>{error || 'Tài khoản của bạn chưa được thêm vào tổ chức nào, hoặc đang bị tạm khoá. Hãy liên hệ quản trị viên.'}</p>
         <button className="btn" onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
       </div>
     )
@@ -56,6 +58,8 @@ function AppShell() {
         <Route path="/dispatch" element={<Dispatch />} />
         <Route path="/reminders" element={<Reminders />} />
         <Route path="/calendar" element={<Calendar />} />
+        <Route path="/reports" element={<Reports />} />
+        <Route path="/admin" element={<Admin />} />
         <Route path="/quotations" element={<Quotations />} />
         <Route path="/data" element={<DataBackup />} />
         <Route path="*" element={<Navigate to="/" replace />} />

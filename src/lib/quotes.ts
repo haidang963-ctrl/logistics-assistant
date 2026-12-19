@@ -160,12 +160,32 @@ export const PRINT_FIELDS: { key: keyof PrintInfo; label: string }[] = [
   { key: 'print_name', label: 'Tên công ty (in trên báo giá)' }, { key: 'print_address', label: 'Địa chỉ' },
   { key: 'print_tax_code', label: 'Mã số thuế' }, { key: 'print_phone', label: 'Điện thoại' }, { key: 'print_email', label: 'Email' },
 ]
-export async function loadPrintInfo(orgId: string): Promise<PrintInfo & { name: string }> {
+export async function loadPrintInfo(orgId: string): Promise<PrintInfo & { name: string; logo: string | null }> {
   const { data, error } = await supabase.from('organizations').select('*').eq('id', orgId).single()
   if (error) throw error
   const o = data as Record<string, string | null>
   return { name: o.name ?? '', print_name: o.print_name ?? '', print_address: o.print_address ?? '', print_tax_code: o.print_tax_code ?? '',
-    print_phone: o.print_phone ?? '', print_email: o.print_email ?? '' }
+    print_phone: o.print_phone ?? '', print_email: o.print_email ?? '', logo: o.print_logo ?? null }
+}
+/** Phase 5C: logo on the printed quote (needs migration 0015) */
+export async function savePrintLogo(orgId: string, logo: string | null): Promise<void> {
+  const { error } = await supabase.from('organizations').update({ print_logo: logo } as never).eq('id', orgId)
+  if (error) throw /print_logo/.test(error.message ?? '') ? new Error('Cần chạy migration 0015 (Phase 5) trước khi lưu logo.') : friendly(error)
+}
+/** Shrinks an image file to at most 480 × 160 px, PNG data URL (small enough for the database) */
+export async function logoFromFile(file: File): Promise<string> {
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Chọn ảnh PNG, JPG hoặc WEBP.')
+  const url = URL.createObjectURL(file)
+  try {
+    const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => bad(new Error('Không đọc được ảnh.')); i.src = url })
+    const k = Math.min(1, 480 / img.width, 160 / img.height)
+    const c = document.createElement('canvas')
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k))
+    c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
+    const data = c.toDataURL('image/png')
+    if (data.length > 400000) throw new Error('Ảnh quá lớn.')
+    return data
+  } finally { URL.revokeObjectURL(url) }
 }
 export async function savePrintInfo(orgId: string, p: PrintInfo): Promise<void> {
   const clean = Object.fromEntries(Object.entries(p).map(([k, v]) => [k, v.trim() || null]))

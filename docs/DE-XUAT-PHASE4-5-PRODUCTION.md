@@ -51,6 +51,8 @@ Chi tiết: [PHASE2B-DE-XUAT.md](PHASE2B-DE-XUAT.md). Còn 3 câu cần anh ch�
 
 ## Phase 5 – Báo cáo, phân quyền nhân viên, quản trị
 
+**Đã duyệt 19/12 22:39, đã code 20/12** theo các đề xuất in đậm. Thử: docs/PHASE5-NGHIEM-THU-DEV.md.
+
 ### 5A. Thành viên và vai trò
 - Trang **Thành viên** (chủ / quản trị): danh sách người dùng, vai trò, ngày tham gia; đổi vai trò; tạm khoá (không xoá).
 - Vai trò hiện có: **Chủ tổ chức**, **Quản trị** (như chủ trừ khôi phục dữ liệu, quyền xem giá mua, đổi chủ), **Nhân viên** (tạo/sửa booking, điều xe, báo giá), **Chỉ xem**.
