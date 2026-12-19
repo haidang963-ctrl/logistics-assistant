@@ -6,6 +6,7 @@ import { DateInput } from '../components/DateTimeInputs'
 import { useToast } from '../components/toast'
 import { Card, ConfirmDialog, Dialog, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
+import CustomerQuotes from './CustomerQuotes'
 import { loadAllMaster, type MasterLists } from '../lib/master'
 import {
   NOT_MIGRATED, SURCHARGES, STATE_LABEL, blankRate, canSeeBuyPrice, cancelRate, fmtMoney, fmtPct, loadBuyPriceAccess,
@@ -48,7 +49,7 @@ export default function Quotations() {
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
       {tab === 'customer' ? (
-        <Card><EmptyState icon="tag" title="Phần 3B – đang làm">Phiếu báo giá khách hàng, In / PDF và Xuất Excel sẽ có sau khi nghiệm thu phần Giá nhà vận tải.</EmptyState></Card>
+        <CustomerQuotes rates={allowed ? rates : null} master={master} />
       ) : allowed === undefined && !error ? <Loading />
         : allowed === null ? <Card><EmptyState icon="db" title="Chưa sẵn sàng">{NOT_MIGRATED}</EmptyState></Card>
         : tab === 'access' && isOwner ? <AccessPanel />

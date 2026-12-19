@@ -12,6 +12,7 @@ import Dispatch from './pages/Dispatch'
 import Quotations from './pages/Quotations'
 import DataBackup from './pages/DataBackup'
 import Reminders from './pages/Reminders'
+import QuotePrint from './pages/QuotePrint'
 
 export default function App() {
   const { session, org, loading, error } = useAuth()
@@ -34,6 +35,15 @@ export default function App() {
       </div>
     )
 
+  return (
+    <Routes>
+      <Route path="/print/quote/:id" element={<QuotePrint />} />
+      <Route path="*" element={<AppShell />} />
+    </Routes>
+  )
+}
+
+function AppShell() {
   return (
     <Layout>
       <Routes>
