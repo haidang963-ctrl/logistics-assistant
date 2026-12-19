@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, useOrg } from '../lib/auth'
 import { useMobileKeyboard, useOnline } from '../lib/hooks'
@@ -6,7 +6,7 @@ import { ROLE_LABEL } from '../lib/labels'
 import { NotificationsProvider, useNotifications } from '../lib/notifications'
 import { supabase } from '../lib/supabase'
 import Icon, { type IconName } from './Icon'
-import { BellButton } from './NotificationBell'
+import { BellButton, NotifySwitch } from './NotificationBell'
 import { Dialog } from './ui'
 
 interface NavItem { to: string; label: string; short: string; icon: IconName }
@@ -17,6 +17,7 @@ const SIDEBAR: NavItem[] = [
   { to: '/bookings', label: 'Booking', short: 'Booking', icon: 'list' },
   { to: '/dispatch', label: 'Vận tải / Điều xe', short: 'Điều xe', icon: 'truck' },
   { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
+  { to: '/calendar', label: 'Lịch', short: 'Lịch', icon: 'calendar' },
   { to: '/quotations', label: 'Báo giá', short: 'Báo giá', icon: 'tag' },
   { to: '/data', label: 'Dữ liệu & Sao lưu', short: 'Dữ liệu', icon: 'db' },
 ]
@@ -25,6 +26,7 @@ const BOTTOM = SIDEBAR.filter((n) => ['/', '/bookings', '/dispatch', '/quotation
 /** Inside "Thêm" */
 const MORE: NavItem[] = [
   { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
+  { to: '/calendar', label: 'Lịch', short: 'Lịch', icon: 'calendar' },
   { to: '/data', label: 'Dữ liệu', short: 'Dữ liệu', icon: 'db' },
   { to: '/data#sao-luu', label: 'Sao lưu', short: 'Sao lưu', icon: 'history' },
 ]
@@ -48,7 +50,20 @@ function Shell({ children }: { children: ReactNode }) {
   const { overdue } = useNotifications()
   const [moreOpen, setMoreOpen] = useState(false)
   const loc = useLocation()
+  const navTo = useNavigate()
   useMobileKeyboard()
+  // Tapping a system notification (Phase 2B) opens the reminder inside the running app
+  useEffect(() => {
+    const go = (url: unknown) => { if (typeof url === 'string' && url.startsWith('/')) navTo(url) }
+    const onOpen = (e: Event) => go((e as CustomEvent).detail)
+    const onSw = (e: MessageEvent) => { if (e.data?.type === 'la-open') go(e.data.url) }
+    window.addEventListener('la-open', onOpen)
+    navigator.serviceWorker?.addEventListener('message', onSw)
+    return () => {
+      window.removeEventListener('la-open', onOpen)
+      navigator.serviceWorker?.removeEventListener('message', onSw)
+    }
+  }, [navTo])
   const env = import.meta.env.VITE_APP_ENV
   const envBadge = env && env !== 'production' ? <span className="env-badge">{env}</span> : null
   const moreActive = MORE.some((m) => loc.pathname === m.to.split('#')[0])
@@ -114,6 +129,7 @@ function MoreSheet({ overdue, onClose }: { overdue: number; onClose: () => void 
             </button>
           </li>
         ))}
+        <li><NotifySwitch /></li>
         <li>
           <button type="button" onClick={() => { onClose(); void supabase.auth.signOut() }}>
             <Icon name="logout" size={20} /><span>Đăng xuất</span><Icon name="chevron" size={16} />

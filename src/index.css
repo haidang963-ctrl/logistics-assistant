@@ -681,3 +681,70 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .price-block { border-top: 1px solid var(--line); margin-top: var(--sp-3); padding-top: var(--sp-3); }
 .price-hint { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: var(--sp-2); font-size: var(--fs-sm); color: var(--text-2); }
 .price-hint strong { color: var(--text); }
+
+/* ---------- Phase 2B: Lịch ---------- */
+.cal-nav { align-items: center; }
+.cal-move { display: inline-flex; gap: 4px; }
+.btn-icon-only { width: var(--control-h); padding: 0; justify-content: center; }
+.cal-title { font-size: var(--fs-lg); margin: 0; font-weight: 600; }
+.cal-count { margin-left: auto; font-size: var(--fs-sm); }
+.cal-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-sm); white-space: nowrap; cursor: pointer; }
+.cal-toggle input { width: 18px; height: 18px; }
+/* colours by reminder type; vehicles dashed green */
+.cal-ev { --c: #64748b; }
+.cal-ev.ck-book_truck { --c: #2563eb; } .cal-ev.ck-cutoff { --c: #ea580c; } .cal-ev.ck-empty_return { --c: #0d9488; }
+.cal-ev.ck-free_time { --c: #7c3aed; } .cal-ev.ck-delivery { --c: #0891b2; } .cal-ev.ck-stuffing { --c: #ca8a04; }
+.cal-ev.veh { --c: #15803d; }
+.cal-month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+.cal-wd { font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); text-align: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cal-cell { min-height: 112px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 4px; cursor: pointer; min-width: 0; }
+.cal-cell:nth-child(7n + 7) { border-right: 0; }
+.cal-cell.out { background: #fafbfc; } .cal-cell.out .cal-dnum { color: var(--text-3); }
+.cal-cell.sel { background: var(--blue-50); }
+.cal-dnum { font: inherit; font-size: var(--fs-sm); font-weight: 600; border: 0; background: none; cursor: pointer; width: 26px; height: 26px; border-radius: 13px; padding: 0; color: var(--text); }
+.cal-cell.today .cal-dnum { background: var(--navy); color: #fff; }
+.cal-chips { display: flex; flex-direction: column; gap: 2px; }
+.chip-1 { font: inherit; font-size: 12px; text-align: left; display: flex; align-items: center; gap: 3px; width: 100%; min-width: 0; border: 0; border-left: 3px solid var(--c);
+  background: color-mix(in srgb, var(--c) 10%, #fff); border-radius: 3px; padding: 2px 4px; cursor: pointer; color: var(--text); white-space: nowrap; overflow: hidden; }
+.chip-1 .ev-title { overflow: hidden; text-overflow: ellipsis; }
+.chip-1 .ev-time { font-variant-numeric: tabular-nums; color: var(--text-2); flex: none; }
+.cal-ev.veh.chip-1 { border-left-style: dashed; background: #f3faf5; color: #166534; }
+.cal-ev.overdue.chip-1, .cal-ev.overdue.ev-row { outline: 1.5px solid #dc2626; outline-offset: -1.5px; }
+.cal-ev.closed { opacity: .55; } .cal-ev.closed .ev-title { text-decoration: line-through; }
+.cal-more { font: inherit; font-size: 12px; border: 0; background: none; color: var(--blue-700); cursor: pointer; text-align: left; padding: 0 4px; }
+.cal-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border-top: 1px solid var(--line); min-height: 320px; }
+.cal-wcol { border-right: 1px solid var(--line); padding: 4px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.cal-wcol:last-child { border-right: 0; } .cal-wcol.today { background: var(--blue-50); }
+.cal-whead { font: inherit; font-size: var(--fs-sm); font-weight: 600; border: 0; background: none; cursor: pointer; padding: 4px 2px 6px; text-align: left; color: var(--text); }
+.cal-day-head { font-weight: 600; padding: 10px var(--sp-4) 6px; border-top: 1px solid var(--line); background: #fafbfc; }
+.cal-empty { padding: var(--sp-3) var(--sp-4); margin: 0; }
+.cal-list { list-style: none; margin: 0; padding: 0; }
+.ev-row { font: inherit; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; border: 0; border-left: 4px solid var(--c);
+  border-bottom: 1px solid var(--line); background: var(--surface); padding: 10px var(--sp-4) 10px 12px; cursor: pointer; color: var(--text); min-height: 56px; }
+.ev-row:hover { background: var(--hover); }
+.ev-row.veh { border-left-style: dashed; background: #f7fcf8; }
+.ev-row .ev-time { width: 44px; flex: none; color: var(--text-2); }
+.ev-main { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.ev-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.ev-row .ev-title { font-weight: 500; overflow-wrap: anywhere; }
+.ev-sub { font-size: var(--fs-sm); color: var(--text-2); overflow-wrap: anywhere; }
+.veh-tag { color: #166534; background: #dcfce7; display: inline-flex; align-items: center; gap: 3px; }
+@media (max-width: 760px) {
+  .cal-nav .cal-title { flex: 1 1 auto; }
+  .cal-count { margin-left: 0; flex: 1 1 100%; }
+  .cal-cell { min-height: 46px; padding: 2px; display: flex; flex-direction: column; align-items: center; }
+  .cal-dnum { width: 30px; height: 30px; border-radius: 15px; }
+  .cal-dots { display: flex !important; gap: 2px; justify-content: center; align-items: center; height: 8px; }
+  .cal-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--c); }
+  .cal-dots .dot-over { width: 6px; height: 6px; border-radius: 3px; background: #dc2626; box-shadow: 0 0 0 1px #fff; }
+}
+
+/* ---------- Phase 2B: thông báo trên máy này ---------- */
+.notify-switch.compact { margin: 0 0 var(--sp-3); }
+.notify-switch.compact .notify-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; font: inherit; padding: 0 12px;
+  border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; color: var(--text); }
+.notify-btn.on { color: var(--success); }
+.notify-switch.compact .notify-btn.on { border-color: var(--success); background: var(--success-bg); }
+.notify-off { margin-left: auto; font-size: var(--fs-sm); color: var(--text-2); text-decoration: underline; }
+.notify-note { font-size: var(--fs-sm); color: var(--warning); margin: 6px 0 0; padding: 0 var(--sp-5); }
+.notify-switch.compact .notify-note { padding: 0; }

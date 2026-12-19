@@ -309,7 +309,7 @@ Nút Lưu cố định ở cuối bảng và không bị bàn phím che, dùng l
 - Thông báo trình duyệt:
   - Chỉ bật khi người dùng bấm "Bật thông báo" và cho phép.
   - Chỉ hiện khi app hoặc tab còn đang chạy.
-  - Chỉ máy vừa tạo ra thông báo mới hiện thông báo hệ thống, nên không hiện trùng trên nhiều máy.
+  - (Dang duyệt 19/12/2026) Hiện trên **mọi máy đã bật**, mỗi máy một lần (máy tự nhớ thông báo đã hiện). Không cần migration.
 
 ## 8. Để giai đoạn sau (cần duyệt riêng)
 

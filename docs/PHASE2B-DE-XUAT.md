@@ -1,6 +1,6 @@
 # Phase 2B — Đề xuất kế hoạch (chờ duyệt)
 
-Trạng thái: **đề xuất, chưa làm.** Phase 2B chỉ bắt đầu khi Phase 2A đã được nghiệm thu trên DEV và bạn duyệt tài liệu này.
+Trạng thái: **đã duyệt 19/12/2026 22:35–22:39, đã code 20/12/2026** (lịch theo Deadline; có giờ xe kèm công tắc; thông báo trên mọi máy đã bật, không migration). Hướng dẫn thử: docs/PHASE2B-NGHIEM-THU-DEV.md.
 Phạm vi theo thiết kế đã duyệt (docs/PHASE2-NHAC-VIEC.md, mục 7): lịch xem theo ngày/tuần/tháng và thông báo trình duyệt.
 Không có Push khi app đóng, không có nhắc việc lặp lại, không có quy tắc tự tạo nhắc việc, không dùng AI.
 

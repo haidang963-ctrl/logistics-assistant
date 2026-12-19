@@ -12,6 +12,7 @@ import Dispatch from './pages/Dispatch'
 import Quotations from './pages/Quotations'
 import DataBackup from './pages/DataBackup'
 import Reminders from './pages/Reminders'
+import Calendar from './pages/Calendar'
 import QuotePrint from './pages/QuotePrint'
 
 export default function App() {
@@ -54,6 +55,7 @@ function AppShell() {
         <Route path="/bookings/:id/edit" element={<BookingForm />} />
         <Route path="/dispatch" element={<Dispatch />} />
         <Route path="/reminders" element={<Reminders />} />
+        <Route path="/calendar" element={<Calendar />} />
         <Route path="/quotations" element={<Quotations />} />
         <Route path="/data" element={<DataBackup />} />
         <Route path="*" element={<Navigate to="/" replace />} />
