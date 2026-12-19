@@ -3,7 +3,7 @@
 ## Đã xong
 - Thiết kế đã duyệt: docs/BROTEX-THIET-KE-DA-DUYET.md (mục 2.8), Dang duyệt 18/12 00:01.
 - Migration supabase/migrations/20261218000005_brotex.sql (+ _down.sql) đã chạy trên Supabase DEV
-  logistics-assistant-dev, Project Ref fzkpozzdpblzjasgrlk, lúc 12:31 18/12. Kiểm tra 42/42 PASS.
+  logistics-assistant-dev, Project Ref fzpkpozzdpblzjasgrlk, lúc 12:31 18/12. Kiểm tra 42/42 PASS.
   Backup trước khi chạy: la_dev_truoc_brotex.dump trên Desktop của Dang. Snapshot tạm đã xoá.
 - Dang test app local (nhánh brotex-wip, nối DEV) mục 1–7 OK lúc 20:51 18/12 (BK-2612-0003).
 - Hướng dẫn nghiệm thu DEV: docs/BROTEX-NGHIEM-THU-DEV.md; script supabase/acceptance/brotex_1/2/9.
@@ -17,7 +17,7 @@
 
 ## Việc tiếp theo (cập nhật 19/12 00:52; Duet dừng, chuyển cho phiên gói Pro)
 - Dang 19/12 00:48 DUYỆT CẢ Gói 1 và Gói 2, "không cần hỏi lại". Chi tiết từng gói: docs/GOI-1-VA-GOI-2.md.
-- Migration chỉ chạy trên DEV (Project Ref fzkpozzdpblzjasgrlk) khi Dang tự dán SQL; không đụng Production, không dùng Supabase HUESA.
+- Migration chỉ chạy trên DEV (Project Ref fzpkpozzdpblzjasgrlk) khi Dang tự dán SQL; không đụng Production, không dùng Supabase HUESA.
 
 ### Gói 1 – XONG (phiên Pro, 19/12 ~01:30 giờ VN)
 - Migration 0006 supabase/migrations/20261219000006_unit_packing_area_inspection.sql (+ rollback): booking_units.packing_area (≤100 ký tự), booking_units.inspection (mặc định false). CHƯA chạy trên DEV.
@@ -38,7 +38,7 @@
 - Script kiểm tra DEV: supabase/acceptance/goi2_2_verify_0007_0008.sql (chỉ đọc).
 
 ### Bước tiếp theo (Gói 1 + Gói 2 đã code xong trên brotex-wip)
-1. Dang đối chiếu Ref DEV (2 cách viết: fzkpozzdpblzjasgrlk / fzpkpozzdpblzjasgrlk, xem thanh địa chỉ Dashboard), backup pg_dump.
+1. Ref DEV đã xác nhận 19/12 07:25: fzpkpozzdpblzjasgrlk. Dang backup pg_dump.
 2. Dang dán 0006 → 0007 → 0008 trên DEV + 2 script kiểm tra, theo docs/GOI-2-NGHIEM-THU-DEV.md.
 3. Dang thử app local mục 7 của hướng dẫn đó, góp ý. Phiên sau sửa theo góp ý, không thêm việc ngoài docs/GOI-1-VA-GOI-2.md.
 4. Sau khi Dang nghiệm thu: gộp brotex-wip vào main (cần Dang đồng ý). Production chưa được duyệt.

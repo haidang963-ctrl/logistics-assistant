@@ -10,18 +10,12 @@ Migration chỉ chạy khi Dang tự dán SQL. Claude không có quyền vào Su
 - `supabase/acceptance/goi1_2_verify_0006.sql`: thử trước 0006 (FAIL đúng chỗ), sau 0006 (PASS), sau rollback (FAIL đúng chỗ).
 
 ## 1. Đối chiếu Project Ref (bắt buộc)
-Ghi chép đang có **hai cách viết** Ref DEV, khác nhau 1 ký tự:
-- `fzkpozzdpblzjasgrlk` (ghi trong BROTEX-BAN-GIAO.md)
-- `fzpkpozzdpblzjasgrlk` (ghi trong ghi chép dự án ngày 17/12)
-
-Trước khi dán SQL: mở Supabase Dashboard → project **logistics-assistant-dev** (tổ chức "Logistics Assistant"),
-đọc Ref trên thanh địa chỉ `supabase.com/dashboard/project/<ref>`, và nhìn tên project góc trên bên trái.
-Đúng project DEV thì mới làm tiếp. (Nhờ Claude sửa lại ghi chép cho đúng Ref thật.)
+Project Ref DEV đã xác nhận (Dang, 19/12 07:25): **`fzpkpozzdpblzjasgrlk`**. Trước khi dán SQL vẫn nhìn thanh địa chỉ `supabase.com/dashboard/project/<ref>` và tên project **logistics-assistant-dev** góc trên bên trái cho chắc.
 
 ## 2. Sao lưu (bắt buộc)
-PowerShell, như lần Brotex (thay `<ref>`, `<mật-khẩu>`, host pooler `aws-1-ap-southeast-1.pooler.supabase.com`):
+PowerShell, như lần Brotex (thay `<mật-khẩu>`, host pooler `aws-1-ap-southeast-1.pooler.supabase.com`):
 ```powershell
-& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" "postgresql://postgres.<ref>:<mật-khẩu>@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres" `
+& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" "postgresql://postgres.fzpkpozzdpblzjasgrlk:<mật-khẩu>@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres" `
   --schema=public --format=custom --no-owner --file="la_dev_truoc_goi1.dump"
 ```
 File phải lớn hơn 0 KB. Không gửi file hay mật khẩu vào chat.

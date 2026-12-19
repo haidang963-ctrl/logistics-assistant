@@ -12,17 +12,12 @@ Thứ tự bắt buộc: **0006 → 0007 → 0008**. Mỗi file chạy một l�
 - Script kiểm tra `goi1_2_verify_0006.sql` và `goi2_2_verify_0007_0008.sql`: trước migration FAIL đúng chỗ, sau migration PASS hết, sau rollback FAIL đúng chỗ.
 
 ## 1. Đối chiếu Project Ref (bắt buộc)
-Ghi chép đang có **hai cách viết** Ref DEV, khác nhau 1 ký tự:
-- `fzkpozzdpblzjasgrlk` (trong BROTEX-BAN-GIAO.md)
-- `fzpkpozzdpblzjasgrlk` (trong ghi chép dự án 17/12)
-
-Mở Supabase Dashboard → project **logistics-assistant-dev** (tổ chức "Logistics Assistant"), đọc Ref trên thanh địa chỉ
-`supabase.com/dashboard/project/<ref>` và tên project góc trên bên trái. Đúng DEV mới làm tiếp. Báo Claude Ref đúng để sửa ghi chép.
+Project Ref DEV đã xác nhận (Dang, 19/12 07:25): **`fzpkpozzdpblzjasgrlk`**. Trước khi dán SQL vẫn nhìn thanh địa chỉ `supabase.com/dashboard/project/<ref>` và tên project **logistics-assistant-dev** góc trên bên trái cho chắc.
 
 ## 2. Sao lưu (bắt buộc, một lần trước 0006)
-PowerShell (thay `<ref>`, `<mật-khẩu>`):
+PowerShell (thay `<mật-khẩu>`):
 ```powershell
-& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" "postgresql://postgres.<ref>:<mật-khẩu>@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres" `
+& "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe" "postgresql://postgres.fzpkpozzdpblzjasgrlk:<mật-khẩu>@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres" `
   --schema=public --format=custom --no-owner --file="la_dev_truoc_goi1_goi2.dump"
 ```
 File phải lớn hơn 0 KB.
