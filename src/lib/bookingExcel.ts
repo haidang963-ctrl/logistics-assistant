@@ -148,3 +148,116 @@ export async function exportBookingExcel(orgId: string, f: BookingFilter): Promi
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
   return { bookings: bookings.length, rows: rows.length - 1 }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// "Xuất Excel Brotex" (Dang 19/12): list sent to the person who registers gate papers at Brotex.
+// One table per carrier (NVT): title "BROTEX / <NVT>", columns STT | NGÀY LẤY HÀNG | TÊN TÀI XẾ | SĐT | SỐ XE | SỐ CONT.
+// Source: the current (active) Đóng hàng trip of every Brotex container in the filtered list; cancelled
+// bookings / containers are left out. Date = trip date in Vietnam time, DD/MM/YY like Dang's sample.
+export const GATE_HEADER = ['STT', 'NGÀY LẤY HÀNG', 'TÊN TÀI XẾ', 'SĐT', 'SỐ XE', 'SỐ CONT']
+export const GATE_WIDTHS = [6, 16, 26, 14, 14, 16]
+export const NO_SUPPLIER = 'CHƯA CÓ NHÀ VẬN TẢI'
+
+export interface GateTable { supplier: string; rows: Cell[][] }
+
+/** "21/12/26" (Vietnam date, 2-digit year) */
+export function fmtShortDate(iso: string | null | undefined): string {
+  const d = fmtDate(iso)
+  return d ? `${d.slice(0, 6)}${d.slice(8)}` : ''
+}
+
+/** Pure: tables by carrier (A→Z), rows by pickup date then container number. */
+export function buildBrotexGateTables(bookings: BookingListRow[], units: UnitLite[], containers: ContLite[], trips: TripLite[]): GateTable[] {
+  const bookingOf = new Map(bookings.map((b) => [b.id, b]))
+  const unitOf = new Map(units.map((u) => [u.id, u]))
+  const isBrotex = new Set(containers.map((c) => c.unit_id))
+  const current = new Map<string, TripLite>()
+  for (const t of trips) {
+    if (t.state !== 'active' || t.purpose !== 'pack' || !isBrotex.has(t.unit_id)) continue
+    const cur = current.get(t.unit_id)
+    if (!cur || t.trip_no > cur.trip_no) current.set(t.unit_id, t)
+  }
+  type Item = { supplier: string; at: string; t: TripLite; u: UnitLite }
+  const items: Item[] = []
+  for (const [unitId, t] of current) {
+    const u = unitOf.get(unitId)
+    const b = u && bookingOf.get(u.booking_id)
+    if (!u || !b || b.status === 'Cancelled' || u.status === 'Cancelled') continue
+    const supplier = (t.supplier_name || b.supplier_name || '').trim() || NO_SUPPLIER
+    items.push({ supplier, at: t.trip_at ?? '', t, u })
+  }
+  const groups = new Map<string, Item[]>()
+  for (const i of items) groups.set(i.supplier, [...(groups.get(i.supplier) ?? []), i])
+  return [...groups.keys()].sort((a, z) => a.localeCompare(z, 'vi')).map((supplier) => ({
+    supplier,
+    rows: groups.get(supplier)!
+      .sort((a, z) => a.at.localeCompare(z.at) || (a.u.container_no ?? '').localeCompare(z.u.container_no ?? ''))
+      .map((i, n) => [n + 1, fmtShortDate(i.t.trip_at), i.t.driver_name ?? '', i.t.driver_phone ?? '', i.t.truck_plate ?? '',
+        i.u.container_no ?? '']),
+  }))
+}
+
+export function brotexGateFileName(): string {
+  return `BROTEX_DANG-KY-CONG_xuat-${fmtDate(vnToday()).replace(/\//g, '-')}.xlsx`
+}
+
+/** Builds the gate list workbook and starts the download. Returns the counts for the message. */
+export async function exportBrotexGateExcel(orgId: string, f: BookingFilter): Promise<{ tables: number; rows: number }> {
+  const bookings = await loadAll(orgId, f)
+  const ids = bookings.map((b) => b.id)
+  const [units, brx] = await Promise.all([loadUnits(ids), loadBrotexForBookings(ids)])
+  const tables = buildBrotexGateTables(bookings, units, brx.containers, brx.trips)
+  const count = tables.reduce((s, t) => s + t.rows.length, 0)
+  if (!count) return { tables: 0, rows: 0 }
+  const ExcelJS = (await import('exceljs')).default
+  const wb = new ExcelJS.Workbook()
+  wb.creator = 'Logistics Assistant'
+  const ws = wb.addWorksheet('Brotex', { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
+  GATE_WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w })
+  const thin = { style: 'thin' as const }
+  const border = { top: thin, left: thin, bottom: thin, right: thin }
+  const font = { name: 'Times New Roman', size: 12 }
+  let r = 1
+  for (const t of tables) {
+    ws.mergeCells(r, 1, r, GATE_HEADER.length)
+    const title = ws.getCell(r, 1)
+    title.value = `BROTEX / ${t.supplier.toUpperCase()}`
+    title.font = { ...font, bold: true, size: 13 }
+    title.alignment = { horizontal: 'center', vertical: 'middle' }
+    for (let c = 1; c <= GATE_HEADER.length; c++) ws.getCell(r, c).border = border
+    ws.getRow(r).height = 22
+    r++
+    const head = ws.getRow(r)
+    GATE_HEADER.forEach((h, i) => {
+      const cell = head.getCell(i + 1)
+      cell.value = h
+      cell.font = { ...font, bold: true }
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+      cell.border = border
+    })
+    r++
+    for (const row of t.rows) {
+      const line = ws.getRow(r)
+      row.forEach((v, i) => {
+        const cell = line.getCell(i + 1)
+        cell.value = v
+        cell.font = font
+        cell.border = border
+        cell.alignment = { horizontal: i === 2 ? 'left' : 'center', vertical: 'middle' }
+        if (i === 3) cell.numFmt = '@' // phone numbers keep their leading 0
+      })
+      r++
+    }
+    r++ // one empty row between carriers
+  }
+  const buf = await wb.xlsx.writeBuffer()
+  const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = brotexGateFileName()
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000)
+  return { tables: tables.length, rows: count }
+}

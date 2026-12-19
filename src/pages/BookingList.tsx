@@ -12,7 +12,7 @@ import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib
 import { errorText } from '../lib/supabase'
 import { fmtDate, fmtDateTime } from '../lib/time'
 import { loadAnchors, orgHasBrotex, type BookingAnchor } from '../lib/brotex'
-import { exportBookingExcel } from '../lib/bookingExcel'
+import { exportBookingExcel, exportBrotexGateExcel } from '../lib/bookingExcel'
 import { loadAllMaster, type MasterLists } from '../lib/master'
 
 export default function BookingList() {
@@ -126,6 +126,19 @@ export default function BookingList() {
     }
   }
 
+  async function exportGate() {
+    setXlsBusy(true); setXlsNote(''); setError('')
+    try {
+      const r = await exportBrotexGateExcel(org.orgId, filter)
+      setXlsNote(r.rows ? `Đã xuất danh sách Brotex: ${r.rows} cont, ${r.tables} nhà vận tải`
+        : 'Không có cont Brotex nào đã điều xe đóng hàng trong danh sách đang lọc')
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setXlsBusy(false)
+    }
+  }
+
   return (
     <section>
       <PageHeader title="Booking" subtitle="Tạo, tìm và cập nhật booking"
@@ -133,6 +146,12 @@ export default function BookingList() {
           <button className="btn" disabled={xlsBusy} onClick={exportExcel} title="Xuất danh sách booking đang lọc ra Excel (nội bộ, không có giá)">
             <Icon name="download" size={16} /> {xlsBusy ? 'Đang xuất…' : 'Xuất Excel'}
           </button>
+          {hasBrx && (
+            <button className="btn" disabled={xlsBusy} onClick={exportGate}
+              title="Danh sách tài xế / xe / cont đóng hàng Brotex (theo nhà vận tải) để gửi người đăng ký giấy vào cổng">
+              <Icon name="download" size={16} /> Xuất Excel Brotex
+            </button>
+          )}
           {org.canEdit && <Link to="/bookings/new" className="btn btn-primary"><Icon name="plus" /> Booking mới</Link>}
         </>} />
 
