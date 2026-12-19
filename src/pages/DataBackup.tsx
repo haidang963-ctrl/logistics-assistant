@@ -7,7 +7,9 @@ import { useOrg } from '../lib/auth'
 import { loadMaster, MASTER_LABEL, saveMaster, type MasterItem, type MasterKind } from '../lib/master'
 import { errorText } from '../lib/supabase'
 import MasterInput from '../components/MasterInput'
-import { loadDrivers, saveDriver, type Driver, type DriverDraft } from '../lib/drivers'
+import { blankDriver, driverDraft, licenseExpired, loadDrivers, saveDriver, type Driver, type DriverDraft } from '../lib/drivers'
+import { DateInput } from '../components/DateTimeInputs'
+import { fmtDate, vnToday } from '../lib/time'
 
 const KINDS: MasterKind[] = ['customer', 'supplier', 'location', 'vehicle_type']
 type Tab = MasterKind | 'driver' | 'backup'
@@ -83,8 +85,8 @@ function MasterList({ kind }: { kind: MasterKind }) {
             <li key={i.id}>
               <button className="list-item" onClick={() => org.canEdit && setEditing(i)} disabled={!org.canEdit}>
                 <div className="li-top"><span className="li-title">{i.name}</span>{!i.active && <span className="tag">Ngưng dùng</span>}</div>
-                {[i.phone, i.email, i.address, i.notes].some(Boolean) && (
-                  <div className="li-line"><span>{[i.phone, i.email, i.address, i.notes].filter(Boolean).join(' · ')}</span></div>
+                {[i.company_name, i.contact_name, i.contact_phone, i.phone, i.email, i.address, i.notes].some(Boolean) && (
+                  <div className="li-line"><span>{[i.company_name, [i.contact_name, i.contact_phone].filter(Boolean).join(' '), i.phone, i.email, i.address, i.notes].filter(Boolean).join(' · ')}</span></div>
                 )}
               </button>
             </li>
@@ -133,9 +135,14 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
       <form id="master-edit" onSubmit={save}>
         <fieldset disabled={busy}>
           <div className="form-grid">
-            <Field label="Tên" required className="span-all"><input value={f.name ?? ''} onChange={set('name')} required autoFocus /></Field>
+            <Field label={kind === 'customer' ? 'Tên gọi (dùng trong booking)' : 'Tên'} required className="span-all"><input value={f.name ?? ''} onChange={set('name')} required autoFocus /></Field>
+            {kind === 'customer' && <>
+              <Field label="Tên công ty" className="span-all"><input value={f.company_name ?? ''} onChange={set('company_name')} maxLength={200} placeholder="Tên đầy đủ trên hoá đơn" /></Field>
+              <Field label="Người liên hệ"><input value={f.contact_name ?? ''} onChange={set('contact_name')} maxLength={100} /></Field>
+              <Field label="SĐT người liên hệ"><input type="tel" inputMode="tel" value={f.contact_phone ?? ''} onChange={set('contact_phone')} maxLength={30} /></Field>
+            </>}
             {party && <>
-              <Field label="Điện thoại"><input type="tel" inputMode="tel" value={f.phone ?? ''} onChange={set('phone')} /></Field>
+              <Field label={kind === 'customer' ? 'Điện thoại công ty' : 'Điện thoại'}><input type="tel" inputMode="tel" value={f.phone ?? ''} onChange={set('phone')} /></Field>
               <Field label="Email"><input type="email" inputMode="email" value={f.email ?? ''} onChange={set('email')} /></Field>
               <Field label="Mã số thuế"><input inputMode="numeric" value={f.tax_code ?? ''} onChange={set('tax_code')} /></Field>
             </>}
@@ -175,7 +182,8 @@ function DriverList() {
   const t = q.trim().toLowerCase()
   const shown = (items ?? []).filter((d) => (showInactive || d.active)
     && [d.name, d.phone, d.truck_plate, d.supplier_name].some((x) => (x ?? '').toLowerCase().includes(t)))
-  const blank: DriverDraft = { name: '', phone: '', truck_plate: '', supplier_name: '', notes: '', active: true }
+  const blank: DriverDraft = blankDriver()
+  const today = vnToday()
   return (
     <div className="card flush">
       <div className="toolbar">
@@ -194,10 +202,9 @@ function DriverList() {
         <ul className="list" data-testid="driver-list">
           {shown.map((d) => (
             <li key={d.id}>
-              <button className="list-item" disabled={!org.canEdit} onClick={() => setEditing({
-                id: d.id, version: d.version, name: d.name, phone: d.phone ?? '', truck_plate: d.truck_plate ?? '',
-                supplier_name: d.supplier_name ?? '', notes: d.notes ?? '', active: d.active })}>
-                <div className="li-top"><span className="li-title">{d.name}</span>{!d.active && <span className="tag">Ngưng dùng</span>}</div>
+              <button className="list-item" disabled={!org.canEdit} onClick={() => setEditing(driverDraft(d))}>
+                <div className="li-top"><span className="li-title">{d.name}</span>{!d.active && <span className="tag">Ngưng dùng</span>}
+                  {licenseExpired(d, today) && <span className="tag danger" data-testid="license-expired">GPLX hết hạn {fmtDate(d.license_expires_on)}</span>}</div>
                 <div className="li-line"><span>{[d.phone, d.truck_plate, d.supplier_name, d.notes].filter(Boolean).join(' · ') || '—'}</span></div>
               </button>
             </li>
@@ -244,6 +251,10 @@ function DriverEdit({ item, suppliers, onClose, onSaved }: { item: DriverDraft; 
             <Field label="Biển số xe"><input autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={f.truck_plate} onChange={set('truck_plate')} maxLength={20} /></Field>
             <MasterInput label="Nhà vận tải" className="span-all" value={f.supplier_name} list={suppliers}
               onChange={(v) => setF((x) => ({ ...x, supplier_name: v }))} />
+            <Field label="Số CCCD"><input inputMode="numeric" value={f.id_number} onChange={set('id_number')} maxLength={20} /></Field>
+            <Field label="Ngày cấp CCCD"><DateInput aria-label="Ngày cấp CCCD" value={f.id_issued_on} onChange={(v) => setF((x) => ({ ...x, id_issued_on: v }))} /></Field>
+            <Field label="Số GPLX"><input autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={f.license_no} onChange={set('license_no')} maxLength={20} /></Field>
+            <Field label="Ngày hết hạn GPLX"><DateInput aria-label="Ngày hết hạn GPLX" value={f.license_expires_on} onChange={(v) => setF((x) => ({ ...x, license_expires_on: v }))} /></Field>
             <Field label="Ghi chú" className="span-all"><input value={f.notes} onChange={set('notes')} /></Field>
             {item.id && (
               <label className="check span-all">

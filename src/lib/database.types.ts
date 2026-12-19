@@ -33,7 +33,9 @@ export type PartyRow = MasterRow & {
 }
 /** Business flow of a customer (migration 0005). Only BROTEX KCN Phước Đông uses brotex_cotton. */
 export type CustomerFlow = 'standard' | 'brotex_cotton'
-export type CustomerRow = PartyRow & { flow: CustomerFlow }
+export type CustomerRow = PartyRow & { flow: CustomerFlow
+  /** migration 0010 */
+  company_name?: string | null; contact_name?: string | null; contact_phone?: string | null }
 export type LocationRow = MasterRow & {
   address: string | null
 }
@@ -104,6 +106,11 @@ export type DriverRow = Audit & {
   supplier_name: string | null
   notes: string | null
   active: boolean
+  /** migration 0010 */
+  id_number?: string | null
+  id_issued_on?: string | null
+  license_no?: string | null
+  license_expires_on?: string | null
 }
 
 export type ContStage = 'waiting_pack' | 'packed' | 'waiting_co' | 'waiting_delivery' | 'delivered'

@@ -43,6 +43,8 @@
 
 - Dang chốt 19/12 08:41 (phương án A): "Khu vực đóng hàng" của BOOKING nằm cạnh "Điểm lấy hàng" (mục 2 form booking), migration 0009 supabase/migrations/20261219000009_booking_packing_area.sql (+ rollback, kiểm tra supabase/acceptance/goi1b_2_verify_0009.sql). App ghi cột này ngay sau save_booking. Xe/cont vẫn có ô riêng ở nút Cập nhật (khi khác booking). Excel cột 12 = khu vực của xe/cont, không có thì của booking. Form: dòng xe/cont chỉ còn ô tích Kiểm hoá. 0009 ĐÃ chạy trên DEV 19/12 08:49 (backup la_dev_truoc_0009.dump), kiểm tra 4 PASS.
 
+- Dang 19/12 09:01: Tài xế thêm Số CCCD + Ngày cấp, Số GPLX + Ngày hết hạn (GPLX quá hạn báo đỏ trong danh sách); Khách hàng thêm Tên công ty, Người liên hệ, SĐT người liên hệ ("Tên" đổi nhãn thành "Tên gọi (dùng trong booking)"). Migration 0010 supabase/migrations/20261219000010_driver_papers_customer_contact.sql (+ rollback, kiểm tra supabase/acceptance/goi3_2_verify_0010.sql). App vẫn lưu được trước 0010 nếu không nhập các ô mới. 0010 CHƯA chạy trên DEV (Dang dán).
+
 ### Bước tiếp theo (Gói 1 + Gói 2 đã code xong trên brotex-wip)
 1. XONG 19/12 07:25: Ref DEV xác nhận fzpkpozzdpblzjasgrlk. Backup la_dev_truoc_goi1_goi2.dump (179 KB, C:\Users\LENOVO).
 2. XONG 19/12 07:36: 0006, 0007, 0008 đã chạy trên DEV; goi1_2 (6 PASS) và goi2_2 (13 PASS), 0 FAIL.

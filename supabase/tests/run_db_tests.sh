@@ -245,6 +245,21 @@ $PSQL -d la_dbtest -f rollback/20261219000009_booking_packing_area_down.sql >/de
 $PSQL -d la_dbtest -f migrations/20261219000009_booking_packing_area.sql >/dev/null
 echo "✓ 0009 on existing data: data + grants untouched, ≤ 100 chars enforced, rollback + re-apply OK"
 
+# ===== migration 0010: driver papers + customer contact =====
+snap10() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
+  select (to_jsonb(d) - array['id_number','id_issued_on','license_no','license_expires_on'])::text t from drivers d
+  union all select (to_jsonb(c) - array['company_name','contact_name','contact_phone'])::text from customers c
+  union all select to_jsonb(b)::text from bookings b union all select to_jsonb(a)::text from audit_logs a) x"; }
+$PSQL -d la_dbtest -c "insert into drivers (org_id, name, phone) select id, '[TEST] TX 0010', '0901' from organizations limit 1" >/dev/null 2>&1 || true
+D10=$(snap10); ACL10=$(acl)
+$PSQL -d la_dbtest -f migrations/20261219000010_driver_papers_customer_contact.sql >/dev/null
+[ "$(snap10)" = "$D10" ] && [ "$(acl)" = "$ACL10" ] || { echo "0010 changed existing data or grants"; exit 1; }
+$PSQL -d la_dbtest -c "update customers set contact_phone = repeat('9', 31) where true" >/dev/null 2>&1 && [ "$($PSQL -At -d la_dbtest -c 'select count(*) from customers')" != "0" ] && { echo "0010 accepted 31-char phone"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261219000010_driver_papers_customer_contact_down.sql >/dev/null
+[ "$(snap10)" = "$D10" ] && [ "$(acl)" = "$ACL10" ] || { echo "0010 rollback changed data or grants"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261219000010_driver_papers_customer_contact.sql >/dev/null
+echo "✓ 0010 on existing data: data + grants untouched, length limits enforced, rollback + re-apply OK"
+
 # Brotex DEV acceptance scripts (brotex_1 snapshot -> 0005 -> brotex_2 verify -> rollback -> verify -> re-apply -> verify x2):
 # no FAIL anywhere, the business/RLS part (D) ran, its test data left nothing behind, and sabotage is caught.
 # a database without Phase 2A (wrong project) is refused
