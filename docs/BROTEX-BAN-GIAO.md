@@ -1,4 +1,18 @@
-# Brotex – bàn giao (cập nhật 19/12/2026 ~03:00 giờ VN, phiên Pro: Gói 1 + Gói 2 xong, DEV đã chạy 0006–0008 lúc 07:36, chờ Dang thử app)
+# Bàn giao Logistics Assistant (cập nhật 19/12/2026 09:20 giờ VN)
+
+## ▶ PHIÊN SAU BẮT ĐẦU TỪ ĐÂY (Claude Duet hoặc phiên khác)
+- Code: repo haidang963-ctrl/logistics-assistant. **main = brotex-wip** (gộp lúc 09:15, PR #1). Làm tiếp trên nhánh brotex-wip, xong phần nào đẩy lên và cập nhật file này.
+- Supabase DEV: project logistics-assistant-dev, **Project Ref fzpkpozzdpblzjasgrlk** (Dang xác nhận 19/12). Không đụng Production, không dùng project HUESA SMART FARM. Claude không vào được Supabase: Dang tự dán SQL (copy bằng nút "Copy raw file" trên GitHub → SQL Editor → New query → Run), sao lưu pg_dump trước mỗi migration, lưu file vào C:\Users\LENOVO (không lưu ở system32).
+- Migration trên DEV: 0001–0009 ĐÃ chạy. **0010** (tài xế CCCD/GPLX, khách hàng tên công ty + người liên hệ) CHƯA chạy: Dang bảo khoan, làm Phase 3 trước. Kiểm tra sau khi chạy: supabase/acceptance/goi3_2_verify_0010.sql.
+- **Việc tiếp theo:** Phase 3 Báo giá – đề xuất docs/PHASE3-BAO-GIA-DE-XUAT.md đang CHỜ Dang duyệt + trả lời 6 câu hỏi (mục 6). Chưa code khi chưa duyệt. Sau khi duyệt: làm 3A → 3B → 3C, mỗi phần có migration + rollback + test.
+- Dang muốn: làm xong hết các phase (báo giá, Excel, báo cáo, phân quyền…) trên DEV rồi mới đưa lên Production **một lần**.
+- Máy Dang: code ở D:\AGENT AI\Logistics Assistant\brotex-wip-1912\logistics-assistant-brotex-wip (cập nhật = tải ZIP nhánh brotex-wip, giải nén đè; file .env.development.local giữ nguyên). Chạy: PowerShell mới → cd vào thư mục đó → npm.cmd run dev → http://localhost:5173 (Ctrl+F5). Cẩn thận còn app cũ chạy ở cửa sổ khác.
+- Dang hay dán mật khẩu database vào chat: nhắc đổi mật khẩu (Project Settings → Database → Reset database password); hướng dẫn luôn để `<mật-khẩu>`.
+- Kiểm tra trước khi đẩy: `supabase/tests/run_db_tests.sh` (cần PostgreSQL local), `npm test`, `npm run build`, `npm run lint`, `npm run test:e2e` (cần PostgREST + vite e2e, xem e2e/vite.e2e.config.ts). Trả lời Dang bằng tiếng Việt, ngắn, từng bước cụ thể.
+
+---
+
+## Lịch sử Brotex / Gói 1 / Gói 2 (chi tiết)
 
 ## Đã xong
 - Thiết kế đã duyệt: docs/BROTEX-THIET-KE-DA-DUYET.md (mục 2.8), Dang duyệt 18/12 00:01.
