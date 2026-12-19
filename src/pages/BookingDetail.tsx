@@ -166,6 +166,7 @@ export default function BookingDetail() {
         </div>
         <div className="summary-facts">
           <div><div className="fact-label">Tuyến</div><div className="fact-value">{route(b) || '—'}</div></div>
+          {b.packing_area && <div><div className="fact-label">Khu vực đóng hàng</div><div className="fact-value" data-testid="booking-packing-area">{b.packing_area}</div></div>}
           <div><div className="fact-label">Ngày giờ vận chuyển</div><div className="fact-value">{fmtDateTime(b.transport_at) || '—'}</div></div>
           <div><div className="fact-label">Nhà vận tải</div><div className="fact-value">{b.supplier_name || '—'}</div></div>
           <div><div className="fact-label">Xe / container</div><div className="fact-value">{b.unit_count} × {b.vehicle_type || 'xe'}</div></div>
@@ -237,7 +238,7 @@ export default function BookingDetail() {
                   { label: 'Số container', value: u.container_no },
                   { label: 'Giờ lấy hàng', value: fmtDateTime(u.pickup_at) },
                   { label: 'Giờ giao hàng', value: fmtDateTime(u.delivery_at) },
-                  ...(c || u.packing_area ? [{ label: 'Khu vực đóng hàng', value: u.packing_area }] : []),
+                  ...(u.packing_area ? [{ label: 'Khu vực đóng hàng', value: u.packing_area }] : []),
                   ...(u.inspection ? [{ label: 'Kiểm hoá', value: <span className="tag" data-testid="inspection-tag">Có kiểm hoá</span> }] : []),
                   ...(u.notes ? [{ label: 'Ghi chú', value: <span className="pre">{u.notes}</span>, wide: true }] : []),
                 ]} />

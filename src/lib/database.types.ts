@@ -63,6 +63,8 @@ export type BookingRow = Audit & {
   cutoff_at?: string | null
   empty_return_at?: string | null
   order_expiry_at?: string | null
+  /** Khu vực đóng hàng of the booking (migration 0009) */
+  packing_area?: string | null
 }
 
 export type BookingUnitRow = Audit & {

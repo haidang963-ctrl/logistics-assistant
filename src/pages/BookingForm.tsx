@@ -35,6 +35,7 @@ function emptyBooking(): BookingDraft {
     cutoff_at: null,
     empty_return_at: null,
     order_expiry_at: null,
+    packing_area: '',
   }
 }
 
@@ -100,6 +101,7 @@ export default function BookingForm() {
             supplier_name: s(x.supplier_name), status: x.status, special_instructions: s(x.special_instructions),
             internal_notes: s(x.internal_notes),
             cutoff_at: x.cutoff_at ?? null, empty_return_at: x.empty_return_at ?? null, order_expiry_at: x.order_expiry_at ?? null,
+            packing_area: s(x.packing_area),
           })
           setUnits(data.units.map((u) => ({
             id: u.id, version: u.version, vehicle_type: s(u.vehicle_type), driver_name: s(u.driver_name),
@@ -249,17 +251,21 @@ export default function BookingForm() {
 
         <Section number={2} title="Tuyến vận chuyển"
           summary={[[b.pickup_location, b.delivery_location].filter(Boolean).join(' → '), fmtDateTime(b.transport_at)].filter(Boolean).join(' · ')}>
-          <div className="form-grid">
+          <div className="form-grid cols-4">
             <MasterInput label="Điểm lấy hàng" value={b.pickup_location} list={master.location}
               onChange={(v) => setField('pickup_location', v)}
               save={wantSave('location', b.pickup_location)} onSaveChange={toggleSave('location', b.pickup_location)} />
-            <MasterInput label="Điểm giao hàng" value={b.delivery_location} list={master.location}
+            <Field label="Khu vực đóng hàng">
+              <input maxLength={100} value={b.packing_area} placeholder="VD: Kho 3, cửa số 2"
+                onChange={(e) => setField('packing_area', e.target.value)} />
+            </Field>
+            <MasterInput label="Điểm giao hàng" value={b.delivery_location} list={master.location} className="span-2"
               onChange={(v) => setField('delivery_location', v)}
               save={wantSave('location', b.delivery_location)} onSaveChange={toggleSave('location', b.delivery_location)} />
-            <Field label="Ngày vận chuyển">
+            <Field label="Ngày vận chuyển" className="span-2">
               <DateInput value={transport.date} onChange={transport.setDate} />
             </Field>
-            <Field label="Giờ lấy hàng">
+            <Field label="Giờ lấy hàng" className="span-2">
               <TimeInput value={transport.time} onChange={transport.setTime} />
             </Field>
           </div>
@@ -341,11 +347,7 @@ export default function BookingForm() {
                 <Field label="Giờ giao hàng" className="span-2">
                   <DateTimeInput label="Giờ giao hàng" value={u.delivery_at} onChange={(v) => setUnit(i, { delivery_at: v })} />
                 </Field>
-                <Field label="Khu vực đóng hàng" className="span-2">
-                  <input maxLength={100} value={u.packing_area} placeholder="VD: Kho 3, cửa số 2"
-                    onChange={(e) => setUnit(i, { packing_area: e.target.value })} />
-                </Field>
-                <label className="check span-2" style={{ alignSelf: 'end' }}>
+                <label className="check span-all">
                   <input type="checkbox" checked={u.inspection} onChange={(e) => setUnit(i, { inspection: e.target.checked })} />
                   <span>Kiểm hoá</span>
                 </label>

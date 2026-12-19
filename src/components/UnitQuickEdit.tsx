@@ -81,7 +81,7 @@ export default function UnitQuickEdit({ unit, code, onClose, onSaved }: {
             <Field label="Giờ giao hàng">
               <DateTimeInput label="Giờ giao hàng" value={f.delivery_at} onChange={(v) => setF((x) => ({ ...x, delivery_at: v }))} />
             </Field>
-            <Field label="Khu vực đóng hàng" className="span-all">
+            <Field label="Khu vực đóng hàng" className="span-all" hint="Chỉ khi cont này khác khu vực của booking">
               <input maxLength={100} value={f.packing_area} onChange={set('packing_area')} placeholder="VD: Kho 3, cửa số 2" />
             </Field>
             <label className="check span-all">

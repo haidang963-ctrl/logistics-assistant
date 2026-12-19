@@ -62,7 +62,7 @@ export function buildSummaryRows(bookings: BookingListRow[], units: UnitLite[], 
     const list = [...(unitsOf.get(b.id) ?? [])].sort((a, z) => a.seq - z.seq)
     if (!list.length) {
       out.push([...head, [b.unit_count, b.vehicle_type].filter((x) => x !== null && x !== '').join(' × '),
-        b.supplier_name ?? '', '', '', '', '', '', PURPOSE_TEXT[b.transport_type] ?? '', fmtDateTime(b.transport_at), '',
+        b.supplier_name ?? '', '', '', '', '', b.packing_area ?? '', PURPOSE_TEXT[b.transport_type] ?? '', fmtDateTime(b.transport_at), '',
         bookingCancelled ? 'Huỷ chuyến' : DONE.includes(b.status) ? 'Đã giao' : 'Chưa giao', '', '',
         b.special_instructions ?? ''])
       continue
@@ -75,7 +75,7 @@ export function buildSummaryRows(bookings: BookingListRow[], units: UnitLite[], 
       const c = cont.get(u.id)
       if (!c) {
         out.push([...head, qty, b.supplier_name ?? '', u.driver_name ?? '', u.driver_phone ?? '', u.truck_plate ?? '',
-          u.container_no ?? '', u.packing_area ?? '', PURPOSE_TEXT[b.transport_type] ?? '', fmtDateTime(u.pickup_at),
+          u.container_no ?? '', u.packing_area || b.packing_area || '', PURPOSE_TEXT[b.transport_type] ?? '', fmtDateTime(u.pickup_at),
           fmtDateTime(u.delivery_at), cancelled ? 'Huỷ chuyến' : DONE.includes(u.status) ? 'Đã giao' : 'Chưa giao',
           '', insp, remark])
         continue
@@ -88,7 +88,7 @@ export function buildSummaryRows(bookings: BookingListRow[], units: UnitLite[], 
         const anchor = purpose === 'deliver' && c.anchor_days != null
           ? (c.anchor_provisional ? `${c.anchor_days} (tạm tính)` : c.anchor_days) : ''
         out.push([...head, qty, t?.supplier_name ?? b.supplier_name ?? '', t?.driver_name ?? '', t?.driver_phone ?? '',
-          t?.truck_plate ?? '', u.container_no ?? '', u.packing_area ?? '', BRX_PURPOSE[purpose], fmtDateTime(t?.trip_at),
+          t?.truck_plate ?? '', u.container_no ?? '', u.packing_area || b.packing_area || '', BRX_PURPOSE[purpose], fmtDateTime(t?.trip_at),
           fmtDateTime(end), cancelled ? 'Huỷ chuyến' : done ? 'Đã giao' : 'Chưa giao', anchor, insp, remark])
       }
     }

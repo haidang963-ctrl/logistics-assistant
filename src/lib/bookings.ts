@@ -147,6 +147,8 @@ export interface BookingDraft {
   cutoff_at: string | null
   empty_return_at: string | null
   order_expiry_at: string | null
+  /** Khu vực đóng hàng of the booking (migration 0009), saved right after save_booking */
+  packing_area: string
 }
 
 export const DEADLINE_FIELDS = [
@@ -164,7 +166,7 @@ export async function saveBooking(
 ): Promise<Booking> {
   const args = {
     p_org: orgId,
-    p_booking: booking as unknown as Json,
+    p_booking: (({ packing_area: _a, ...x }) => x)(booking) as unknown as Json,
     p_units: units.map(({ packing_area: _p, inspection: _i, ...u }) => u) as unknown as Json,
     p_new_master: newMaster as unknown as Json,
   }
@@ -176,12 +178,27 @@ export async function saveBooking(
       throw new Error('Chưa lưu được mốc ngày cut-off / trả rỗng / hết hạn lệnh: cơ sở dữ liệu chưa cập nhật (migration 0007). Hãy xoá các ngày này hoặc liên hệ quản trị.')
     const old = await supabase.rpc('save_booking', args)
     if (old.error) throw old.error
+    await saveBookingPackingArea(old.data as unknown as Booking, booking.packing_area)
     await saveUnitExtras(old.data as unknown as Booking, units)
     return old.data as unknown as Booking
   }
   if (error) throw error
+  await saveBookingPackingArea(data as unknown as Booking, booking.packing_area)
   await saveUnitExtras(data as unknown as Booking, units)
   return data as unknown as Booking
+}
+
+/** Booking-level Khu vực đóng hàng (0009): save_booking does not know the column, so it is written right after. */
+async function saveBookingPackingArea(b: Booking, value: string) {
+  const area = value.trim() || null
+  if ((b.packing_area ?? null) === area) return
+  const { error } = await supabase.from('bookings').update({ packing_area: area }).eq('id', b.id).select('id')
+  if (error) {
+    const missing = error.code === 'PGRST204' || /packing_area/.test(error.message ?? '')
+    throw new Error(missing
+      ? 'Booking đã lưu, nhưng chưa lưu được Khu vực đóng hàng: cơ sở dữ liệu chưa cập nhật (migration 0009).'
+      : `Booking đã lưu, nhưng chưa lưu được Khu vực đóng hàng: ${error.message}`)
+  }
 }
 
 /** Khu vực đóng hàng + Kiểm hoá per xe/cont: save_booking does not know these columns, so they are written

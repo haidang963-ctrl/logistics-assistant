@@ -230,6 +230,21 @@ $PSQL -d la_dbtest -f rollback/20261219000008_drivers_down.sql >/dev/null
 $PSQL -d la_dbtest -f migrations/20261219000008_drivers.sql >/dev/null
 echo "✓ 0008 on existing data: data + grants of existing tables untouched, Gói 2D test passes, rollback + re-apply OK"
 
+# ===== Gói 1 follow-up (migration 0009: bookings.packing_area) =====
+snap9() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
+  select (to_jsonb(b) - array['cutoff_at','empty_return_at','order_expiry_at','packing_area'])::text t from bookings b
+  union all select to_jsonb(u)::text from booking_units u union all select to_jsonb(r)::text from reminders r
+  union all select to_jsonb(a)::text from audit_logs a) x"; }
+D9=$(snap9); ACL9=$(acl)
+$PSQL -d la_dbtest -f migrations/20261219000009_booking_packing_area.sql >/dev/null
+[ "$(snap9)" = "$D9" ] && [ "$(acl)" = "$ACL9" ] || { echo "0009 changed existing data or grants"; exit 1; }
+[ "$($PSQL -At -d la_dbtest -c "select count(*) from bookings where packing_area is not null")" = "0" ] || { echo "0009 filled values"; exit 1; }
+$PSQL -d la_dbtest -c "update bookings set packing_area = repeat('x', 101) where true" >/dev/null 2>&1 && { echo "0009 accepted 101 chars"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261219000009_booking_packing_area_down.sql >/dev/null
+[ "$(snap9)" = "$D9" ] && [ "$(acl)" = "$ACL9" ] || { echo "0009 rollback changed data or grants"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261219000009_booking_packing_area.sql >/dev/null
+echo "✓ 0009 on existing data: data + grants untouched, ≤ 100 chars enforced, rollback + re-apply OK"
+
 # Brotex DEV acceptance scripts (brotex_1 snapshot -> 0005 -> brotex_2 verify -> rollback -> verify -> re-apply -> verify x2):
 # no FAIL anywhere, the business/RLS part (D) ran, its test data left nothing behind, and sabotage is caught.
 # a database without Phase 2A (wrong project) is refused

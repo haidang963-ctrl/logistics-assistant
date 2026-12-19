@@ -95,4 +95,11 @@ describe('buildSummaryRows', () => {
     const rows = buildSummaryRows([b('X', 'BK-X', { status: 'Cancelled' })], [u('a', 'X', 1, { status: 'Delivered' })], [], [])
     expect(rows[1][col('Trạng thái')]).toBe('Huỷ chuyến')
   })
+  it('Khu vực đóng hàng: value of the xe/cont first, else the booking (also for a booking without vehicles)', () => {
+    const rows = buildSummaryRows(
+      [b('P', 'BK-P', { packing_area: 'Kho booking' } as Partial<BookingListRow>), b('Q', 'BK-Q', { packing_area: 'Kho Q' } as Partial<BookingListRow>)],
+      [u('p1', 'P', 1), u('p2', 'P', 2, { packing_area: 'Kho riêng' })], [], [])
+    const k = col('Khu vực đóng hàng')
+    expect(rows.slice(1).map((r) => r[k])).toEqual(['Kho booking', 'Kho riêng', 'Kho Q'])
+  })
 })
