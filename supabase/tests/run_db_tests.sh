@@ -356,6 +356,16 @@ $PSQL -d la_dbtest -f rollback/20261220000015_members_logo_down.sql >/dev/null
 $PSQL -d la_dbtest -f migrations/20261220000015_members_logo.sql >/dev/null
 echo "✓ 0015 on existing data: Phase 5 test passes, rollback restores members, policy + grants; re-apply OK"
 
+# ===== Production one-file install: same as the migrations, applies on an empty database, final check has no FAIL =====
+EXPECT=$({ echo "-- TẤT CẢ migration 0001 → 0015 trong MỘT file, chỉ dùng cho database MỚI (Production)."; echo "-- Tạo tự động từ supabase/migrations (kiểm tra trong supabase/tests/run_db_tests.sh). Không sửa tay."; echo "-- Không chạy trên DEV (DEV đã có) và không chạy trên HUESA SMART FARM."; for f in migrations/*.sql; do echo; echo "-- ===== $(basename $f) ====="; cat "$f"; done; } | md5sum)
+[ "$(md5sum < production/all_migrations_0001_0015.sql)" = "$EXPECT" ] || { echo "production/all_migrations_0001_0015.sql is out of date"; exit 1; }
+sudo -u postgres dropdb --if-exists la_prodtest >/dev/null 2>&1; sudo -u postgres createdb la_prodtest
+$PSQL -d la_prodtest -f tests/supabase_stub.sql >/dev/null 2>&1
+$PSQL -d la_prodtest -f production/all_migrations_0001_0015.sql >/dev/null
+$PSQL -At -d la_prodtest -f acceptance/prod_check_all.sql | grep -q '|FAIL|' && { echo "prod_check_all has FAIL"; exit 1; }
+sudo -u postgres dropdb la_prodtest
+echo "✓ Production one-file install up to date, applies on an empty database, final check passes"
+
 # Brotex DEV acceptance scripts (brotex_1 snapshot -> 0005 -> brotex_2 verify -> rollback -> verify -> re-apply -> verify x2):
 # no FAIL anywhere, the business/RLS part (D) ran, its test data left nothing behind, and sabotage is caught.
 # a database without Phase 2A (wrong project) is refused

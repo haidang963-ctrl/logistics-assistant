@@ -151,7 +151,10 @@ export function rateState(r: SupplierRate, today = vnToday()): RateState {
 }
 export const isUsable = (st: RateState) => st === 'active' || st === 'expiring'
 
-const norm = (v: string | null | undefined) => (v ?? '').trim().toLowerCase()
+/** Forgiving comparison of place / customer / vehicle-type names: no accents, no case, no spaces or punctuation
+ *  ("Cảng Cát Lái" = "cang cat lai", "40'HC" = "40 HC"). */
+export const norm = (v: string | null | undefined) => (v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[đĐ]/g, 'd').toLowerCase().replace(/[^a-z0-9]/g, '')
 
 export interface LookupResult { exact: SupplierRate[]; similar: SupplierRate[] }
 

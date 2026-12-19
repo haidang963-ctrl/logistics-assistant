@@ -6,6 +6,10 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
 export const isConfigured = Boolean(url && anonKey)
 
+/** Opened from an invitation / password-reset email ("#...&type=invite"): read before the client clears the address */
+export const AUTH_LINK_TYPE: string | null = typeof window === 'undefined' ? null
+  : new URLSearchParams(window.location.hash.replace(/^#/, '')).get('type')
+
 // Only the public anon key is ever used in the browser. Data is protected by RLS.
 export const supabase = createClient<Database>(url ?? 'http://localhost', anonKey ?? 'missing-key', {
   auth: { persistSession: true, autoRefreshToken: true },

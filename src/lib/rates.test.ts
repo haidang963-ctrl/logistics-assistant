@@ -40,3 +40,13 @@ describe('rates', () => {
     expect(fmtPct(2.5)).toBe('2,5%')
   })
 })
+
+describe('forgiving names for price lookup', () => {
+  it('ignores accents, case, spaces, punctuation', async () => {
+    const { norm } = await import('./rates')
+    expect(norm('Cảng Cát Lái')).toBe(norm('cang  cat lai'))
+    expect(norm("40'HC")).toBe(norm('40 hc'))
+    expect(norm('Đồng Nai')).toBe('dongnai')
+    expect(norm('Cát Lái')).not.toBe(norm('Cái Mép'))
+  })
+})

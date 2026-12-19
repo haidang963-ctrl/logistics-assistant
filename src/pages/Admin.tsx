@@ -103,8 +103,8 @@ function Members() {
       <Card title="Thêm thành viên">
         <ol className="restore-steps">
           <li>Trong Supabase: <b>Authentication → Users → Invite user</b>, nhập email người cần thêm.</li>
-          <li>Người đó mở email, đặt mật khẩu và đăng nhập app một lần.</li>
-          <li>Nhập email đó dưới đây, chọn vai trò, bấm Thêm.</li>
+          <li>Nhập email đó dưới đây, chọn vai trò, bấm Thêm (không cần chờ người đó mở email).</li>
+          <li>Người đó mở email mời, vào app và đặt mật khẩu (app tự hỏi).</li>
         </ol>
         <form className="add-member" onSubmit={add}>
           <input type="email" required placeholder="email@congty.vn" aria-label="Email" value={email} onChange={(e) => setEmail(e.target.value)} />

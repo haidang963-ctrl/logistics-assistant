@@ -21,10 +21,15 @@ Chạy **sau 0014** (Phase 4). Có **1 migration mới (0015)**: thêm cột "t�
 5. **Quản trị → Thành viên**: thấy danh sách, vai trò. Nếu có tài khoản nhân viên thử: đổi vai trò "Chỉ xem" rồi đổi lại; bấm **Tạm khoá** → người đó đăng nhập thấy "đang bị tạm khoá"; **Mở khoá** → vào lại được.
 6. **Quản trị → Nhật ký hoạt động**: thấy các thay đổi 7 ngày qua; lọc theo người và loại dữ liệu.
 
-Trả lời ngắn, ví dụ "1-6 OK", hoặc số mục lỗi kèm 1 ảnh. Chưa có tài khoản nhân viên thì bỏ phần thử ở mục 5.
+Đợt 3 (bản sửa gợi ý giá + mật khẩu, không cần SQL)
+7. Tạo booking mới, chọn khách đã có báo giá → dưới phần vận chuyển có ô **Chọn tuyến đã có giá** → chọn 1 tuyến → điểm lấy / giao / loại xe tự điền → hiện "Giá đã báo khách" (và "Giá NVT rẻ nhất" nếu anh được xem giá mua). Đây là mục 9–10 Phase 3 trước đây chưa hiện.
+8. Gõ tay điểm lấy khác dấu / hoa thường (ví dụ "cat lai" thay vì "Cát Lái") → gợi ý giá vẫn hiện.
+9. Menu trái (hoặc Thêm trên điện thoại) → **Đổi mật khẩu** → đặt mật khẩu mới → đăng xuất, đăng nhập lại bằng mật khẩu mới. Màn đăng nhập có nút **Quên mật khẩu?** (thử thật khi lên Production).
+
+Trả lời ngắn, ví dụ "1-9 OK", hoặc số mục lỗi kèm 1 ảnh. Chưa có tài khoản nhân viên thì bỏ phần thử ở mục 5.
 
 ## Thêm người thật (khi cần)
-Supabase → **Authentication → Users → Invite user** (email) → người đó đặt mật khẩu và đăng nhập app một lần → Quản trị → Thành viên → nhập email, chọn vai trò → Thêm.
+Supabase → **Authentication → Users → Invite user** (email) → Quản trị → Thành viên → nhập email, chọn vai trò → Thêm → người đó mở email mời, vào app, đặt mật khẩu (app tự hỏi).
 
 ## Nếu cần quay lại
 Dán [20261220000015_members_logo_down.sql](https://github.com/haidang963-ctrl/logistics-assistant/blob/brotex-wip/supabase/rollback/20261220000015_members_logo_down.sql) → Run. Lưu ý: logo và trạng thái "tạm khoá" sẽ mất (người bị khoá vào lại được).

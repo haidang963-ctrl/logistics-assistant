@@ -8,6 +8,7 @@ import { supabase } from '../lib/supabase'
 import Icon, { type IconName } from './Icon'
 import { BellButton, NotifySwitch } from './NotificationBell'
 import { Dialog } from './ui'
+import PasswordDialog from './PasswordDialog'
 
 interface NavItem { to: string; label: string; short: string; icon: IconName }
 
@@ -53,6 +54,7 @@ function Shell({ children }: { children: ReactNode }) {
   const online = useOnline()
   const { overdue } = useNotifications()
   const [moreOpen, setMoreOpen] = useState(false)
+  const [pwOpen, setPwOpen] = useState(false)
   const loc = useLocation()
   const navTo = useNavigate()
   useMobileKeyboard()
@@ -87,6 +89,7 @@ function Shell({ children }: { children: ReactNode }) {
         <div className="sidebar-user">
           <div className="org">{org.orgName}</div>
           <div className="who" title={session?.user.email ?? ''}>{session?.user.email} · {ROLE_LABEL[org.role]}</div>
+          <button onClick={() => setPwOpen(true)} title="Đổi mật khẩu"><Icon name="edit" size={16} /><span>Đổi mật khẩu</span></button>
           <button onClick={() => supabase.auth.signOut()} title="Đăng xuất"><Icon name="logout" size={16} /><span>Đăng xuất</span></button>
         </div>
       </aside>
@@ -113,12 +116,13 @@ function Shell({ children }: { children: ReactNode }) {
           <span>Thêm</span>
         </button>
       </nav>
-      {moreOpen && <MoreSheet overdue={overdue} onClose={() => setMoreOpen(false)} />}
+      {moreOpen && <MoreSheet overdue={overdue} onClose={() => setMoreOpen(false)} onPassword={() => { setMoreOpen(false); setPwOpen(true) }} />}
+      {pwOpen && <PasswordDialog onClose={() => setPwOpen(false)} />}
     </>
   )
 }
 
-function MoreSheet({ overdue, onClose }: { overdue: number; onClose: () => void }) {
+function MoreSheet({ overdue, onClose, onPassword }: { overdue: number; onClose: () => void; onPassword: () => void }) {
   const nav = useNavigate()
   const { isAdmin } = useOrg()
   const go = (to: string) => { onClose(); nav(to) }
@@ -135,6 +139,9 @@ function MoreSheet({ overdue, onClose }: { overdue: number; onClose: () => void 
           </li>
         ))}
         <li><NotifySwitch /></li>
+        <li>
+          <button type="button" onClick={onPassword}><Icon name="edit" size={20} /><span>Đổi mật khẩu</span><Icon name="chevron" size={16} /></button>
+        </li>
         <li>
           <button type="button" onClick={() => { onClose(); void supabase.auth.signOut() }}>
             <Icon name="logout" size={20} /><span>Đăng xuất</span><Icon name="chevron" size={16} />

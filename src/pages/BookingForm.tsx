@@ -296,7 +296,8 @@ export default function BookingForm() {
               onChange={(v) => setField('supplier_name', v)}
               save={wantSave('supplier', b.supplier_name)} onSaveChange={toggleSave('supplier', b.supplier_name)} />
           </div>
-          <PriceHint customer={b.customer_name} from={b.pickup_location} to={b.delivery_location} type={b.vehicle_type} />
+          <PriceHint customer={b.customer_name} from={b.pickup_location} to={b.delivery_location} type={b.vehicle_type}
+            onPickRoute={(r) => { setField('pickup_location', r.from); setField('delivery_location', r.to); if (r.type) setField('vehicle_type', r.type) }} />
         </Section>
 
         <Section number={4} title={`Xe / Container (${units.length})`}

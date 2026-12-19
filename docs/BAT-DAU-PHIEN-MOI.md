@@ -1,6 +1,6 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
-Cập nhật 20/12/2026 07:15 giờ VN. Repo haidang963-ctrl/logistics-assistant, **nhánh brotex-wip là bản mới nhất** (main dừng ở PR #1, chưa có Phase 3).
+Cập nhật 20/12/2026 07:45 giờ VN. Repo haidang963-ctrl/logistics-assistant, **nhánh brotex-wip là bản mới nhất** (main dừng ở PR #1, chưa có Phase 3).
 
 ## Luật bắt buộc (Dang)
 - Trả lời **tiếng Việt**, ngắn, từng bước cụ thể. Ngày giờ DD/MM/YYYY HH:mm giờ VN.
@@ -17,6 +17,8 @@ Cập nhật 20/12/2026 07:15 giờ VN. Repo haidang963-ctrl/logistics-assistant
 - **Phase 2B code xong 20/12** (không migration): trang Lịch `/calendar` (src/pages/Calendar.tsx, src/lib/calendar.ts) theo Deadline + giờ xe có công tắc; thông báo hệ thống trên mọi máy đã bật, mỗi máy một lần (src/lib/browserNotify.ts, public/sw-notify.js). Đã chạy: npm test, build, lint, DB tests. **Chưa chạy e2e trình duyệt** (máy ảo phiên này không tải được Chromium). Chờ Dang thử: docs/PHASE2B-NGHIEM-THU-DEV.md.
 - **Phase 4 code xong 20/12** (4A sao lưu Excel nhiều sheet, 4B khôi phục Gộp/Toàn bộ có xem trước + tự sao lưu trước, chỉ chủ; Lịch sử xuất file): src/lib/backup.ts, src/components/BackupPanel.tsx, migration **0014 chưa chạy trên DEV** (hàm restore_backup; tắt tạm 3 trigger nhắc việc trong giao dịch khôi phục). Test: npm test (gồm vòng sao lưu → Excel → khôi phục xem trước trên PostgREST: `API=http://localhost:3000 npx vitest run src/lib/backup.test.ts`), DB tests (phase4_test + 0014 trên dữ liệu có sẵn + rollback), build, lint. Chưa có e2e trình duyệt. Không khôi phục: unit_trips, audit_logs; Giá NVT chỉ thêm bản thiếu. 4C (mẫu Excel theo khách) chưa làm: Dang chưa có khách nào ngoài Brotex. Nhập booking hàng loạt: để sau (Dang chọn). Chờ Dang: docs/PHASE4-NGHIEM-THU-DEV.md.
 - **Phase 5 code xong 20/12** (Dang "e cứ làm nha" 06:40): trang Báo cáo `/reports` (src/pages/Reports.tsx, src/lib/reports.ts: sản lượng, doanh thu & lãi chỉ người xem giá mua, Brotex neo, đúng hạn; theo ngày giao, xe chưa giao theo ngày booking; xuất Excel), trang Quản trị `/admin` (src/pages/Admin.tsx: thành viên đổi vai trò / tạm khoá / thêm theo email, nhật ký hoạt động từ audit_logs), logo bản in báo giá. Migration **0015 chưa chạy trên DEV** (organization_members.disabled, organizations.print_logo, add_member / set_member_role / set_member_disabled; bỏ policy members_admin; is_member / has_role bỏ qua người bị khoá). Test: npm test, DB tests (phase5_test + 0015 trên dữ liệu có sẵn + rollback), build, lint; truy vấn báo cáo thử trên PostgREST. Chưa e2e trình duyệt. Chờ Dang: docs/PHASE5-NGHIEM-THU-DEV.md (chạy sau 0014).
+- **20/12 sửa gợi ý giá (Dang "Làm cả hai")**: so tên địa điểm / khách / loại xe không phân biệt dấu, hoa thường, khoảng trắng (rates.ts `norm`); ô "Chọn tuyến đã có giá" trong booking (pricing.ts `listKnownRoutes`, PriceHint.tsx). Thêm Đổi mật khẩu / Quên mật khẩu / tự hỏi đặt mật khẩu khi mở email mời (PasswordDialog.tsx). Không migration. Thử: PHASE5-NGHIEM-THU-DEV.md đợt 3.
+- **Production đã soạn sẵn (chưa làm gì thật)**: docs/PRODUCTION-HUONG-DAN.md; supabase/production/all_migrations_0001_0015.sql (gộp 0001–0015 cho database mới, run_db_tests kiểm tra khớp + chạy được); supabase/acceptance/prod_check_all.sql; .node-version = 22 cho Cloudflare Pages. Bước A3 cần tạo PR brotex-wip → main khi Dang nhắn.
 - Dang đã duyệt (19/12 22:30–22:39): 2B theo Deadline; Phase 4/5/Production theo các đề xuất trong docs/DE-XUAT-PHASE4-5-PRODUCTION.md (Q4 nhập Excel hàng loạt để sau; logo trên bản in báo giá: có; Production: Supabase Free, *.pages.dev, không Excel ban đầu, tạm dừng DEV trước khi tạo Production).
 - Việc treo: Dang đổi mật khẩu database DEV (đã lộ trong chat); quyết định tiền cược cont; Excel Brotex lấy hàng có bỏ cont đã đóng xong không.
 - Chi tiết lịch sử (chỉ đọc khi cần): docs/BROTEX-BAN-GIAO.md, docs/ROADMAP.md.
@@ -32,4 +34,4 @@ Cập nhật 20/12/2026 07:15 giờ VN. Repo haidang963-ctrl/logistics-assistant
 1. Dang thử 2B theo docs/PHASE2B-NGHIEM-THU-DEV.md; sửa theo góp ý. Nếu có máy có Chrome: viết + chạy e2e 2B (lịch 360/390/768/1366, 23:30/00:30, thông báo mỗi máy 1 lần).
 2. Dang chạy 0014 + thử Phase 4 theo docs/PHASE4-NGHIEM-THU-DEV.md.
 3. Dang chạy 0015 + thử Phase 5 theo docs/PHASE5-NGHIEM-THU-DEV.md.
-4. Đưa lên Production một lần theo kế hoạch trong docs/DE-XUAT-PHASE4-5-PRODUCTION.md (Dang duyệt từng bước).
+4. Đưa lên Production một lần theo docs/PRODUCTION-HUONG-DAN.md (Dang duyệt từng bước; gửi từng bước ngắn).

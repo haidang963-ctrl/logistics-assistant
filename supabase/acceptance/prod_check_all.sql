@@ -1,0 +1,34 @@
+-- KIỂM TRA TỔNG sau khi chạy all_migrations_0001_0015.sql trên PRODUCTION (database mới). Chỉ ĐỌC.
+select '0. Project đang mở' as "Mục kiểm tra", 'INFO' as "Kết quả", current_database() || ' · ' || (select count(*) from public.organizations)::text || ' tổ chức' as "Chi tiết"
+union all
+select '1. Đủ bảng chính (booking, xe, nhắc việc, Brotex, tài xế, giá NVT, báo giá, giá mua)',
+       case when (select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname in (
+         'organizations','profiles','organization_members','customers','suppliers','locations','vehicle_types','bookings','booking_units',
+         'reminders','notifications','unit_trips','drivers','supplier_rates','buy_price_viewers','customer_quotes','customer_quote_lines',
+         'unit_buy_prices','export_history','audit_logs')) = 20 then 'PASS' else 'FAIL' end, ''
+union all
+select '2. Mọi bảng đều bật bảo vệ theo dòng (RLS)',
+       case when not exists (select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity)
+            then 'PASS' else 'FAIL' end,
+       coalesce((select string_agg(relname, ', ') from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity), '')
+union all
+select '3. Người chưa đăng nhập (anon) không đọc được bảng nào',
+       case when not exists (select 1 from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public' and privilege_type = 'SELECT')
+            then 'PASS' else 'FAIL' end, ''
+union all
+select '4. Có các hàm của mọi phase (lưu booking, nhắc việc, Brotex, giá, báo giá, khôi phục, thành viên)',
+       case when (select count(distinct proname) from pg_proc where pronamespace = 'public'::regnamespace and proname in (
+         'save_booking','save_booking_v2','check_my_reminders','replace_trip','set_unit_buy_price','save_customer_quote','restore_backup',
+         'add_member','set_member_role','set_member_disabled','bootstrap_organization')) = 11 then 'PASS' else 'FAIL' end, ''
+union all
+select '5. Trigger nhắc việc tự động / thông báo đang bật',
+       case when (select count(*) from pg_trigger where tgname in ('bookings_auto_reminders','reminders_before_write','reminders_notify_assignee') and tgenabled = 'O') = 3
+            then 'PASS' else 'FAIL' end, ''
+union all
+select '6. Không có dữ liệu thử [TEST]',
+       case when not exists (select 1 from public.organizations where name like '%[TEST]%' or name like 'Công ty Test%')
+             and not exists (select 1 from public.bookings where customer_name like '%[TEST]%') then 'PASS' else 'FAIL' end, ''
+union all
+select '7. Chủ tổ chức (sau bước tạo tổ chức)', 'INFO',
+       coalesce((select string_agg(p.email || ' @ ' || o.name, ', ') from public.organization_members m join public.profiles p on p.id = m.user_id
+                 join public.organizations o on o.id = m.org_id where m.role = 'owner'), 'chưa có');

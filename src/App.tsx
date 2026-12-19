@@ -16,6 +16,7 @@ import Calendar from './pages/Calendar'
 import Reports from './pages/Reports'
 import Admin from './pages/Admin'
 import QuotePrint from './pages/QuotePrint'
+import { AuthLinkPassword } from './components/PasswordDialog'
 
 export default function App() {
   const { session, org, loading, error } = useAuth()
@@ -32,6 +33,7 @@ export default function App() {
   if (!org)
     return (
       <div className="center-box card">
+        <AuthLinkPassword />
         <h2>Chưa được cấp quyền</h2>
         <p>{error || 'Tài khoản của bạn chưa được thêm vào tổ chức nào, hoặc đang bị tạm khoá. Hãy liên hệ quản trị viên.'}</p>
         <button className="btn" onClick={() => supabase.auth.signOut()}>Đăng xuất</button>
@@ -39,10 +41,13 @@ export default function App() {
     )
 
   return (
+    <>
+    <AuthLinkPassword />
     <Routes>
       <Route path="/print/quote/:id" element={<QuotePrint />} />
       <Route path="*" element={<AppShell />} />
     </Routes>
+    </>
   )
 }
 
