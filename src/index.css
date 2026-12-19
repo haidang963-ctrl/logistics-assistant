@@ -633,3 +633,8 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .deadline-block > .field-label { margin-bottom: var(--sp-2); }
 .kind-grid.kind-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .more-details { margin: var(--sp-3) 0; min-height: 48px; }
+
+/* Phase 3A: Báo giá */
+.tag.ok-tag { color: var(--success); background: var(--success-bg); }
+.rate-line { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--sp-3); margin: var(--sp-3) 0; }
+.rate-line-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--sp-2); }
