@@ -19,7 +19,7 @@ Ba tab:
 
 **2.2 Giá nhà vận tải** (giá mua)
 - Danh sách lọc theo NVT, tuyến, loại xe, trạng thái (Còn hiệu lực / Sắp hết hạn 7 ngày / Hết hiệu lực).
-- Thêm giá: NVT, Điểm lấy, Điểm giao, Loại xe, **Giá** (VND), Đã gồm VAT? (có/không), Hiệu lực từ ngày – đến ngày (để trống = chưa hạn), Phụ thu (chọn từ danh mục: Biến động xăng dầu, Hạ trái tuyến, Kiểm hoá, Neo xe, Nâng hạ, hoặc gõ loại khác; số tiền hoặc % đơn giá), Ghi chú.
+- Thêm giá: NVT, Điểm lấy, Điểm giao, Loại xe, **Giá** (VND), Đã gồm VAT? (có/không), Hiệu lực từ ngày – đến ngày (để trống = chưa hạn), các cột phụ thu: PT xăng dầu (%), PT hạ trái tuyến, PT kiểm hoá, Neo xe/ngày, Nâng hạ/lần, Ghi chú.
 - Nhập nhanh nhiều tuyến một lần cho cùng một NVT (bảng nhiều dòng), vì NVT thường gửi cả bảng giá.
 - "Cập nhật giá": tạo dòng mới, dòng cũ tự chuyển Hết hiệu lực từ ngày dòng mới bắt đầu. Xem lịch sử giá của một tuyến theo thời gian.
 
@@ -36,8 +36,8 @@ Ba tab:
 - Brotex: mỗi cont có lần Đóng hàng và Giao hàng có thể khác NVT → giá mua ghi theo từng lần điều xe (unit_trips), giá bán theo cont. (Xem câu hỏi 4.)
 
 ## 4. Database (migration 0011, có rollback + test, như các lần trước)
-- `supplier_rates`: org, supplier (id + tên), pickup/delivery location (id + tên), vehicle_type (id + tên), price numeric(14,0), vat_included bool, valid_from date, valid_to date null, surcharges jsonb (danh sách: loại, cách tính số tiền/% , đơn vị chuyến/ngày/lần, số, ghi chú), notes, state (active / superseded / cancelled), superseded_by, audit + version.
-- `customer_quotes` (phiếu): org, quote_code `BG-YYMM-NNNN`, customer, quote_date, valid_to, status, terms, internal_notes, audit + version. `customer_quote_lines`: quote, seq, pickup, delivery, vehicle_type, price, surcharges jsonb, notes.
+- `supplier_rates`: org, supplier (id + tên), pickup/delivery location (id + tên), vehicle_type (id + tên), price numeric(14,0), vat_included bool, valid_from date, valid_to date null, fuel_pct numeric(5,2), off_route_fee, inspection_fee, detention_per_day, lift_fee (numeric(14,0), null = không áp dụng), notes, state (active / superseded / cancelled), superseded_by, audit + version.
+- `customer_quotes` (phiếu): org, quote_code `BG-YYMM-NNNN`, customer, quote_date, valid_to, status, terms, internal_notes, audit + version. `customer_quote_lines`: quote, seq, pickup, delivery, vehicle_type, price, cùng 5 cột phụ thu như trên, notes.
 - `booking_units`: thêm `sell_price`, `buy_price` (null được); `unit_trips`: thêm `buy_price` cho Brotex.
 - RLS theo tổ chức như mọi bảng; không ai xoá (chỉ huỷ / hết hiệu lực); lịch sử ghi bằng audit_changes sẵn có. Tiền lưu số nguyên VND, hiển thị `4.500.000`.
 - Giá mua chỉ người có quyền sửa (owner/admin/staff) xem được; vai trò "chỉ xem" (viewer) không thấy giá mua (chặn ở database, không chỉ ẩn trên màn hình). Xem câu hỏi 5.
@@ -52,12 +52,10 @@ Mỗi phần: code + test (DB, unit, e2e) → đẩy GitHub → hướng dẫn c
 
 ## 6. Câu hỏi cần Dang chọn
 1. **Đơn vị giá:** chỉ VND, giá **chưa VAT** và ghi ô "đã gồm VAT" khi cần? (đề xuất: có)
-2. **Phụ thu:** ĐÃ CHỐT (Dang 19/12 10:03) có danh mục phụ thu sẵn, chọn nhanh, vẫn gõ thêm được loại khác:
-   - **Phụ thu biến động xăng dầu**: theo % trên đơn giá hoặc số tiền/chuyến (vd "+5% khi giá dầu DO tăng trên 10%"), có ô ghi điều kiện áp dụng.
-   - **Phụ thu hạ trái tuyến**: số tiền/chuyến (hạ cont ở cảng/depot khác tuyến báo giá).
-   - **Phụ thu kiểm hoá**: số tiền/lần (nối với ô tích Kiểm hoá của xe/cont ở booking, 3C gợi ý cộng phụ thu này).
-   - Neo xe (tiền/ngày), Nâng hạ (tiền/lần) và loại khác gõ tự do.
-   Mỗi phụ thu có: loại, cách tính (số tiền / % đơn giá), đơn vị (chuyến / ngày / lần), ghi chú điều kiện. In ra cho khách đầy đủ trong cột Phụ thu và phần Điều kiện.
+2. **Phụ thu:** ĐÃ CHỐT (Dang 19/12 10:03 + 10:09): mỗi loại phụ thu là **một cột riêng** (ở giá NVT, phiếu báo giá, bản in và Excel):
+   - **PT xăng dầu**: % trên đơn giá (vd 5%), điều kiện áp dụng ghi một lần ở phần Điều kiện của phiếu (đánh dấu *).
+   - **PT hạ trái tuyến** (VND/chuyến) · **PT kiểm hoá** (VND/lần; booking có tích Kiểm hoá thì gợi ý cộng) · **Neo xe** (VND/ngày) · **Nâng hạ** (VND/lần).
+   - Ô trống = không áp dụng. Phụ thu loại khác (hiếm) ghi bằng chữ ở phần Điều kiện. Bản in và Excel khổ ngang để đủ cột.
 3. **Giá theo tuyến hay theo khu vực:** giá gắn với đúng Điểm lấy – Điểm giao (đề xuất), hay theo khu vực/tỉnh (vd "KCN Phước Đông → Cát Lái")?
 4. **Ô Giá bán / Giá mua trong booking (3C):** làm luôn trong Phase 3 (đề xuất, để Phase 5 có báo cáo lãi), hay để sau?
 5. **Ai thấy giá mua và lãi:** tất cả người sửa được (owner/admin/staff), viewer không thấy (đề xuất); hay chỉ owner/admin?
