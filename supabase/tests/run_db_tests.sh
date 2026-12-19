@@ -41,6 +41,11 @@ echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
 echo "$OUT" | grep -q "ALL PHASE 3A DATABASE TESTS PASSED" || { echo "Phase 3A database test FAILED"; exit 1; }
 
 fresh la_dbtest
+OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/phase3b_test.sql | $PSQL -d la_dbtest 2>&1 || true)
+echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
+echo "$OUT" | grep -q "ALL PHASE 3B DATABASE TESTS PASSED" || { echo "Phase 3B database test FAILED"; exit 1; }
+
+fresh la_dbtest
 cat tests/supabase_stub.sql migrations/20261217000001_foundation.sql migrations/20261217000002_booking_save.sql \
   tests/roundtrip_seed.sql | $PSQL -d la_dbtest
 snap() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
@@ -279,6 +284,20 @@ $PSQL -d la_dbtest -f rollback/20261219000011_supplier_rates_down.sql >/dev/null
 [ "$($PSQL -At -d la_dbtest -c "select string_agg(policyname||':'||qual, ';' order by policyname) from pg_policies where tablename='supplier_rates'")" = "$POL11" ] || { echo "0011 rollback did not restore policies"; exit 1; }
 $PSQL -d la_dbtest -f migrations/20261219000011_supplier_rates.sql >/dev/null
 echo "✓ 0011 on existing data: old prices untouched, Phase 3A test passes, rollback restores data, grants and 0001 policies; re-apply OK"
+
+# ===== migration 0012: customer quotes (Phase 3B) =====
+snap12() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
+  select (to_jsonb(o) - array['print_name','print_address','print_tax_code','print_phone','print_email'])::text t from organizations o
+  union all select to_jsonb(r)::text from supplier_rates r union all select to_jsonb(b)::text from bookings b
+  union all select to_jsonb(a)::text from audit_logs a) x"; }
+D12=$(snap12); ACL12=$(acl)
+$PSQL -d la_dbtest -f migrations/20261219000012_customer_quotes.sql >/dev/null
+[ "$(snap12)" = "$D12" ] || { echo "0012 changed existing data"; exit 1; }
+$PSQL -d la_dbtest -f tests/phase3b_test.sql | grep -q "ALL PHASE 3B DATABASE TESTS PASSED" || { echo "Phase 3B test failed on existing data"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261219000012_customer_quotes_down.sql >/dev/null
+[ "$(snap12)" = "$D12" ] && [ "$(acl)" = "$ACL12" ] || { echo "0012 rollback changed data or grants"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261219000012_customer_quotes.sql >/dev/null
+echo "✓ 0012 on existing data: data untouched, Phase 3B test passes, rollback restores data + grants; re-apply OK"
 
 # Brotex DEV acceptance scripts (brotex_1 snapshot -> 0005 -> brotex_2 verify -> rollback -> verify -> re-apply -> verify x2):
 # no FAIL anywhere, the business/RLS part (D) ran, its test data left nothing behind, and sabotage is caught.
