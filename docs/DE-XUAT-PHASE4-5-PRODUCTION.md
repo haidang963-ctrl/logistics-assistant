@@ -18,6 +18,8 @@ Chi tiết: [PHASE2B-DE-XUAT.md](PHASE2B-DE-XUAT.md). Còn 3 câu cần anh ch�
 
 ## Phase 4 – Excel: sao lưu, khôi phục, mẫu Excel theo khách
 
+**Đã duyệt 19/12 22:39, đã code 20/12** (4A + 4B; 4C chưa làm vì chưa có khách ngoài Brotex; nhập hàng loạt để sau). Thử: docs/PHASE4-NGHIEM-THU-DEV.md.
+
 ### 4A. Sao lưu đầy đủ ra Excel (1 file, nhiều sheet)
 - Nút **"Tải file sao lưu"** ở Dữ liệu & Sao lưu (chỉ chủ / quản trị).
 - Các sheet: Khách hàng, Nhà vận tải, Địa điểm, Loại xe, Tài xế, Booking, Xe-Container, Lần điều xe (Brotex), Nhắc việc, Giá NVT, Phiếu báo giá + dòng báo giá, Lịch sử thay đổi (tuỳ chọn), sheet "Thông tin" (ngày giờ sao lưu, người tải, số dòng mỗi sheet).

@@ -748,3 +748,18 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .notify-off { margin-left: auto; font-size: var(--fs-sm); color: var(--text-2); text-decoration: underline; }
 .notify-note { font-size: var(--fs-sm); color: var(--warning); margin: 6px 0 0; padding: 0 var(--sp-5); }
 .notify-switch.compact .notify-note { padding: 0; }
+
+/* ---------- Phase 4: Sao lưu / Khôi phục ---------- */
+.backup-grid { display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+.backup-grid > :last-child { grid-column: 1 / -1; }
+.backup-actions { display: flex; align-items: center; gap: var(--sp-3); flex-wrap: wrap; margin-top: var(--sp-3); }
+.restore-steps { margin: 0 0 var(--sp-3); padding-left: 20px; font-size: var(--fs-sm); }
+.restore-file { font-size: var(--fs-sm); margin: var(--sp-2) 0; overflow-wrap: anywhere; }
+.restore-mode { display: flex; gap: var(--sp-2); align-items: center; flex-wrap: wrap; margin-top: var(--sp-3); }
+.warn-box { background: var(--warning-bg); color: var(--warning); border-radius: var(--radius-sm); padding: var(--sp-3); margin: var(--sp-2) 0; display: flex; flex-direction: column; gap: 6px; }
+.error-list { background: var(--error-bg); color: var(--error); border-radius: var(--radius-sm); padding: var(--sp-3); margin: var(--sp-2) 0; font-size: var(--fs-sm); }
+.error-list ul { margin: 6px 0 0; padding-left: 18px; }
+.restore-result { margin: var(--sp-3) 0; }
+.table.compact td, .table.compact th { padding: 6px 8px; }
+.hist-list { list-style: none; margin: 0; padding: 0; font-size: var(--fs-sm); }
+.hist-list li { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }

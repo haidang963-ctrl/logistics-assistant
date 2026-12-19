@@ -1,6 +1,6 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
-Cập nhật 20/12/2026 00:30 giờ VN. Repo haidang963-ctrl/logistics-assistant, **nhánh brotex-wip là bản mới nhất** (main dừng ở PR #1, chưa có Phase 3).
+Cập nhật 20/12/2026 01:00 giờ VN. Repo haidang963-ctrl/logistics-assistant, **nhánh brotex-wip là bản mới nhất** (main dừng ở PR #1, chưa có Phase 3).
 
 ## Luật bắt buộc (Dang)
 - Trả lời **tiếng Việt**, ngắn, từng bước cụ thể. Ngày giờ DD/MM/YYYY HH:mm giờ VN.
@@ -15,6 +15,7 @@ Cập nhật 20/12/2026 00:30 giờ VN. Repo haidang963-ctrl/logistics-assistant
 - DEV đã chạy migration 0001–0013 (19/12 22:46–22:50, verify PASS). Phase 3 nghiệm thu trên DEV 20/12 00:11 (mục 9–12 chưa thử).
 - Code xong (local, test đạt): Phase 1, 2A, Brotex Gói 1+2, Excel Brotex lấy/giao hàng, Phase 3 (3A/3B/3C).
 - **Phase 2B code xong 20/12** (không migration): trang Lịch `/calendar` (src/pages/Calendar.tsx, src/lib/calendar.ts) theo Deadline + giờ xe có công tắc; thông báo hệ thống trên mọi máy đã bật, mỗi máy một lần (src/lib/browserNotify.ts, public/sw-notify.js). Đã chạy: npm test, build, lint, DB tests. **Chưa chạy e2e trình duyệt** (máy ảo phiên này không tải được Chromium). Chờ Dang thử: docs/PHASE2B-NGHIEM-THU-DEV.md.
+- **Phase 4 code xong 20/12** (4A sao lưu Excel nhiều sheet, 4B khôi phục Gộp/Toàn bộ có xem trước + tự sao lưu trước, chỉ chủ; Lịch sử xuất file): src/lib/backup.ts, src/components/BackupPanel.tsx, migration **0014 chưa chạy trên DEV** (hàm restore_backup; tắt tạm 3 trigger nhắc việc trong giao dịch khôi phục). Test: npm test (gồm vòng sao lưu → Excel → khôi phục xem trước trên PostgREST: `API=http://localhost:3000 npx vitest run src/lib/backup.test.ts`), DB tests (phase4_test + 0014 trên dữ liệu có sẵn + rollback), build, lint. Chưa có e2e trình duyệt. Không khôi phục: unit_trips, audit_logs; Giá NVT chỉ thêm bản thiếu. 4C (mẫu Excel theo khách) chưa làm: Dang chưa có khách nào ngoài Brotex. Nhập booking hàng loạt: để sau (Dang chọn). Chờ Dang: docs/PHASE4-NGHIEM-THU-DEV.md.
 - Dang đã duyệt (19/12 22:30–22:39): 2B theo Deadline; Phase 4/5/Production theo các đề xuất trong docs/DE-XUAT-PHASE4-5-PRODUCTION.md (Q4 nhập Excel hàng loạt để sau; logo trên bản in báo giá: có; Production: Supabase Free, *.pages.dev, không Excel ban đầu, tạm dừng DEV trước khi tạo Production).
 - Việc treo: Dang đổi mật khẩu database DEV (đã lộ trong chat); quyết định tiền cược cont; Excel Brotex lấy hàng có bỏ cont đã đóng xong không.
 - Chi tiết lịch sử (chỉ đọc khi cần): docs/BROTEX-BAN-GIAO.md, docs/ROADMAP.md.
@@ -28,4 +29,5 @@ Cập nhật 20/12/2026 00:30 giờ VN. Repo haidang963-ctrl/logistics-assistant
 
 ## Việc tiếp theo
 1. Dang thử 2B theo docs/PHASE2B-NGHIEM-THU-DEV.md; sửa theo góp ý. Nếu có máy có Chrome: viết + chạy e2e 2B (lịch 360/390/768/1366, 23:30/00:30, thông báo mỗi máy 1 lần).
-2. Làm Phase 4 → 5, cuối cùng đưa lên Production một lần (Dang duyệt từng bước).
+2. Dang chạy 0014 + thử Phase 4 theo docs/PHASE4-NGHIEM-THU-DEV.md.
+3. Làm Phase 5, cuối cùng đưa lên Production một lần (Dang duyệt từng bước).
