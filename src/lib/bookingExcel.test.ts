@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GATE_HEADER, NO_SUPPLIER, SUMMARY_HEADER, buildBrotexGateTables, buildSummaryRows, fmtShortDate, type ContLite, type TripLite, type UnitLite } from './bookingExcel'
+import { GATE_HEADER, NO_SUPPLIER, SUMMARY_HEADER, buildBrotexGateTables, buildSummaryRows, fmtShortDate, gateHeader, type ContLite, type TripLite, type UnitLite } from './bookingExcel'
 import type { BookingListRow } from './bookings'
 
 const b = (id: string, code: string, extra: Partial<BookingListRow> = {}) => ({
@@ -133,6 +133,11 @@ describe('buildBrotexGateTables (Xuất Excel Brotex)', () => {
       [2, '21/12/26', 'Mới', '0911222333', 'P-Mới', 'TGHU1'],
     ])
     expect(JSON.stringify(tables)).not.toMatch(/Cũ|Giao|Huỷ|Không phải Brotex/)
+    // Giao hàng list: the delivery trip, header "NGÀY GIAO HÀNG"
+    const del = buildBrotexGateTables([b('B', 'BK-B', { supplier_name: null })], [u('c1', 'B', 1, { container_no: 'TGHU1' })], conts, trips, 'deliver')
+    expect(del).toEqual([{ supplier: 'HỒNG GIA', rows: [[1, '22/12/26', 'Giao', '0911222333', 'P-Giao', 'TGHU1']] }])
+    expect(gateHeader('deliver')[1]).toBe('NGÀY GIAO HÀNG')
+    expect(gateHeader('pack')[1]).toBe('NGÀY LẤY HÀNG')
   })
 
   it('cancelled booking gives no rows; short date format', () => {

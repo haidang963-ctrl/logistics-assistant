@@ -318,7 +318,8 @@ const row = p.locator('tr', { hasText: brx.booking_code })
 const nrow = p.locator('tr', { hasText: normal.booking_code })
 await row.getByTestId('max-anchor').getByText('2 ngày').waitFor()
 if ((await nrow.getByTestId('max-anchor').innerText()) !== '—') fail('normal booking anchor cell')
-await p.getByRole('button', { name: 'Xuất Excel Brotex' }).waitFor() // gate list (Dang 19/12), new format
+await p.getByRole('button', { name: 'Excel Brotex lấy hàng' }).waitFor()
+await p.getByRole('button', { name: 'Excel Brotex giao hàng' }).waitFor() // gate list (Dang 19/12), new format
 if (await p.getByLabel('Brotex: trạng thái container').count()) fail('Brotex stage filter must be gone')
 const labels = await p.locator('.toolbar > select').evaluateAll((s) => s.map((x) => x.getAttribute('aria-label')))
 if (labels.join('|') !== 'Trạng thái|Loại vận chuyển|Khách hàng|Loại xe/cont|Nhà vận tải|Neo') fail(`filters ${labels}`)
@@ -386,10 +387,10 @@ if (JSON.stringify(xr).match(/giá|lợi nhuận|profit|price/i)) fail('Excel co
 ok(`Excel "${download.suggestedFilename()}": 1 sheet "Tổng hợp", 19 cột; Brotex 2 dòng/cont (Đóng/Giao, tài xế sau cùng, không ghi lần đã thay/huỷ), neo ở dòng giao; xe thường 1 dòng "Giao hàng"; giờ VN; không giá`)
 
 // ---------- 5a. "Xuất Excel Brotex": gate list, one table per carrier
-const [gd] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Xuất Excel Brotex' }).click()])
+const [gd] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Excel Brotex lấy hàng' }).click()])
 const gfile = `/tmp/${gd.suggestedFilename()}`
 await gd.saveAs(gfile)
-if (!/^BROTEX_DANG-KY-CONG_xuat-/.test(gd.suggestedFilename())) fail(`gate file name ${gd.suggestedFilename()}`)
+if (!/^BROTEX_LAY-HANG_xuat-/.test(gd.suggestedFilename())) fail(`gate file name ${gd.suggestedFilename()}`)
 const gwb = new ExcelJS.Workbook()
 await gwb.xlsx.readFile(gfile)
 const gr = []; gwb.worksheets[0].eachRow({ includeEmpty: true }, (r) => gr.push(r.values.slice(1).map((v) => v ?? '')))
@@ -401,7 +402,16 @@ if (gtext.filter((l) => l === 'STT|NGÀY LẤY HÀNG|TÊN TÀI XẾ|SĐT|SỐ XE
 if (!gtext.some((l) => /^1\|\d\d\/\d\d\/\d\d\|\[TEST\] Tài xế H\|0909000111\|51C-99999\|BRXU/.test(l) && l.endsWith(`BRXU${uniq}2`))) fail(`cont 2 gate row ${gtext.join(' / ')}`)
 if (gtext.some((l) => /Tài xế D|Tài xế G/.test(l))) fail('delivery drivers must not be in the gate list')
 if (gwb.worksheets[0].getCell('A1').font?.bold !== true || !gwb.worksheets[0].getCell('A2').border?.top) fail('gate list formatting')
-ok(`Excel Brotex "${gd.suggestedFilename()}": mỗi NVT một bảng "BROTEX / NVT", cột STT | Ngày lấy hàng | Tài xế | SĐT | Số xe | Số cont, chỉ lần Đóng hàng hiện tại`)
+const [gd2] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Excel Brotex giao hàng' }).click()])
+if (!/^BROTEX_GIAO-HANG_xuat-/.test(gd2.suggestedFilename())) fail(`delivery file name ${gd2.suggestedFilename()}`)
+await gd2.saveAs(`/tmp/${gd2.suggestedFilename()}`)
+const dwb = new ExcelJS.Workbook()
+await dwb.xlsx.readFile(`/tmp/${gd2.suggestedFilename()}`)
+const dl = []; dwb.worksheets[0].eachRow((r) => dl.push(r.values.slice(1).map((v) => v ?? '').join('|')))
+if (dwb.worksheets[0].name !== 'Giao hàng' || !dl.includes('STT|NGÀY GIAO HÀNG|TÊN TÀI XẾ|SĐT|SỐ XE|SỐ CONT')) fail(`delivery sheet ${dl.join(' / ')}`)
+if (!dl.some((l) => l.includes('[TEST] Tài xế D') && l.endsWith(`BRXU${uniq}1`)) || !dl.some((l) => l.includes('[TEST] Tài xế G') && l.endsWith(`BRXU${uniq}2`))) fail(`delivery rows ${dl.join(' / ')}`)
+if (dl.some((l) => l.includes('Tài xế H'))) fail('pack driver in delivery list')
+ok(`Excel Brotex lấy hàng / giao hàng: mỗi NVT một bảng "BROTEX / NVT", cột STT | Ngày lấy hàng | Tài xế | SĐT | Số xe | Số cont, lấy hàng = lần Đóng hàng hiện tại, giao hàng = lần Giao hàng hiện tại`)
 
 // ---------- 5b. Gói 2B: Tổng quan has 3 blocks; container 2 (packed, not delivered) is in "Cont đang neo"
 await p.goto(`${BASE}/`)

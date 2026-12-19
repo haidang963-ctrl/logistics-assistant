@@ -126,12 +126,13 @@ export default function BookingList() {
     }
   }
 
-  async function exportGate() {
+  async function exportGate(purpose: 'pack' | 'deliver') {
     setXlsBusy(true); setXlsNote(''); setError('')
+    const what = purpose === 'pack' ? 'lấy hàng' : 'giao hàng'
     try {
-      const r = await exportBrotexGateExcel(org.orgId, filter)
-      setXlsNote(r.rows ? `Đã xuất danh sách Brotex: ${r.rows} cont, ${r.tables} nhà vận tải`
-        : 'Không có cont Brotex nào đã điều xe đóng hàng trong danh sách đang lọc')
+      const r = await exportBrotexGateExcel(org.orgId, filter, purpose)
+      setXlsNote(r.rows ? `Đã xuất danh sách Brotex ${what}: ${r.rows} cont, ${r.tables} nhà vận tải`
+        : `Không có cont Brotex nào đã điều xe ${what} trong danh sách đang lọc`)
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -147,10 +148,16 @@ export default function BookingList() {
             <Icon name="download" size={16} /> {xlsBusy ? 'Đang xuất…' : 'Xuất Excel'}
           </button>
           {hasBrx && (
-            <button className="btn" disabled={xlsBusy} onClick={exportGate}
-              title="Danh sách tài xế / xe / cont đóng hàng Brotex (theo nhà vận tải) để gửi người đăng ký giấy vào cổng">
-              <Icon name="download" size={16} /> Xuất Excel Brotex
-            </button>
+            <>
+              <button className="btn" disabled={xlsBusy} onClick={() => exportGate('pack')}
+                title="Danh sách tài xế / xe / cont lấy hàng (Đóng hàng) Brotex theo nhà vận tải, để làm giấy vào cổng">
+                <Icon name="download" size={16} /> Excel Brotex lấy hàng
+              </button>
+              <button className="btn" disabled={xlsBusy} onClick={() => exportGate('deliver')}
+                title="Danh sách tài xế / xe / cont giao hàng Brotex theo nhà vận tải, để làm giấy ra cổng">
+                <Icon name="download" size={16} /> Excel Brotex giao hàng
+              </button>
+            </>
           )}
           {org.canEdit && <Link to="/bookings/new" className="btn btn-primary"><Icon name="plus" /> Booking mới</Link>}
         </>} />

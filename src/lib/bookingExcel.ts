@@ -152,9 +152,14 @@ export async function exportBookingExcel(orgId: string, f: BookingFilter): Promi
 // ---------------------------------------------------------------------------------------------------------------
 // "Xuất Excel Brotex" (Dang 19/12): list sent to the person who registers gate papers at Brotex.
 // One table per carrier (NVT): title "BROTEX / <NVT>", columns STT | NGÀY LẤY HÀNG | TÊN TÀI XẾ | SĐT | SỐ XE | SỐ CONT.
-// Source: the current (active) Đóng hàng trip of every Brotex container in the filtered list; cancelled
+// Two lists (Dang 19/12): lấy hàng = Đóng hàng trips (giấy vào cổng), giao hàng = Giao hàng trips (giấy ra cổng).
+// Source: the current (active) trip of that purpose of every Brotex container in the filtered list; cancelled
 // bookings / containers are left out. Date = trip date in Vietnam time, DD/MM/YY like Dang's sample.
 export const GATE_HEADER = ['STT', 'NGÀY LẤY HÀNG', 'TÊN TÀI XẾ', 'SĐT', 'SỐ XE', 'SỐ CONT']
+/** Header for a purpose: lấy hàng (Đóng hàng trip, giấy vào cổng) or giao hàng (Giao hàng trip, giấy ra cổng) */
+export function gateHeader(purpose: TripPurpose): string[] {
+  return purpose === 'pack' ? GATE_HEADER : GATE_HEADER.map((h, i) => (i === 1 ? 'NGÀY GIAO HÀNG' : h))
+}
 export const GATE_WIDTHS = [6, 16, 26, 14, 14, 16]
 export const NO_SUPPLIER = 'CHƯA CÓ NHÀ VẬN TẢI'
 
@@ -167,13 +172,14 @@ export function fmtShortDate(iso: string | null | undefined): string {
 }
 
 /** Pure: tables by carrier (A→Z), rows by pickup date then container number. */
-export function buildBrotexGateTables(bookings: BookingListRow[], units: UnitLite[], containers: ContLite[], trips: TripLite[]): GateTable[] {
+export function buildBrotexGateTables(bookings: BookingListRow[], units: UnitLite[], containers: ContLite[], trips: TripLite[],
+  purpose: TripPurpose = 'pack'): GateTable[] {
   const bookingOf = new Map(bookings.map((b) => [b.id, b]))
   const unitOf = new Map(units.map((u) => [u.id, u]))
   const isBrotex = new Set(containers.map((c) => c.unit_id))
   const current = new Map<string, TripLite>()
   for (const t of trips) {
-    if (t.state !== 'active' || t.purpose !== 'pack' || !isBrotex.has(t.unit_id)) continue
+    if (t.state !== 'active' || t.purpose !== purpose || !isBrotex.has(t.unit_id)) continue
     const cur = current.get(t.unit_id)
     if (!cur || t.trip_no > cur.trip_no) current.set(t.unit_id, t)
   }
@@ -197,22 +203,23 @@ export function buildBrotexGateTables(bookings: BookingListRow[], units: UnitLit
   }))
 }
 
-export function brotexGateFileName(): string {
-  return `BROTEX_DANG-KY-CONG_xuat-${fmtDate(vnToday()).replace(/\//g, '-')}.xlsx`
+export function brotexGateFileName(purpose: TripPurpose = 'pack'): string {
+  return `BROTEX_${purpose === 'pack' ? 'LAY-HANG' : 'GIAO-HANG'}_xuat-${fmtDate(vnToday()).replace(/\//g, '-')}.xlsx`
 }
 
 /** Builds the gate list workbook and starts the download. Returns the counts for the message. */
-export async function exportBrotexGateExcel(orgId: string, f: BookingFilter): Promise<{ tables: number; rows: number }> {
+export async function exportBrotexGateExcel(orgId: string, f: BookingFilter, purpose: TripPurpose = 'pack'): Promise<{ tables: number; rows: number }> {
   const bookings = await loadAll(orgId, f)
   const ids = bookings.map((b) => b.id)
   const [units, brx] = await Promise.all([loadUnits(ids), loadBrotexForBookings(ids)])
-  const tables = buildBrotexGateTables(bookings, units, brx.containers, brx.trips)
+  const tables = buildBrotexGateTables(bookings, units, brx.containers, brx.trips, purpose)
+  const header = gateHeader(purpose)
   const count = tables.reduce((s, t) => s + t.rows.length, 0)
   if (!count) return { tables: 0, rows: 0 }
   const ExcelJS = (await import('exceljs')).default
   const wb = new ExcelJS.Workbook()
   wb.creator = 'Logistics Assistant'
-  const ws = wb.addWorksheet('Brotex', { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
+  const ws = wb.addWorksheet(purpose === 'pack' ? 'Lấy hàng' : 'Giao hàng', { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
   GATE_WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w })
   const thin = { style: 'thin' as const }
   const border = { top: thin, left: thin, bottom: thin, right: thin }
@@ -228,7 +235,7 @@ export async function exportBrotexGateExcel(orgId: string, f: BookingFilter): Pr
     ws.getRow(r).height = 22
     r++
     const head = ws.getRow(r)
-    GATE_HEADER.forEach((h, i) => {
+    header.forEach((h, i) => {
       const cell = head.getCell(i + 1)
       cell.value = h
       cell.font = { ...font, bold: true }
@@ -254,7 +261,7 @@ export async function exportBrotexGateExcel(orgId: string, f: BookingFilter): Pr
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = brotexGateFileName()
+  a.download = brotexGateFileName(purpose)
   document.body.appendChild(a)
   a.click()
   a.remove()
