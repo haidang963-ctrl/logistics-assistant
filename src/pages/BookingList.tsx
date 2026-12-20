@@ -147,7 +147,7 @@ export default function BookingList() {
   }
 
   return (
-    <section>
+    <section className="bk-page">
       <PageHeader title="Booking" subtitle={<span className="only-desktop">Tạo, tìm và cập nhật booking</span>}
         actions={<span className="only-desktop page-actions-inline">
           <button className="btn" disabled={xlsBusy} onClick={exportExcel} title="Xuất danh sách booking đang lọc ra Excel (nội bộ, không có giá)">
@@ -168,7 +168,7 @@ export default function BookingList() {
           {org.canEdit && <Link to="/bookings/new" className="btn btn-primary"><Icon name="plus" /> New Booking</Link>}
         </span>} />
 
-      <div className="card flush">
+      <div className="card flush bk-card">
         <div className="m-tool only-mobile">
           <div className="search">
             <Icon name="search" size={16} />
