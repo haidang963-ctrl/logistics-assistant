@@ -792,3 +792,11 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .print-logo { max-height: 64px; max-width: 200px; object-fit: contain; }
 .route-pick { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); color: var(--text-2); margin-top: var(--sp-3); }
 .route-pick select { max-width: 100%; }
+
+/* Sidebar header: name, bell and DEVELOPMENT badge stay inside the sidebar (bell on the name's row, badge below) */
+.sidebar .brand { flex-wrap: wrap; row-gap: 6px; }
+.sidebar .brand > span:not(.brand-mark):not(.env-badge) { flex: 1 1 0; min-width: 0; }
+.sidebar .brand .env-badge { order: 3; margin-left: 36px; }
+.sidebar .brand .bell { background: rgba(255,255,255,.12); color: #fff; }
+.sidebar .brand .bell:hover { background: rgba(255,255,255,.2); }
+.sidebar .brand .bell span.bell-count { display: block; }
