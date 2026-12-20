@@ -13,27 +13,28 @@ import PasswordDialog from './PasswordDialog'
 interface NavItem { to: string; label: string; short: string; icon: IconName }
 
 /** Desktop sidebar */
+// U1 (trang tổng duyệt bản 3, Dang chốt 20/12): 4 mục chính giống điện thoại, rồi việc hằng ngày,
+// cuối cùng là phần chỉ có trên web (Báo cáo, Dữ liệu & Sao lưu, Quản trị).
 const SIDEBAR: NavItem[] = [
   { to: '/', label: 'Tổng quan', short: 'Tổng quan', icon: 'home' },
   { to: '/bookings', label: 'Booking', short: 'Booking', icon: 'list' },
-  { to: '/dispatch', label: 'Vận tải / Điều xe', short: 'Điều xe', icon: 'truck' },
-  { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
   { to: '/calendar', label: 'Lịch', short: 'Lịch', icon: 'calendar' },
   { to: '/quotations', label: 'Báo giá', short: 'Báo giá', icon: 'tag' },
+  { to: '/dispatch', label: 'Điều xe', short: 'Điều xe', icon: 'truck' },
+  { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
   { to: '/reports', label: 'Báo cáo', short: 'Báo cáo', icon: 'chart' },
   { to: '/data', label: 'Dữ liệu & Sao lưu', short: 'Dữ liệu', icon: 'db' },
   { to: '/admin', label: 'Quản trị', short: 'Quản trị', icon: 'shield' },
 ]
-/** Phone bottom nav: 4 main sections + "Thêm" */
-const BOTTOM = SIDEBAR.filter((n) => ['/', '/bookings', '/dispatch', '/quotations'].includes(n.to))
-/** Inside "Thêm" */
+/** Sidebar group breaks: a thin line before these items */
+const GROUP_START = new Set(['/dispatch', '/reports'])
+/** Phone bottom nav: Tổng quan · Booking · Lịch · Báo giá + "Thêm" */
+const BOTTOM = SIDEBAR.filter((n) => ['/', '/bookings', '/calendar', '/quotations'].includes(n.to))
+/** Inside "Thêm" on the phone. Báo cáo and Dữ liệu & Sao lưu are web only (still open by link). */
 const MORE: NavItem[] = [
+  { to: '/dispatch', label: 'Điều xe', short: 'Điều xe', icon: 'truck' },
   { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
-  { to: '/calendar', label: 'Lịch', short: 'Lịch', icon: 'calendar' },
-  { to: '/reports', label: 'Báo cáo', short: 'Báo cáo', icon: 'chart' },
   { to: '/admin', label: 'Quản trị', short: 'Quản trị', icon: 'shield' },
-  { to: '/data', label: 'Dữ liệu', short: 'Dữ liệu', icon: 'db' },
-  { to: '/data#sao-luu', label: 'Sao lưu', short: 'Sao lưu', icon: 'history' },
 ]
 
 export function BrandMark() {
@@ -80,7 +81,7 @@ function Shell({ children }: { children: ReactNode }) {
         <div className="brand"><BrandMark /><span>Logistics Assistant</span>{envBadge}<BellButton className="on-dark" /></div>
         <nav aria-label="Điều hướng chính">
           {SIDEBAR.filter((n) => n.to !== '/admin' || org.isAdmin).map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'} title={n.label}>
+            <NavLink key={n.to} to={n.to} end={n.to === '/'} title={n.label} className={GROUP_START.has(n.to) ? 'nav-group' : undefined}>
               <Icon name={n.icon} /><span>{n.label}</span>
               {n.to === '/reminders' && overdue > 0 && <span className="nav-count" title={`${overdue} việc quá hạn`}>{overdue}</span>}
             </NavLink>

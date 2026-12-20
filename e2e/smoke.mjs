@@ -44,7 +44,7 @@ try {
   await shot(phone, '01-phone-dashboard')
   ok('Phone: logged in, dashboard visible')
 
-  await phone.getByRole('link', { name: /BOOKING MỚI/ }).click()
+  await phone.getByRole('link', { name: /New Booking/ }).click()
   await phone.getByRole('heading', { name: 'Booking mới' }).waitFor()
   const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
   const todayVn = today.split('-').reverse().join('/')
@@ -153,7 +153,7 @@ try {
 
   // ---- Dashboard counts
   await laptop.goto(BASE)
-  await laptop.getByText(/^Xe chạy hôm nay và ngày mai/).waitFor() // Gói 2B dashboard
+  await laptop.getByText(/^Hôm nay cần xử lý/).waitFor() // U1 dashboard
   await shot(laptop, '09-laptop-dashboard')
   ok('Laptop: dashboard renders')
 

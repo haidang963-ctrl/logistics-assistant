@@ -821,3 +821,32 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .sidebar-user .role { display: none; }
   .sidebar-user .sidebar-actions button { justify-content: center; padding: 10px 0; }
 }
+
+/* =========================================================================
+   U1 – Tổng quan gọn (4 ô có số, Hôm nay cần xử lý, xuất Excel)
+   ========================================================================= */
+.sidebar nav a.nav-group { margin-top: 10px; position: relative; }
+.sidebar nav a.nav-group::before { content: ''; position: absolute; left: 10px; right: 10px; top: -6px; border-top: 1px solid rgba(255,255,255,.12); }
+.ov-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-4); }
+.ov-tile { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 16px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); color: var(--text); text-decoration: none; min-height: 76px; }
+.ov-tile:hover { border-color: var(--blue); }
+.ov-tile:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.ov-tile-icon { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--blue-50); color: var(--blue); flex: none; }
+.ov-tile-text { display: flex; flex-direction: column; min-width: 0; }
+.ov-tile-text b { font-size: 16px; }
+.ov-tile-text span { color: var(--text-2); font-size: var(--fs-sm); }
+.ov-count { margin-left: auto; min-width: 28px; height: 28px; padding: 0 8px; border-radius: 14px; background: #4f46e5; color: #fff;
+  font-weight: 700; font-size: 13px; display: grid; place-items: center; flex: none; }
+.ov-export { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ov-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--sp-4); align-items: start; }
+.ov-grid .card { margin-bottom: 0; }
+@media (max-width: 760px) {
+  .ov-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: var(--sp-3); }
+  .ov-tile { flex-direction: column; align-items: flex-start; gap: 8px; min-height: 118px; padding: 14px; }
+  .ov-count { position: absolute; top: 12px; right: 12px; }
+  .ov .only-mobile .ov-export { margin-bottom: var(--sp-3); }
+  .ov .only-mobile .ov-export .btn { flex: 1 1 calc(50% - 8px); }
+  .ov-grid { grid-template-columns: minmax(0, 1fr); }
+  .ov-grid > .card.only-desktop { display: none !important; }
+}

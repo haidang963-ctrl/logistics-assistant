@@ -21,6 +21,10 @@ Cập nhật 20/12/2026 07:45 giờ VN. Repo haidang963-ctrl/logistics-assistant
 - **Production đã soạn sẵn (chưa làm gì thật)**: docs/PRODUCTION-HUONG-DAN.md; supabase/production/all_migrations_0001_0015.sql (gộp 0001–0015 cho database mới, run_db_tests kiểm tra khớp + chạy được); supabase/acceptance/prod_check_all.sql; .node-version = 22 cho Cloudflare Pages. Bước A3 cần tạo PR brotex-wip → main khi Dang nhắn.
 - Dang đã duyệt (19/12 22:30–22:39): 2B theo Deadline; Phase 4/5/Production theo các đề xuất trong docs/DE-XUAT-PHASE4-5-PRODUCTION.md (Q4 nhập Excel hàng loạt để sau; logo trên bản in báo giá: có; Production: Supabase Free, *.pages.dev, không Excel ban đầu, tạm dừng DEV trước khi tạo Production).
 - Việc treo: Dang đổi mật khẩu database DEV (đã lộ trong chat); quyết định tiền cược cont; Excel Brotex lấy hàng có bỏ cont đã đóng xong không.
+- **DEV đã chạy 0001–0015 và Dang đã thử đạt 2B, Phase 4, Phase 5 (20/12 07:03–08:31).**
+- **Giao diện mới (Dang chốt 9 điểm 20/12 13:34, trang tổng duyệt bản 3: https://claude.ai/artifact/N33XN9PwUgLgCPe8qgC44h; mô phỏng + script dựng trang: /mnt/project-files/mock-mobile/, đề xuất: docs/UI-HYBRID-DE-XUAT.md, docs/TIEN-DO-BOOKING-DE-XUAT.md).** 9 điểm: thanh dưới Tổng quan · Booking · Lịch · Báo giá · Thêm; số ô New Booking = booking tạo hôm nay; số ô Báo giá = báo giá khách đã gửi chờ trả lời; New Booking có ô loại cont; Brotex "Đang giao" = trạng thái "Đang vận chuyển" sẵn có; booking thường 5 vòng; Xuất toàn bộ chỉ owner; chưa thêm giờ thực tế lấy hàng booking thường; làm U1 trước rồi dừng. Không đổi DB/API/RLS/nghiệp vụ.
+- **U1 code xong 20/12** (không migration): Layout.tsx (thanh bên: 4 mục chính → Điều xe, Nhắc việc → Báo cáo, Dữ liệu & Sao lưu, Quản trị; thanh dưới điện thoại Tổng quan · Booking · Lịch · Báo giá · Thêm; "Thêm" = Điều xe, Nhắc việc, Quản trị, bật thông báo, đổi mật khẩu, đăng xuất; Báo cáo + Dữ liệu chỉ trên web), Dashboard.tsx (4 ô có số, Hôm nay cần xử lý tối đa 5 dòng chỉ 4 loại nhắc chính, Booking cần theo dõi chỉ laptop, nút Xuất Brotex đóng hàng / kéo giao (booking chưa hoàn thành) + Xuất toàn bộ (owner, dùng file sao lưu Phase 4)), CSS cuối index.css "U1". Đã chạy npm test, build, lint. Chưa e2e. **e2e cũ còn kiểm khối Tổng quan cũ** (brotex.mjs 5b, acceptance-2a.mjs ~386–401, reminders.mjs ~417–439) cần sửa khi có máy chạy e2e. Chờ Dang thử: docs/UI-U1-NGHIEM-THU-DEV.md.
+- Kế tiếp sau U1 (theo trang tổng duyệt): U2 Current Booking (thẻ tóm tắt từng cont, "Xem chi tiết tiến độ" có ngày đóng / hôm nay / ngày giao, bấm vòng mở form sẵn có), U3 New Booking gọn (bản 4: dòng cont Số cont | Tài xế+SĐT, "Ngày riêng", tài xế mới hỏi SĐT, khu vực đóng hàng), U4 web laptop gọn, U5 Báo giá 2 phần + rà lần cuối. Ước tính tổng 40–61 USD (đoán).
 - Chi tiết lịch sử (chỉ đọc khi cần): docs/BROTEX-BAN-GIAO.md, docs/ROADMAP.md.
 
 ## Máy Dang
@@ -31,6 +35,7 @@ Cập nhật 20/12/2026 07:45 giờ VN. Repo haidang963-ctrl/logistics-assistant
 `npm test`, `npm run build`, `npm run lint`; DB: `bash supabase/tests/run_db_tests.sh` (cần PostgreSQL local); e2e: `npm run test:e2e` (cần PostgREST + vite e2e, xem e2e/vite.e2e.config.ts). Không có máy thì chỉ sửa nhỏ, ghi rõ "chưa chạy test".
 
 ## Việc tiếp theo
+0. Dang thử U1 (docs/UI-U1-NGHIEM-THU-DEV.md) → sửa → U2…U5, mỗi bước dừng cho Dang xem.
 1. Dang thử 2B theo docs/PHASE2B-NGHIEM-THU-DEV.md; sửa theo góp ý. Nếu có máy có Chrome: viết + chạy e2e 2B (lịch 360/390/768/1366, 23:30/00:30, thông báo mỗi máy 1 lần).
 2. Dang chạy 0014 + thử Phase 4 theo docs/PHASE4-NGHIEM-THU-DEV.md.
 3. Dang chạy 0015 + thử Phase 5 theo docs/PHASE5-NGHIEM-THU-DEV.md.

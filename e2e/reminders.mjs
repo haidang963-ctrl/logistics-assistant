@@ -401,7 +401,7 @@ try {
       if (items.map((t) => t.trim()).join('|') !== 'Tổng quan|Booking|Điều xe|Báo giá|Thêm') fail(`bottom nav: ${items}`)
       await page.locator('.bottom-nav').getByRole('button', { name: /^Thêm/ }).click()
       const sheet = page.getByRole('dialog', { name: 'Thêm' })
-      for (const t of ['Nhắc việc', 'Dữ liệu', 'Sao lưu', 'Đăng xuất']) await sheet.getByRole('button', { name: new RegExp(`^${t}`) }).waitFor()
+      for (const t of ['Điều xe', 'Nhắc việc', 'Đăng xuất']) await sheet.getByRole('button', { name: new RegExp(`^${t}`) }).waitFor()
       await page.screenshot({ path: `${SHOTS}/${w}-more.png` })
       await sheet.getByRole('button', { name: /^Sao lưu/ }).click()
       await page.getByText('Sao lưu / Khôi phục').first().waitFor()
