@@ -15,12 +15,11 @@ import UnitQuickEdit from '../components/UnitQuickEdit'
 import Status3 from '../components/Status3'
 import { unitTimeline, type TlCont, type TlTrip, type TlUnit } from '../lib/progress'
 import { canSeeUnitBuyPrices, loadUnitBuyPrices, type UnitBuyPrice } from '../lib/pricing'
-import { fmtMoney } from '../lib/rates'
 import ReminderDetail, { ReminderBadges } from '../components/ReminderDetail'
 import ReminderForm, { type ReminderPreset } from '../components/ReminderForm'
 import { KIND_SHORT, isOverdue, loadBookingReminders, type ReminderItem } from '../lib/reminders'
 import { useNotifications } from '../lib/notifications'
-import BrotexPanel, { AnchorTag, StageBadge } from '../components/BrotexContainer'
+import BrotexPanel from '../components/BrotexContainer'
 import { STAGE_LABEL, loadBookingBrotex, type BrotexContainer, type UnitTrip } from '../lib/brotex'
 import type { ContStage } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
@@ -234,7 +233,8 @@ export default function BookingDetail() {
               const plate = t?.pack?.truck_plate ?? u.truck_plate
               return (
               <div key={u.id} className={`unit-card bd-unit ${open ? 'open' : ''}`} data-testid={c ? 'brx-card' : undefined}>
-                <button type="button" className="bd-unit-head" aria-expanded={open} onClick={() => setOpenUnit(open ? null : u.id)}>
+                <button type="button" className="bd-unit-head" aria-expanded={c ? open : undefined} disabled={!c}
+                  title={c ? 'Bấm để đổi giai đoạn cont' : undefined} onClick={() => c && setOpenUnit(open ? null : u.id)}>
                   <span className="bd-l1"><span><b>{c ? 'Cont' : 'Xe'} {u.seq}/{units.length}</b> · <span className="muted">{u.container_no || (c ? 'chưa có số' : u.vehicle_type || 'xe')}</span></span>
                     <b className={t ? `pg-${t.tone}` : 'muted'}>{t ? (t.tone === 'late' ? t.label : t.text) : 'Huỷ'}</b></span>
                   <span className="bd-l2">{drv ? <span>{drv}{plate && ` · ${plate}`}</span> : <span className="muted">Chưa có tài xế</span>}</span>
@@ -242,28 +242,7 @@ export default function BookingDetail() {
                   {t && (t.packAt || t.delAt) && <span className="bd-dates"><span>Đóng {t.packAt ? fmtDate(t.packAt).slice(0, 5) : '—'}{t.packDone ? ' ✓' : ''}</span><span>Giao {t.delAt ? fmtDate(t.delAt).slice(0, 5) : '—'}{t.delDone ? ' ✓' : ''}</span></span>}
                 </button>
                 {phone && !open && <a className="bd-call" href={`tel:${phone.replace(/[^\d+]/g, '')}`} aria-label={`Gọi ${phone}`}><Icon name="phone" size={16} /></a>}
-                {open && <>
-                <div className="unit-actions bd-actions">
-                  {c && <StageBadge stage={c.stage} />}{c && <AnchorTag c={c} />}
-                  {org.canEdit && <button className="btn btn-sm" onClick={() => setEditUnit(u)} aria-label={`Cập nhật xe ${u.seq}`}>Cập nhật</button>}
-                  {org.canEdit && <button className="btn btn-sm" onClick={() => setNewReminder({ booking_id: b.id, unit_id: u.id })}
-                      aria-label={`Nhắc việc cho xe ${u.seq}`} title="Nhắc việc cho xe này"><Icon name="bell" size={15} /> Nhắc việc</button>}
-                  {phone && <a className="btn btn-sm" href={`tel:${phone.replace(/[^\d+]/g, '')}`}><Icon name="phone" size={15} /> Gọi</a>}
-                </div>
-                <InfoGrid items={([
-                  { label: 'Tài xế', value: u.driver_name },
-                  { label: 'SĐT', value: u.driver_phone && <a href={`tel:${u.driver_phone}`}>{u.driver_phone}</a> },
-                  { label: 'Biển số xe', value: u.truck_plate },
-                  { label: 'Rơ moóc', value: u.trailer_plate },
-                  { label: 'Số seal', value: u.seal_no },
-                  { label: 'Số container', value: u.container_no },
-                  { label: 'Giờ lấy hàng', value: fmtDateTime(u.pickup_at) },
-                  { label: 'Giờ giao hàng', value: fmtDateTime(u.delivery_at) },
-                  ...(u.packing_area ? [{ label: 'Khu vực đóng hàng', value: u.packing_area }] : []),
-                  ...(u.inspection ? [{ label: 'Kiểm hoá', value: <span className="tag" data-testid="inspection-tag">Có kiểm hoá</span> }] : []),
-                  ...priceItems(u.sell_price, buyPrices.filter((p) => p.unit_id === u.id && p.buy_price != null), canSeeBuy),
-                  ...(u.notes ? [{ label: 'Ghi chú', value: <span className="pre">{u.notes}</span>, wide: true }] : []),
-                ] as { label: string; value: ReactNode; wide?: boolean }[]).filter((i) => i.value)} />
+                {open && c && <>
                 {c && (
                   <BrotexPanel c={c} trips={brx.trips.filter((t2) => t2.unit_id === u.id)} canEdit={org.canEdit}
                     bookingSupplier={b.supplier_name} suppliers={suppliers} drivers={drivers}
@@ -410,14 +389,3 @@ function BookingReminders({ items, showClosed, onToggle, onOpen }: {
   )
 }
 
-/** Giá bán / Giá mua / Lãi of a xe/cont (Phase 3C). Buy price and margin only for people allowed to see buy prices. */
-function priceItems(sell: number | null | undefined, buy: UnitBuyPrice[], canSeeBuy: boolean) {
-  const items: { label: string; value: ReactNode }[] = []
-  if (sell != null) items.push({ label: 'Giá bán', value: <span className="mono" data-testid="unit-sell">{fmtMoney(sell)}</span> })
-  if (canSeeBuy && buy.length) {
-    const total = buy.reduce((n, p) => n + Number(p.buy_price), 0)
-    items.push({ label: 'Giá mua', value: <span className="mono" data-testid="unit-buy">{fmtMoney(total)}</span> })
-    if (sell != null) items.push({ label: 'Lãi', value: <span className="mono" data-testid="unit-profit" style={{ color: Number(sell) - total >= 0 ? 'var(--success)' : 'var(--danger)' }}>{fmtMoney(Number(sell) - total)}</span> })
-  }
-  return items
-}

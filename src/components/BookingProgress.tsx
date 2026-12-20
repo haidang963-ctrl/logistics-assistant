@@ -197,6 +197,7 @@ function DispatchForm({ t, deliverStep, trip, onDone, onCancel }: { t: Timeline;
   const toast = useToast()
   const list = useId()
   const [drivers, setDrivers] = useState<Driver[]>([])
+  const [cont, setCont] = useState(t.unit.container_no ?? '')
   const [name, setName] = useState(trip?.driver_name ?? t.unit.driver_name ?? '')
   const [phone, setPhone] = useState(trip?.driver_phone ?? t.unit.driver_phone ?? '')
   const [plate, setPlate] = useState(trip?.truck_plate ?? t.unit.truck_plate ?? '')
@@ -217,13 +218,20 @@ function DispatchForm({ t, deliverStep, trip, onDone, onCancel }: { t: Timeline;
     try {
       // Tài xế mới: lưu vào danh sách tài xế cho lần sau
       if (!findDriver(drivers, name)) await saveDriver(org.orgId, { ...blankDriver(), name: name.trim(), phone, truck_plate: plate, supplier_name: supplier })
+      // Số cont: lưu vào xe / cont như form Cập nhật (lịch sử ghi số cũ và mới)
+      const newCont = cont.trim().toUpperCase()
+      let ver = t.unit.version
+      if (newCont !== (t.unit.container_no ?? '') && ver !== undefined) {
+        const u2 = await updateUnit({ id: t.unit.id, version: ver } as BookingUnit, { container_no: newCont || null })
+        ver = u2.version
+      }
       if (t.brotex) {
         const d = { purpose: (deliverStep ? 'deliver' : 'pack') as 'pack' | 'deliver', trip_at: at, supplier_name: supplier, driver_name: name, driver_phone: phone, truck_plate: plate, notes: '' }
         if (trip?.id && trip.version !== undefined) await replaceTrip({ id: trip.id, version: trip.version }, d)
         else await addTrip(t.unit.id, d)
       } else {
         const early = ['New', 'Pending', 'Confirmed'].includes(t.unit.status)
-        await updateUnit({ id: t.unit.id, version: t.unit.version } as BookingUnit, {
+        await updateUnit({ id: t.unit.id, version: ver } as BookingUnit, {
           driver_name: name.trim(), driver_phone: phone.trim() || null, truck_plate: plate.trim().toUpperCase() || null,
           ...(at ? (deliverStep ? { delivery_at: at } : { pickup_at: at }) : {}),
           ...(early ? { status: 'Dispatched' as const } : {}),
@@ -237,6 +245,7 @@ function DispatchForm({ t, deliverStep, trip, onDone, onCancel }: { t: Timeline;
   if (virtual) return <p className="muted" style={{ margin: 0 }}>Booking chưa có dòng xe / cont nào. Bấm "Sửa booking" để thêm xe trước.</p>
   return (
     <div className="pg-form" data-testid="pg-dispatch-form">
+      <label>Số cont<input value={cont} onChange={(e) => setCont(e.target.value)} autoCapitalize="characters" placeholder="VD: TSTU1234567" /></label>
       <label>Tài xế (chọn từ danh sách, tự điền SĐT và biển số)
         <input list={list} value={name} onChange={(e) => pick(e.target.value)} autoComplete="off" /></label>
       <datalist id={list}>{drivers.filter((d) => d.active).map((d) => <option key={d.id} value={d.name} />)}</datalist>
