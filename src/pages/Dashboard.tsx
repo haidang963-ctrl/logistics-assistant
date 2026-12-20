@@ -143,7 +143,7 @@ export default function Dashboard() {
               : <Tile icon="plus" title="Booking mới hôm nay" sub="Tạo hôm nay" count={data.createdToday} to="/bookings" />}
             <Tile icon="list" title="Current Booking" sub="Chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
             <Tile icon="calendar" title="Lịch" sub="Lịch làm hàng" to="/calendar" />
-            <Tile icon="tag" title="Báo giá" sub="Nhà cung cấp · Khách" count={data.quotesSent} to="/quotations" />
+            <Tile icon="tag" title="Báo giá" sub="Nhà cung cấp · Khách" count={data.quotesSent} to="/quotations?phan=khach" />
           </div>
           <div className="only-mobile">{exports}</div>
 

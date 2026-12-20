@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 // Phase 3A: Báo giá – Tra giá + Giá nhà vận tải (+ quyền xem giá mua for the owner). 3B (báo giá khách) comes next.
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import Icon from '../components/Icon'
@@ -21,7 +22,9 @@ const EMPTY_MASTER: MasterLists = { customer: [], supplier: [], location: [], ve
 
 export default function Quotations() {
   const org = useOrg()
-  const [tab, setTab] = useState<Tab>('lookup')
+  // U5: 2 phần: Báo giá từ nhà cung cấp (Tra giá, Giá NVT, Quyền xem giá mua) và Báo giá cho khách (?phan=khach)
+  const [params] = useSearchParams()
+  const [tab, setTab] = useState<Tab>(params.get('phan') === 'khach' ? 'customer' : 'lookup')
   const [allowed, setAllowed] = useState<boolean | null | undefined>(undefined) // undefined = loading, null = not migrated
   const [rates, setRates] = useState<SupplierRate[] | null>(null)
   const [master, setMaster] = useState<MasterLists>(EMPTY_MASTER)
@@ -41,12 +44,19 @@ export default function Quotations() {
   return (
     <section>
       <PageHeader title="Báo giá" subtitle="Giá mua của nhà vận tải và giá bán cho khách hàng" />
-      <div className="tabs">
-        <button className={tab === 'lookup' ? 'active' : ''} onClick={() => setTab('lookup')}>Tra giá</button>
-        <button className={tab === 'supplier' ? 'active' : ''} onClick={() => setTab('supplier')}>Giá nhà vận tải</button>
-        <button className={tab === 'customer' ? 'active' : ''} onClick={() => setTab('customer')}>Báo giá khách hàng</button>
-        {isOwner && <button className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>Quyền xem giá mua</button>}
+      <div className="qt-parts">
+        <button type="button" className={`qt-part ${tab !== 'customer' ? 'active' : ''}`} onClick={() => setTab('lookup')} aria-pressed={tab !== 'customer'}>
+          <b>Báo giá từ nhà cung cấp</b><span>Giá nhà vận tải theo tuyến · tra giá</span></button>
+        <button type="button" className={`qt-part ${tab === 'customer' ? 'active' : ''}`} onClick={() => setTab('customer')} aria-pressed={tab === 'customer'}>
+          <b>Báo giá cho khách</b><span>Tạo, gửi, in báo giá có logo</span></button>
       </div>
+      {tab !== 'customer' && (
+        <div className="tabs">
+          <button className={tab === 'lookup' ? 'active' : ''} onClick={() => setTab('lookup')}>Tra giá</button>
+          <button className={tab === 'supplier' ? 'active' : ''} onClick={() => setTab('supplier')}>Giá nhà vận tải</button>
+          {isOwner && <button className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>Quyền xem giá mua</button>}
+        </div>
+      )}
       {error && <ErrorBox>{error}</ErrorBox>}
       {tab === 'customer' ? (
         <CustomerQuotes rates={allowed ? rates : null} master={master} />

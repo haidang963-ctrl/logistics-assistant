@@ -936,3 +936,15 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .qb-more { color: var(--blue); font-weight: 600; text-decoration: none; display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
 .qb-save { position: sticky; bottom: 0; background: var(--bg, #f5f7fa); padding: 10px 0; margin-top: 8px; }
 @media (max-width: 760px) { .qb-save { bottom: calc(64px + env(safe-area-inset-bottom)); } }
+
+/* U4 – bảng Booking gọn trên laptop */
+.pg-sumcell { min-width: 240px; }
+.pg-sumcell .pg-lines { margin-top: 0; padding-top: 0; border-top: 0; gap: 2px; font-size: var(--fs-xs); }
+.pg-sumcell .pg-line > b { font-size: var(--fs-xs); }
+/* U5 – Báo giá 2 phần */
+.qt-parts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-bottom: var(--sp-3); }
+.qt-part { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 14px; border: 1px solid var(--line);
+  border-radius: var(--radius); background: var(--surface); font: inherit; text-align: left; cursor: pointer; min-height: 64px; }
+.qt-part b { font-size: 15px; }
+.qt-part span { color: var(--text-2); font-size: var(--fs-sm); }
+.qt-part.active { border-color: var(--blue); box-shadow: inset 0 0 0 1px var(--blue); background: var(--blue-50); }
