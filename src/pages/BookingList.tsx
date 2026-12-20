@@ -167,7 +167,6 @@ export default function BookingList() {
           )}
           {org.canEdit && <Link to="/bookings/new" className="btn btn-primary"><Icon name="plus" /> New Booking</Link>}
         </span>} />
-      {org.canEdit && <Link to="/bookings/new" className="fab" aria-label="New Booking"><Icon name="plus" size={26} /></Link>}
 
       <div className="card flush">
         <div className="m-tool only-mobile">
