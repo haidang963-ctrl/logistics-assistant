@@ -1,4 +1,23 @@
-# Brotex – bàn giao (cập nhật 19/12/2026 ~03:00 giờ VN, phiên Pro: Gói 1 + Gói 2 xong, DEV đã chạy 0006–0008 lúc 07:36, chờ Dang thử app)
+# Bàn giao Logistics Assistant (cập nhật 19/12/2026 12:45 giờ VN)
+
+## ▶ PHIÊN SAU: đọc docs/BAT-DAU-PHIEN-MOI.md trước (bản ngắn). Phần dưới là chi tiết.
+- Code: repo haidang963-ctrl/logistics-assistant. **brotex-wip là bản mới nhất**; main có code tới lúc gộp 09:15 (PR #1); sau đó brotex-wip có thêm Phase 3A + Excel Brotex (chưa gộp main). Làm tiếp trên nhánh brotex-wip, xong phần nào đẩy lên và cập nhật file này.
+- Supabase DEV: project logistics-assistant-dev, **Project Ref fzpkpozzdpblzjasgrlk** (Dang xác nhận 19/12). Không đụng Production, không dùng project HUESA SMART FARM. Claude không vào được Supabase: Dang tự dán SQL (copy bằng nút "Copy raw file" trên GitHub → SQL Editor → New query → Run), sao lưu pg_dump trước mỗi migration, lưu file vào C:\Users\LENOVO (không lưu ở system32).
+- Migration trên DEV: 0001–0009 ĐÃ chạy. **0010** (tài xế CCCD/GPLX, khách hàng người liên hệ), **0011** (Phase 3A giá NVT) **0012** (Phase 3B báo giá khách) và **0013** (Phase 3C giá theo xe) CHƯA chạy. Hướng dẫn chạy cả bốn: docs/PHASE3-NGHIEM-THU-DEV.md (kiểm tra goi3_2_verify_0010.sql, p3a_2_verify_0011.sql, p3b_2_verify_0012.sql, p3c_2_verify_0013.sql).
+- Phase 3 Báo giá: Dang DUYỆT mockup 19/12 12:18 (docs/PHASE3-BAO-GIA-DE-XUAT.md, docs/phase3-mau/). Mỗi phụ thu là 1 cột riêng (PT xăng dầu %, hạ trái tuyến, kiểm hoá, neo xe/ngày, nâng hạ/lần). Giá mua chỉ chủ tổ chức + người chủ cho phép (bảng buy_price_viewers, chặn ở database). Mặc định: giá chưa VAT (có ô tích), theo đúng tuyến.
+  - **3A XONG** (local): migration 0011 + rollback + supabase/tests/phase3a_test.sql; src/lib/rates.ts, src/pages/Quotations.tsx (Tra giá, Giá nhà vận tải, Quyền xem giá mua); e2e/phase3a.mjs 5 bước. Chờ Dang chạy 0011 trên DEV và thử.
+  - **3B XONG** (local): migration 0012 (customer_quotes BG-YYMM-NNNN, customer_quote_lines 5 cột phụ thu, quote_counters, organizations.print_*) + rollback + supabase/tests/phase3b_test.sql; src/lib/quotes.ts, src/pages/CustomerQuotes.tsx (danh sách, soạn phiếu, giá mua + lãi nội bộ chỉ người được phép, gợi ý giá bán +%, trạng thái, sao chép, huỷ), src/pages/QuotePrint.tsx (route /print/quote/:id, A4 ngang), Excel ngang; e2e/phase3b.mjs 5 bước.
+  - **3C XONG** (local): migration 0013 (booking_units.sell_price; bảng unit_buy_prices theo xe hoặc theo lần điều xe Brotex, chỉ chủ + người được phép, ghi qua set_unit_buy_price; audit_read ẩn lịch sử giá mua với người khác) + rollback + supabase/tests/phase3c_test.sql; src/lib/pricing.ts, src/components/PriceHint.tsx (gợi ý ở form booking), phần Giá trong UnitQuickEdit (chỉ ở màn booking), thẻ xe hiện Giá bán / Giá mua / Lãi; e2e/phase3c.mjs 5 bước.
+  - Phase 3 code XONG. Tiếp: Dang chạy 0010–0013 trên DEV + thử; các đề xuất chờ duyệt: Phase 2B (docs/PHASE2B-DE-XUAT.md); Phase 4, Phase 5, kế hoạch Production (docs/DE-XUAT-PHASE4-5-PRODUCTION.md). Chưa code khi chưa duyệt.
+- Excel Brotex (Dang 19/12, không cần migration): 2 nút ở danh sách Booking "Excel Brotex lấy hàng" (lần Đóng hàng, giấy vào cổng) và "Excel Brotex giao hàng" (lần Giao hàng, giấy ra cổng); mỗi NVT một bảng "BROTEX / NVT": STT, ngày DD/MM/YY, tài xế, SĐT, số xe, số cont (src/lib/bookingExcel.ts buildBrotexGateTables).
+- Dang muốn: làm xong hết các phase (báo giá, Excel, báo cáo, phân quyền…) trên DEV rồi mới đưa lên Production **một lần**.
+- Máy Dang: code ở D:\AGENT AI\Logistics Assistant\brotex-wip-1912\logistics-assistant-brotex-wip (cập nhật = tải ZIP nhánh brotex-wip, giải nén đè; file .env.development.local giữ nguyên). Chạy: PowerShell mới → cd vào thư mục đó → npm.cmd run dev → http://localhost:5173 (Ctrl+F5). Cẩn thận còn app cũ chạy ở cửa sổ khác.
+- Dang hay dán mật khẩu database vào chat: nhắc đổi mật khẩu (Project Settings → Database → Reset database password); hướng dẫn luôn để `<mật-khẩu>`.
+- Kiểm tra trước khi đẩy: `supabase/tests/run_db_tests.sh` (cần PostgreSQL local), `npm test`, `npm run build`, `npm run lint`, `npm run test:e2e` (cần PostgREST + vite e2e, xem e2e/vite.e2e.config.ts). Trả lời Dang bằng tiếng Việt, ngắn, từng bước cụ thể.
+
+---
+
+## Lịch sử Brotex / Gói 1 / Gói 2 (chi tiết)
 
 ## Đã xong
 - Thiết kế đã duyệt: docs/BROTEX-THIET-KE-DA-DUYET.md (mục 2.8), Dang duyệt 18/12 00:01.

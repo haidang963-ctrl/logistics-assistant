@@ -93,6 +93,8 @@ export type BookingUnitRow = Audit & {
   // Gói 1 (0006): khu vực đóng hàng (Brotex, free text) + kiểm hoá. Absent before migration 0006.
   packing_area?: string | null
   inspection?: boolean
+  // Phase 3C (0013): giá bán của xe/cont. Absent before migration 0013.
+  sell_price?: number | null
 }
 
 /** Gói 2D (0008): driver list */

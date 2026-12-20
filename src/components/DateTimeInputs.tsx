@@ -85,7 +85,9 @@ export function DateInput({ value, onChange, required, id, onInvalid, ...rest }:
         <Icon name="calendar" size={16} />
       </button>
       {/* Native calendar only as a helper; its value is ISO so locale does not matter */}
+      {/* iPhone / máy cảm ứng: ô này phủ lên biểu tượng lịch, chạm vào mở lịch của máy (iOS không mở bằng showPicker) */}
       <input ref={picker} type="date" className="dt-native" tabIndex={-1} aria-hidden="true"
+        onFocus={(e) => { if (e.currentTarget.value !== value) e.currentTarget.value = value }}
         onChange={(e) => { if (e.target.value) { onChange(e.target.value); setText(fmtDate(e.target.value)); setInvalid(false) } }} />
     </span>
   )

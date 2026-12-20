@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, useOrg } from '../lib/auth'
 import { useMobileKeyboard, useOnline } from '../lib/hooks'
@@ -6,27 +6,35 @@ import { ROLE_LABEL } from '../lib/labels'
 import { NotificationsProvider, useNotifications } from '../lib/notifications'
 import { supabase } from '../lib/supabase'
 import Icon, { type IconName } from './Icon'
-import { BellButton } from './NotificationBell'
+import { BellButton, NotifySwitch } from './NotificationBell'
 import { Dialog } from './ui'
+import PasswordDialog from './PasswordDialog'
 
 interface NavItem { to: string; label: string; short: string; icon: IconName }
 
 /** Desktop sidebar */
+// U1 (trang tổng duyệt bản 3, Dang chốt 20/12): 4 mục chính giống điện thoại, rồi việc hằng ngày,
+// cuối cùng là phần chỉ có trên web (Báo cáo, Dữ liệu & Sao lưu, Quản trị).
 const SIDEBAR: NavItem[] = [
   { to: '/', label: 'Tổng quan', short: 'Tổng quan', icon: 'home' },
   { to: '/bookings', label: 'Booking', short: 'Booking', icon: 'list' },
-  { to: '/dispatch', label: 'Vận tải / Điều xe', short: 'Điều xe', icon: 'truck' },
-  { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
+  { to: '/calendar', label: 'Lịch', short: 'Lịch', icon: 'calendar' },
   { to: '/quotations', label: 'Báo giá', short: 'Báo giá', icon: 'tag' },
-  { to: '/data', label: 'Dữ liệu & Sao lưu', short: 'Dữ liệu', icon: 'db' },
-]
-/** Phone bottom nav: 4 main sections + "Thêm" */
-const BOTTOM = SIDEBAR.filter((n) => ['/', '/bookings', '/dispatch', '/quotations'].includes(n.to))
-/** Inside "Thêm" */
-const MORE: NavItem[] = [
+  { to: '/dispatch', label: 'Điều xe', short: 'Điều xe', icon: 'truck' },
   { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
-  { to: '/data', label: 'Dữ liệu', short: 'Dữ liệu', icon: 'db' },
-  { to: '/data#sao-luu', label: 'Sao lưu', short: 'Sao lưu', icon: 'history' },
+  { to: '/reports', label: 'Báo cáo', short: 'Báo cáo', icon: 'chart' },
+  { to: '/data', label: 'Dữ liệu & Sao lưu', short: 'Dữ liệu', icon: 'db' },
+  { to: '/admin', label: 'Quản trị', short: 'Quản trị', icon: 'shield' },
+]
+/** Sidebar group breaks: a thin line before these items */
+const GROUP_START = new Set(['/dispatch', '/reports'])
+/** Phone bottom nav: Tổng quan · Booking · Lịch · Báo giá + "Thêm" */
+const BOTTOM = SIDEBAR.filter((n) => ['/', '/bookings', '/calendar', '/quotations'].includes(n.to))
+/** Inside "Thêm" on the phone. Báo cáo and Dữ liệu & Sao lưu are web only (still open by link). */
+const MORE: NavItem[] = [
+  { to: '/dispatch', label: 'Điều xe', short: 'Điều xe', icon: 'truck' },
+  { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
+  { to: '/admin', label: 'Quản trị', short: 'Quản trị', icon: 'shield' },
 ]
 
 export function BrandMark() {
@@ -47,8 +55,22 @@ function Shell({ children }: { children: ReactNode }) {
   const online = useOnline()
   const { overdue } = useNotifications()
   const [moreOpen, setMoreOpen] = useState(false)
+  const [pwOpen, setPwOpen] = useState(false)
   const loc = useLocation()
+  const navTo = useNavigate()
   useMobileKeyboard()
+  // Tapping a system notification (Phase 2B) opens the reminder inside the running app
+  useEffect(() => {
+    const go = (url: unknown) => { if (typeof url === 'string' && url.startsWith('/')) navTo(url) }
+    const onOpen = (e: Event) => go((e as CustomEvent).detail)
+    const onSw = (e: MessageEvent) => { if (e.data?.type === 'la-open') go(e.data.url) }
+    window.addEventListener('la-open', onOpen)
+    navigator.serviceWorker?.addEventListener('message', onSw)
+    return () => {
+      window.removeEventListener('la-open', onOpen)
+      navigator.serviceWorker?.removeEventListener('message', onSw)
+    }
+  }, [navTo])
   const env = import.meta.env.VITE_APP_ENV
   const envBadge = env && env !== 'production' ? <span className="env-badge">{env}</span> : null
   const moreActive = MORE.some((m) => loc.pathname === m.to.split('#')[0])
@@ -58,8 +80,8 @@ function Shell({ children }: { children: ReactNode }) {
       <aside className="sidebar">
         <div className="brand"><BrandMark /><span>Logistics Assistant</span>{envBadge}<BellButton className="on-dark" /></div>
         <nav aria-label="Điều hướng chính">
-          {SIDEBAR.map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'} title={n.label}>
+          {SIDEBAR.filter((n) => n.to !== '/admin' || org.isAdmin).map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.to === '/'} title={n.label} className={GROUP_START.has(n.to) ? 'nav-group' : undefined}>
               <Icon name={n.icon} /><span>{n.label}</span>
               {n.to === '/reminders' && overdue > 0 && <span className="nav-count" title={`${overdue} việc quá hạn`}>{overdue}</span>}
             </NavLink>
@@ -67,8 +89,12 @@ function Shell({ children }: { children: ReactNode }) {
         </nav>
         <div className="sidebar-user">
           <div className="org">{org.orgName}</div>
-          <div className="who" title={session?.user.email ?? ''}>{session?.user.email} · {ROLE_LABEL[org.role]}</div>
-          <button onClick={() => supabase.auth.signOut()} title="Đăng xuất"><Icon name="logout" size={16} /><span>Đăng xuất</span></button>
+          <div className="who" title={session?.user.email ?? ''}>{session?.user.email}</div>
+          <div className="role">{ROLE_LABEL[org.role]}</div>
+          <div className="sidebar-actions">
+            <button onClick={() => setPwOpen(true)} title="Đổi mật khẩu"><Icon name="edit" size={16} /><span>Đổi mật khẩu</span></button>
+            <button onClick={() => supabase.auth.signOut()} title="Đăng xuất"><Icon name="logout" size={16} /><span>Đăng xuất</span></button>
+          </div>
         </div>
       </aside>
 
@@ -94,18 +120,20 @@ function Shell({ children }: { children: ReactNode }) {
           <span>Thêm</span>
         </button>
       </nav>
-      {moreOpen && <MoreSheet overdue={overdue} onClose={() => setMoreOpen(false)} />}
+      {moreOpen && <MoreSheet overdue={overdue} onClose={() => setMoreOpen(false)} onPassword={() => { setMoreOpen(false); setPwOpen(true) }} />}
+      {pwOpen && <PasswordDialog onClose={() => setPwOpen(false)} />}
     </>
   )
 }
 
-function MoreSheet({ overdue, onClose }: { overdue: number; onClose: () => void }) {
+function MoreSheet({ overdue, onClose, onPassword }: { overdue: number; onClose: () => void; onPassword: () => void }) {
   const nav = useNavigate()
+  const { isAdmin } = useOrg()
   const go = (to: string) => { onClose(); nav(to) }
   return (
     <Dialog title="Thêm" onClose={onClose}>
       <ul className="more-list">
-        {MORE.map((m) => (
+        {MORE.filter((m) => m.to !== '/admin' || isAdmin).map((m) => (
           <li key={m.to}>
             <button type="button" onClick={() => go(m.to)}>
               <Icon name={m.icon} size={20} /><span>{m.label}</span>
@@ -114,6 +142,10 @@ function MoreSheet({ overdue, onClose }: { overdue: number; onClose: () => void 
             </button>
           </li>
         ))}
+        <li><NotifySwitch /></li>
+        <li>
+          <button type="button" onClick={onPassword}><Icon name="edit" size={20} /><span>Đổi mật khẩu</span><Icon name="chevron" size={16} /></button>
+        </li>
         <li>
           <button type="button" onClick={() => { onClose(); void supabase.auth.signOut() }}>
             <Icon name="logout" size={20} /><span>Đăng xuất</span><Icon name="chevron" size={16} />

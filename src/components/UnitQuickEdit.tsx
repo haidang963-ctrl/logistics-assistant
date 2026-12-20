@@ -4,15 +4,21 @@ import { useOrg } from '../lib/auth'
 import { loadDrivers, type Driver } from '../lib/drivers'
 import { DateTimeInput } from './DateTimeInputs'
 import { Dialog, ErrorBox, Field } from './ui'
-import { updateUnit, type BookingUnit } from '../lib/bookings'
+import { updateUnit, type Booking, type BookingUnit } from '../lib/bookings'
+import { PURPOSE_LABEL, type UnitTrip } from '../lib/brotex'
+import { cheapestBuy, findQuotedPrice, setUnitBuyPrice, type UnitBuyPrice } from '../lib/pricing'
+import { fmtMoney, moneyDigits } from '../lib/rates'
 import { useOnline } from '../lib/hooks'
 import { STATUSES, STATUS_LABEL } from '../lib/labels'
 import { errorText } from '../lib/supabase'
 
 /** Quick update of ONE vehicle/container (dispatch and booking detail). Other units are never touched. */
-export default function UnitQuickEdit({ unit, code, onClose, onSaved }: {
-  unit: BookingUnit; code: string; onClose: () => void; onSaved: (changed: boolean) => void
-  /** Brotex container: also shows "Khu vực đóng hàng" */
+/** Phase 3C: prices are shown only when the booking screen passes `pricing` (and migration 0013 is run). */
+export interface UnitPricing { booking: Booking; trips: UnitTrip[]; buy: UnitBuyPrice[]; canSeeBuy: boolean }
+type BuyLine = { key: string; trip: UnitTrip | null; label: string; value: string }
+
+export default function UnitQuickEdit({ unit, code, onClose, onSaved, pricing }: {
+  unit: BookingUnit; code: string; onClose: () => void; onSaved: (changed: boolean) => void; pricing?: UnitPricing
 }) {
   const online = useOnline()
   const org = useOrg()
@@ -24,8 +30,44 @@ export default function UnitQuickEdit({ unit, code, onClose, onSaved }: {
     pickup_at: unit.pickup_at, delivery_at: unit.delivery_at, status: unit.status,
     packing_area: unit.packing_area ?? '', inspection: unit.inspection ?? false,
   })
+  const [sell, setSell] = useState(unit.sell_price == null ? '' : String(Number(unit.sell_price)))
+  const startBuy = (): BuyLine[] => {
+    if (!pricing?.canSeeBuy) return []
+    const val = (trip: string | null) => {
+      const r = pricing.buy.find((x) => x.unit_id === unit.id && (x.trip_id ?? null) === trip)
+      return r?.buy_price == null ? '' : String(Number(r.buy_price))
+    }
+    const active = pricing.trips.filter((t) => t.unit_id === unit.id && t.state === 'active')
+      .sort((a, z) => (a.purpose === z.purpose ? z.trip_no - a.trip_no : a.purpose === 'pack' ? -1 : 1))
+      .filter((t, i, all) => all.findIndex((x) => x.purpose === t.purpose) === i)
+    if (!active.length) return [{ key: 'unit', trip: null, label: 'Giá mua (VND)', value: val(null) }]
+    return active.map((t) => ({ key: t.id, trip: t, label: `Giá mua – ${PURPOSE_LABEL[t.purpose]}${t.supplier_name ? ` (${t.supplier_name})` : ''}`, value: val(t.id) }))
+  }
+  const [buyStart] = useState(startBuy)
+  const [buy, setBuy] = useState(buyStart)
+  const [hint, setHint] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const route = pricing ? { from: pricing.booking.pickup_location ?? '', to: pricing.booking.delivery_location ?? '',
+    type: unit.vehicle_type || pricing.booking.vehicle_type || '' } : null
+  async function fromQuote() {
+    if (!pricing || !route) return
+    setHint('')
+    const q = await findQuotedPrice(org.orgId, pricing.booking.customer_name, route.from, route.to, route.type).catch(() => null)
+    if (!q) return setHint('Chưa có phiếu báo giá còn hiệu lực cho khách + tuyến này.')
+    setSell(String(q.price))
+    setHint(`Theo ${q.quote_code}${q.accepted ? ' (khách đã đồng ý)' : ''}.`)
+  }
+  async function cheapest(i: number) {
+    if (!route) return
+    setHint('')
+    const r = await cheapestBuy(org.orgId, route.from, route.to, route.type)
+    if (!r) return setHint('Chưa có giá NVT còn hiệu lực cho tuyến này.')
+    setBuy((b) => b.map((x, k) => (k === i ? { ...x, value: String(Number(r.base_price)) } : x)))
+    setHint(`Giá NVT rẻ nhất: ${r.supplier_name}.`)
+  }
+  const buyTotal = buy.reduce((n, b) => n + (b.value ? Number(b.value) : 0), 0)
+  const margin = sell && buy.some((b) => b.value) ? Number(sell) - buyTotal : null
   const set = (k: Exclude<keyof typeof f, 'inspection'>) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
   const caps = { autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false } as const
 
@@ -40,14 +82,17 @@ export default function UnitQuickEdit({ unit, code, onClose, onSaved }: {
       truck_plate: up(f.truck_plate), trailer_plate: up(f.trailer_plate), container_no: up(f.container_no),
       seal_no: up(f.seal_no), pickup_at: f.pickup_at, delivery_at: f.delivery_at, status: f.status,
       inspection: f.inspection, packing_area: f.packing_area.trim() || null,
+      ...(pricing ? { sell_price: sell ? Number(sell) : null } : {}),
     }
     // Send only the fields the user changed: nothing is written (and no history entry appears) for an unchanged form.
     // Before migration 0006 inspection is absent: treat it as "not ticked" so it is only sent when ticked.
     const before: Partial<BookingUnit> = { ...unit, inspection: unit.inspection ?? false }
     const patch = Object.fromEntries(Object.entries(next).filter(([k, v]) => !sameValue(before[k as keyof BookingUnit], v)))
+    const buyChanged = buy.filter((b, i) => b.value !== buyStart[i]?.value)
     try {
       if (Object.keys(patch).length) await updateUnit(unit, patch)
-      onSaved(Object.keys(patch).length > 0)
+      for (const b of buyChanged) await setUnitBuyPrice(unit.id, b.trip?.id ?? null, b.value ? Number(b.value) : null)
+      onSaved(Object.keys(patch).length > 0 || buyChanged.length > 0)
     } catch (err) {
       setError(errorText(err))
       setBusy(false)
@@ -89,6 +134,25 @@ export default function UnitQuickEdit({ unit, code, onClose, onSaved }: {
               <span>Kiểm hoá <span className="muted small">(chi tiết ghi ở Ghi chú / Remark)</span></span>
             </label>
           </div>
+          {pricing && (
+            <div className="price-block" data-testid="unit-prices">
+              <div className="field-label">Giá <span className="muted small">(không bắt buộc · VND, chưa VAT)</span></div>
+              <div className="form-grid">
+                <Field label="Giá bán cho khách" hint={<button type="button" className="link-btn" onClick={fromQuote}>Lấy theo báo giá</button>}>
+                  <input aria-label="Giá bán" inputMode="numeric" value={fmtMoney(sell)} placeholder="—" onChange={(e) => setSell(moneyDigits(e.target.value))} />
+                </Field>
+                {buy.map((b, i) => (
+                  <Field key={b.key} label={b.label} hint={<button type="button" className="link-btn" onClick={() => cheapest(i)}>Giá NVT rẻ nhất</button>}>
+                    <input aria-label={b.trip ? `Giá mua ${PURPOSE_LABEL[b.trip.purpose]}` : 'Giá mua'} inputMode="numeric" value={fmtMoney(b.value)} placeholder="—"
+                      onChange={(e) => setBuy((all) => all.map((x, k) => (k === i ? { ...x, value: moneyDigits(e.target.value) } : x)))} />
+                  </Field>
+                ))}
+              </div>
+              {hint && <p className="muted small" style={{ margin: '4px 0 0' }}>{hint}</p>}
+              {margin !== null && <p className="small" style={{ margin: '4px 0 0' }} data-testid="unit-margin">Lãi dự kiến: <strong style={{ color: margin >= 0 ? 'var(--success)' : 'var(--danger)' }}>{fmtMoney(margin)}</strong>
+                <span className="muted"> (nội bộ)</span></p>}
+            </div>
+          )}
         </fieldset>
         {error && <div style={{ marginTop: 12 }}><ErrorBox>{error}</ErrorBox></div>}
       </form>

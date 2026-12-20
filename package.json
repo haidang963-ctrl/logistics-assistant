@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run src",
     "typecheck": "tsc -b",
-    "test:e2e": "node e2e/smoke.mjs && node e2e/polish.mjs && node e2e/phase1-final.mjs && node e2e/responsive.mjs && node e2e/reminders.mjs && node e2e/acceptance-2a.mjs && node e2e/brotex.mjs && node e2e/goi2.mjs"
+    "test:e2e": "node e2e/smoke.mjs && node e2e/polish.mjs && node e2e/phase1-final.mjs && node e2e/responsive.mjs && node e2e/reminders.mjs && node e2e/acceptance-2a.mjs && node e2e/brotex.mjs && node e2e/goi2.mjs && node e2e/phase3a.mjs && node e2e/phase3b.mjs && node e2e/phase3c.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

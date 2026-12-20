@@ -16,7 +16,7 @@ import { fmtDateTime } from '../lib/time'
 interface BookingOpt { id: string; booking_code: string; customer_name: string; customer_id: string | null; transport_at: string | null }
 interface UnitOpt { id: string; seq: number; container_no: string | null; truck_plate: string | null; pickup_at: string | null; delivery_at: string | null }
 
-export interface ReminderPreset { booking_id?: string | null; unit_id?: string | null; kind?: ReminderKind }
+export interface ReminderPreset { booking_id?: string | null; unit_id?: string | null; kind?: ReminderKind; due_at?: string | null }
 
 /** Create / edit one reminder. Phone: bottom sheet; desktop: dialog. Saves only after the server confirms. */
 export default function ReminderForm({ existing, preset, onClose, onSaved }: {
@@ -37,7 +37,7 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
   const [bookingText, setBookingText] = useState(existing?.bookings?.booking_code ?? '')
   const [unitId, setUnitId] = useState<string | null>(existing?.unit_id ?? preset?.unit_id ?? null)
   const [customerId, setCustomerId] = useState<string | null>(existing?.customer_id ?? null)
-  const [due, setDue] = useState<string | null>(existing?.due_at ?? null)
+  const [due, setDue] = useState<string | null>(existing?.due_at ?? preset?.due_at ?? null)
   const [source, setSource] = useState<ReminderSource>(existing?.source ?? 'manual')
   // Gói 2A: only 4 kinds for new reminders; an old reminder of another kind keeps (and shows) its kind
   const kinds = existing && !MAIN_KINDS.includes(existing.kind) ? [...MAIN_KINDS, existing.kind] : MAIN_KINDS

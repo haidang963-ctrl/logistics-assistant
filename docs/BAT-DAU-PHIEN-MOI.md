@@ -1,0 +1,69 @@
+# BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
+
+Cập nhật 20/12/2026 07:45 giờ VN. Repo haidang963-ctrl/logistics-assistant, **nhánh brotex-wip là bản mới nhất** (main dừng ở PR #1, chưa có Phase 3).
+
+## BÀN GIAO CHO PHIÊN PRO (20/12/2026 19:20 VN) – đọc mục này trước
+
+**Trạng thái:** DEV (ref fzpkpozzdpblzjasgrlk) đã chạy migration 0001–0015. Đã nghiệm thu trên DEV: Phase 1, 2A, Brotex, Gói 1+2, Phase 2B, 3 (mục 9–12 chưa thử), 4, 5. Mọi việc dưới đây không đổi database.
+
+**Giao diện Hybrid (mobile + laptop) làm 20/12, đã đẩy lên brotex-wip:**
+- U1 Tổng quan gọn (4 ô có số, Hôm nay cần xử lý ≤ 5 dòng, Booking cần theo dõi, xuất Excel Brotex + Xuất toàn bộ owner); thanh dưới Tổng quan · Booking · Lịch · Báo giá · Thêm.
+- U2 Current Booking: thẻ có sọc màu theo trạng thái (Chưa giao / Đã giao / Huỷ chuyến), mỗi cont một dòng, "Xem chi tiết tiến độ" (vòng ngang từng cont, ngày đóng / hôm nay / giao). Bấm vòng → bảng nhỏ; nút "Điều xe / Đổi tài xế / xe" mở form tại chỗ (tài xế từ danh sách tự điền SĐT, biển số; tài xế mới tự lưu; Brotex add_trip / replace_trip; có ô Số cont).
+- U3 New Booking gọn (QuickBooking.tsx, /bookings/new; ?full=1 = form đầy đủ). Sửa booking cũng dùng form gọn (/bookings/:id/edit; ?full=1 = BookingForm).
+- U4 bảng Booking laptop gọn + "Lọc thêm"; U5 Báo giá 2 phần (?phan=khach).
+- Điện thoại: trang Booking chỉ có ô tìm + nút Lọc (bảng lọc từ dưới lên) + nút nhỏ "Xuất Excel" nội bộ cạnh chữ Booking; bỏ các nút lặp (New Booking, Excel Brotex chỉ ở Tổng quan).
+- Chi tiết booking: thẻ đầu gọn, 4 tab Xe/cont · Nhắc việc · Lịch sử · Khác, mỗi xe 1 dòng xem nhanh + nút gọi; không mở từng xe nữa (sửa qua "Sửa booking"), trừ cont Brotex vẫn mở phần giai đoạn / điều xe (chỗ duy nhất đổi giai đoạn cont).
+- Ô ngày trên iPhone: chạm biểu tượng lịch mở lịch của máy (input date thật phủ lên).
+- File chính: src/pages/Dashboard.tsx, BookingList.tsx, BookingDetail.tsx, QuickBooking.tsx, src/components/BookingProgress.tsx, Status3.tsx, src/lib/progress.ts, Layout.tsx, DateTimeInputs.tsx, cuối src/index.css (các khối U1…U5, R4, "Dang 20/12"). Mô phỏng + trang tổng duyệt: https://claude.ai/artifact/N33XN9PwUgLgCPe8qgC44h (script dựng trang: /mnt/project-files/mock-mobile/ của phiên Duet).
+
+**Chưa thử thật (Dang cần thử):** lưu form điều xe nhanh + đổi số cont (xe thường và cont Brotex), lịch ngày trên iPhone, lưu Sửa booking gọn (các ô không sửa phải giữ nguyên). e2e trình duyệt chưa chạy được; e2e cũ (smoke, brotex 5b, acceptance-2a, reminders) còn kiểm giao diện cũ, cần sửa khi có máy chạy Chromium.
+
+**Còn mở:** cách tính "đã điều xe" của xe thường (hiện cần đủ tài xế + biển số hoặc trạng thái Đã điều xe; Dang chưa chọn có đổi thành chỉ cần tài xế không). Quy tắc Dang: không lặp lại một chức năng ở nhiều chỗ trên điện thoại.
+
+**Bước tiếp: Production** theo docs/PRODUCTION-HUONG-DAN.md, từng bước, mỗi bước chờ Dang đồng ý: (1) PR brotex-wip → main; (2) tạm dừng DEV Supabase; (3) tạo Supabase Production, chạy supabase/production/all_migrations_0001_0015.sql rồi supabase/acceptance/prod_check_all.sql, tạo tài khoản chủ; (4) deploy Cloudflare *.pages.dev, thử Quên mật khẩu + thông báo trên iPhone.
+
+**Cách làm với Dang:** tiếng Việt, ngắn; hướng dẫn cài đặt mỗi tin một bước; câu hỏi không phải lệnh làm; Dang góp ý từng điểm thì gom lại, làm một lần khi Dang nói xong; giữ ~2 USD credit để trò chuyện, hết credit thì đẩy code + ghi bàn giao.
+
+## Luật bắt buộc (Dang)
+- Trả lời **tiếng Việt**, ngắn, từng bước cụ thể. Ngày giờ DD/MM/YYYY HH:mm giờ VN.
+- Mỗi phase: đề xuất → **chờ Dang duyệt** → code + test → hướng dẫn chạy DEV → Dang thử → phase sau.
+- Database: mỗi thay đổi là 1 migration mới trong supabase/migrations + file rollback + test (supabase/tests). Không sửa migration đã chạy.
+- **Claude không vào được Supabase.** Dang tự dán SQL (nút "Copy raw file" trên GitHub → SQL Editor → Run), sao lưu pg_dump trước (lưu vào C:\Users\LENOVO).
+- DEV = project logistics-assistant-dev, Ref **fzpkpozzdpblzjasgrlk**. **Không đụng Production khi chưa được duyệt. Không bao giờ đụng project HUESA SMART FARM.**
+- Không nhận / không nhắc lại mật khẩu, khoá trong chat; hướng dẫn luôn ghi `<mật-khẩu>`.
+- Giá mua / lãi / ghi chú nội bộ không bao giờ có trong file gửi khách. Dữ liệu thử ghi "[TEST]".
+
+- Điện thoại (Dang 20/12): không lặp lại chức năng ở nhiều trang; New Booking và nút xuất Excel chỉ ở Tổng quan.
+
+## Trạng thái
+- DEV đã chạy migration 0001–0013 (19/12 22:46–22:50, verify PASS). Phase 3 nghiệm thu trên DEV 20/12 00:11 (mục 9–12 chưa thử).
+- Code xong (local, test đạt): Phase 1, 2A, Brotex Gói 1+2, Excel Brotex lấy/giao hàng, Phase 3 (3A/3B/3C).
+- **Phase 2B code xong 20/12** (không migration): trang Lịch `/calendar` (src/pages/Calendar.tsx, src/lib/calendar.ts) theo Deadline + giờ xe có công tắc; thông báo hệ thống trên mọi máy đã bật, mỗi máy một lần (src/lib/browserNotify.ts, public/sw-notify.js). Đã chạy: npm test, build, lint, DB tests. **Chưa chạy e2e trình duyệt** (máy ảo phiên này không tải được Chromium). Chờ Dang thử: docs/PHASE2B-NGHIEM-THU-DEV.md.
+- **Phase 4 code xong 20/12** (4A sao lưu Excel nhiều sheet, 4B khôi phục Gộp/Toàn bộ có xem trước + tự sao lưu trước, chỉ chủ; Lịch sử xuất file): src/lib/backup.ts, src/components/BackupPanel.tsx, migration **0014 chưa chạy trên DEV** (hàm restore_backup; tắt tạm 3 trigger nhắc việc trong giao dịch khôi phục). Test: npm test (gồm vòng sao lưu → Excel → khôi phục xem trước trên PostgREST: `API=http://localhost:3000 npx vitest run src/lib/backup.test.ts`), DB tests (phase4_test + 0014 trên dữ liệu có sẵn + rollback), build, lint. Chưa có e2e trình duyệt. Không khôi phục: unit_trips, audit_logs; Giá NVT chỉ thêm bản thiếu. 4C (mẫu Excel theo khách) chưa làm: Dang chưa có khách nào ngoài Brotex. Nhập booking hàng loạt: để sau (Dang chọn). Chờ Dang: docs/PHASE4-NGHIEM-THU-DEV.md.
+- **Phase 5 code xong 20/12** (Dang "e cứ làm nha" 06:40): trang Báo cáo `/reports` (src/pages/Reports.tsx, src/lib/reports.ts: sản lượng, doanh thu & lãi chỉ người xem giá mua, Brotex neo, đúng hạn; theo ngày giao, xe chưa giao theo ngày booking; xuất Excel), trang Quản trị `/admin` (src/pages/Admin.tsx: thành viên đổi vai trò / tạm khoá / thêm theo email, nhật ký hoạt động từ audit_logs), logo bản in báo giá. Migration **0015 chưa chạy trên DEV** (organization_members.disabled, organizations.print_logo, add_member / set_member_role / set_member_disabled; bỏ policy members_admin; is_member / has_role bỏ qua người bị khoá). Test: npm test, DB tests (phase5_test + 0015 trên dữ liệu có sẵn + rollback), build, lint; truy vấn báo cáo thử trên PostgREST. Chưa e2e trình duyệt. Chờ Dang: docs/PHASE5-NGHIEM-THU-DEV.md (chạy sau 0014).
+- **20/12 sửa gợi ý giá (Dang "Làm cả hai")**: so tên địa điểm / khách / loại xe không phân biệt dấu, hoa thường, khoảng trắng (rates.ts `norm`); ô "Chọn tuyến đã có giá" trong booking (pricing.ts `listKnownRoutes`, PriceHint.tsx). Thêm Đổi mật khẩu / Quên mật khẩu / tự hỏi đặt mật khẩu khi mở email mời (PasswordDialog.tsx). Không migration. Thử: PHASE5-NGHIEM-THU-DEV.md đợt 3.
+- **Production đã soạn sẵn (chưa làm gì thật)**: docs/PRODUCTION-HUONG-DAN.md; supabase/production/all_migrations_0001_0015.sql (gộp 0001–0015 cho database mới, run_db_tests kiểm tra khớp + chạy được); supabase/acceptance/prod_check_all.sql; .node-version = 22 cho Cloudflare Pages. Bước A3 cần tạo PR brotex-wip → main khi Dang nhắn.
+- Dang đã duyệt (19/12 22:30–22:39): 2B theo Deadline; Phase 4/5/Production theo các đề xuất trong docs/DE-XUAT-PHASE4-5-PRODUCTION.md (Q4 nhập Excel hàng loạt để sau; logo trên bản in báo giá: có; Production: Supabase Free, *.pages.dev, không Excel ban đầu, tạm dừng DEV trước khi tạo Production).
+- Việc treo: Dang đổi mật khẩu database DEV (đã lộ trong chat); quyết định tiền cược cont; Excel Brotex lấy hàng có bỏ cont đã đóng xong không.
+- **DEV đã chạy 0001–0015 và Dang đã thử đạt 2B, Phase 4, Phase 5 (20/12 07:03–08:31).**
+- **Giao diện mới (Dang chốt 9 điểm 20/12 13:34, trang tổng duyệt bản 3: https://claude.ai/artifact/N33XN9PwUgLgCPe8qgC44h; mô phỏng + script dựng trang: /mnt/project-files/mock-mobile/, đề xuất: docs/UI-HYBRID-DE-XUAT.md, docs/TIEN-DO-BOOKING-DE-XUAT.md).** 9 điểm: thanh dưới Tổng quan · Booking · Lịch · Báo giá · Thêm; số ô New Booking = booking tạo hôm nay; số ô Báo giá = báo giá khách đã gửi chờ trả lời; New Booking có ô loại cont; Brotex "Đang giao" = trạng thái "Đang vận chuyển" sẵn có; booking thường 5 vòng; Xuất toàn bộ chỉ owner; chưa thêm giờ thực tế lấy hàng booking thường; làm U1 trước rồi dừng. Không đổi DB/API/RLS/nghiệp vụ.
+- **U1 code xong 20/12** (không migration): Layout.tsx (thanh bên: 4 mục chính → Điều xe, Nhắc việc → Báo cáo, Dữ liệu & Sao lưu, Quản trị; thanh dưới điện thoại Tổng quan · Booking · Lịch · Báo giá · Thêm; "Thêm" = Điều xe, Nhắc việc, Quản trị, bật thông báo, đổi mật khẩu, đăng xuất; Báo cáo + Dữ liệu chỉ trên web), Dashboard.tsx (4 ô có số, Hôm nay cần xử lý tối đa 5 dòng chỉ 4 loại nhắc chính, Booking cần theo dõi chỉ laptop, nút Xuất Brotex đóng hàng / kéo giao (booking chưa hoàn thành) + Xuất toàn bộ (owner, dùng file sao lưu Phase 4)), CSS cuối index.css "U1". Đã chạy npm test, build, lint. Chưa e2e. **e2e cũ còn kiểm khối Tổng quan cũ** (brotex.mjs 5b, acceptance-2a.mjs ~386–401, reminders.mjs ~417–439) cần sửa khi có máy chạy e2e. Chờ Dang thử: docs/UI-U1-NGHIEM-THU-DEV.md.
+- **U2 code xong 20/12** (không migration): src/components/BookingProgress.tsx (loadProgress/useProgress, ContLines, ProgressDetail, StepSheet, ProgressCell), src/lib/progress.ts unitTimeline (+ test), BookingList.tsx (thẻ điện thoại + cột Tiến độ + dòng mở rộng laptop), CSS "U2". Bấm vòng chỉ dẫn tới trang chi tiết / sửa booking đang có (chưa mở form điều xe ngay trong bảng nhỏ). Đã chạy test/build/lint; truy vấn thử trên PostgREST. Chờ Dang: docs/UI-U2-NGHIEM-THU-DEV.md.
+- **U3–U5 code xong 20/12** (Dang "làm tới U5 luôn rồi sửa 1 lần"; không migration): U3 src/pages/QuickBooking.tsx (/bookings/new = form ngắn, ?full=1 = BookingForm cũ; Brotex: tài xế chọn lúc tạo → add_trip đóng hàng), App.tsx NewBooking; U4 BookingList laptop gọn (cột Mã+trạng thái, Khách · Tuyến, Số lượng, Tóm tắt từng cont, Tiến độ, Chi tiết; "Lọc thêm"); U5 Quotations 2 phần (?phan=khach). Test/build/lint đạt; chưa e2e (e2e smoke tạo booking qua form cũ cần đổi sang ?full=1). Form điều xe ngay trong bảng nhỏ của vòng tròn: đã làm 20/12 (BookingProgress.tsx DispatchForm). Dang thử một lần: docs/UI-U3-U5-NGHIEM-THU-DEV.md (+ docs/UI-U2-NGHIEM-THU-DEV.md).
+- **20/12 sửa theo iPhone + mục 10–15 trang tổng duyệt** (Dang chỉ duyệt 10–15; 14–15 laptop đã làm ở U1/U4): danh sách Booking điện thoại (ô tìm + Lọc, thẻ có sọc màu, bỏ nút xuất / +), BookingDetail gọn (4 tab Xe/cont · Nhắc việc · Lịch sử · Khác, mỗi xe 2 dòng bấm mở, ẩn ô trống, Status3, thanh nút dính dưới), Sửa booking = QuickBooking chế độ sửa (/bookings/:id/edit; ?full=1 = BookingForm đầy đủ; giữ nguyên các ô khác khi lưu; không bớt xe đã lưu ở form gọn). e2e cũ dùng form sửa / chi tiết cũ cần sửa khi chạy e2e.
+- Kế tiếp sau U1 (theo trang tổng duyệt): U2 Current Booking (thẻ tóm tắt từng cont, "Xem chi tiết tiến độ" có ngày đóng / hôm nay / ngày giao, bấm vòng mở form sẵn có), U3 New Booking gọn (bản 4: dòng cont Số cont | Tài xế+SĐT, "Ngày riêng", tài xế mới hỏi SĐT, khu vực đóng hàng), U4 web laptop gọn, U5 Báo giá 2 phần + rà lần cuối. Ước tính tổng 40–61 USD (đoán).
+- Chi tiết lịch sử (chỉ đọc khi cần): docs/BROTEX-BAN-GIAO.md, docs/ROADMAP.md.
+
+## Máy Dang
+- Code: D:\AGENT AI\Logistics Assistant\brotex-wip-1912\logistics-assistant-brotex-wip (cập nhật = tải ZIP nhánh brotex-wip, giải nén đè, giữ file .env.development.local). Chạy: PowerShell → cd vào thư mục → `npm.cmd run dev` → http://localhost:5173.
+- pg_dump: "C:\Program Files\PostgreSQL\17\bin\pg_dump.exe", host aws-1-ap-southeast-1.pooler.supabase.com:5432, user postgres.fzpkpozzdpblzjasgrlk.
+
+## Kiểm tra trước khi đẩy code (nếu phiên mới có máy chạy được)
+`npm test`, `npm run build`, `npm run lint`; DB: `bash supabase/tests/run_db_tests.sh` (cần PostgreSQL local); e2e: `npm run test:e2e` (cần PostgREST + vite e2e, xem e2e/vite.e2e.config.ts). Không có máy thì chỉ sửa nhỏ, ghi rõ "chưa chạy test".
+
+## Việc tiếp theo
+0. U1 Dang đã OK. U2–U5 đã code; Dang thử một lần (docs/UI-U2-NGHIEM-THU-DEV.md + docs/UI-U3-U5-NGHIEM-THU-DEV.md), gửi lỗi một lần → sửa gộp, mỗi bước dừng cho Dang xem.
+1. Dang thử 2B theo docs/PHASE2B-NGHIEM-THU-DEV.md; sửa theo góp ý. Nếu có máy có Chrome: viết + chạy e2e 2B (lịch 360/390/768/1366, 23:30/00:30, thông báo mỗi máy 1 lần).
+2. Dang chạy 0014 + thử Phase 4 theo docs/PHASE4-NGHIEM-THU-DEV.md.
+3. Dang chạy 0015 + thử Phase 5 theo docs/PHASE5-NGHIEM-THU-DEV.md.
+4. Đưa lên Production một lần theo docs/PRODUCTION-HUONG-DAN.md (Dang duyệt từng bước; gửi từng bước ngắn).

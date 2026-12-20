@@ -1,10 +1,12 @@
 import { createPortal } from 'react-dom'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Icon from './Icon'
 import { Dialog, EmptyState, ErrorBox, Loading } from './ui'
 import type { NotificationRow } from '../lib/database.types'
 import { loadNotifications, markRead, useNotifications } from '../lib/notifications'
+import { disable, enable, isOn, permission, showTest } from '../lib/browserNotify'
+import { useAuth } from '../lib/auth'
 import { errorText } from '../lib/supabase'
 import { fmtDateTime } from '../lib/time'
 
@@ -56,6 +58,7 @@ function NotificationPanel({ onClose }: { onClose: () => void }) {
         <button type="button" className="btn" onClick={readAll} disabled={!unread}>Đánh dấu tất cả đã đọc</button>
         <button type="button" className="btn btn-primary" onClick={() => { onClose(); nav('/reminders') }}>Mở Nhắc việc</button>
       </>}>
+      <NotifySwitch compact />
       <ErrorBox>{error}</ErrorBox>
       {!items && !error && <Loading />}
       {items && items.length === 0 && <EmptyState icon="bell" title="Chưa có thông báo nào" />}
@@ -75,3 +78,40 @@ function NotificationPanel({ onClose }: { onClose: () => void }) {
     </Dialog>
   )
 }
+
+const subscribe = (cb: () => void) => {
+  window.addEventListener('la-notify-changed', cb)
+  window.addEventListener('focus', cb)
+  return () => { window.removeEventListener('la-notify-changed', cb); window.removeEventListener('focus', cb) }
+}
+
+/** "Bật thông báo trên máy này" (Phase 2B): asks the browser only when tapped; each device on / off separately */
+export function NotifySwitch({ compact = false }: { compact?: boolean }) {
+  const me = useAuth().session?.user.id ?? ''
+  const { refresh } = useNotifications()
+  const on = useSyncExternalStore(subscribe, () => isOn(me))
+  const perm = useSyncExternalStore(subscribe, () => permission())
+  const [msg, setMsg] = useState('')
+
+  async function toggle() {
+    setMsg('')
+    if (on) { disable(me); return }
+    const p = await enable(me)
+    if (p === 'granted') { await showTest(); void refresh() }
+    else if (p === 'denied') setMsg('Trình duyệt đang chặn thông báo. Bấm biểu tượng ổ khoá cạnh địa chỉ trang → Thông báo → Cho phép, rồi bấm lại.')
+    else if (p === 'unsupported') setMsg(UNSUPPORTED)
+  }
+  const note = msg || (perm === 'unsupported' ? UNSUPPORTED : perm === 'denied' && !on ? 'Trình duyệt đang chặn thông báo trên máy này.' : '')
+  return (
+    <div className={`notify-switch ${compact ? 'compact' : ''}`}>
+      <button type="button" className={`notify-btn ${on ? 'on' : ''}`} onClick={toggle} aria-pressed={on} data-testid="notify-switch"
+        disabled={perm === 'unsupported'}>
+        <Icon name="bell" size={18} />
+        <span>{on ? 'Thông báo trên máy này: ĐANG BẬT' : 'Bật thông báo trên máy này'}</span>
+        {on && <span className="notify-off">Tắt</span>}
+      </button>
+      {note && <p className="notify-note">{note}</p>}
+    </div>
+  )
+}
+const UNSUPPORTED = 'Máy / trình duyệt này chưa hỗ trợ thông báo. Trên iPhone: thêm app vào Màn hình chính (iOS 16.4 trở lên) rồi mở app từ đó.'

@@ -1,18 +1,19 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
-import StatusBadge from '../components/StatusBadge'
 import { DateInput } from '../components/DateTimeInputs'
-import { EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui'
+import { EmptyState, ErrorBox, Loading, PageHeader, Dialog } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import { listBookings, route, type BookingFilter, type BookingListRow } from '../lib/bookings'
 import { progressText, statusMismatch, unitProgress } from '../lib/status'
-import type { BookingStatus, TransportType } from '../lib/database.types'
+import type { TransportType } from '../lib/database.types'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
 import { errorText } from '../lib/supabase'
-import { fmtDate, fmtDateTime } from '../lib/time'
+import { fmtDateTime } from '../lib/time'
 import { loadAnchors, orgHasBrotex, type BookingAnchor } from '../lib/brotex'
-import { exportBookingExcel } from '../lib/bookingExcel'
+import { exportBookingExcel, exportBrotexGateExcel } from '../lib/bookingExcel'
+import Status3 from '../components/Status3'
+import { ContLines, ProgressCell, ProgressDetail, useProgress } from '../components/BookingProgress'
 import { loadAllMaster, type MasterLists } from '../lib/master'
 
 export default function BookingList() {
@@ -44,6 +45,11 @@ export default function BookingList() {
   const [xlsBusy, setXlsBusy] = useState(false)
   const [xlsNote, setXlsNote] = useState('')
   const key = params.toString()
+  const prog = useProgress(org.orgId, rows)
+  const [sheet, setSheet] = useState(false)
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const [moreFilters, setMoreFilters] = useState(false)
+  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   // "Neo nhiều nhất" column and the "Neo" filter only exist for organizations with a Brotex customer
   useEffect(() => {
@@ -106,6 +112,7 @@ export default function BookingList() {
     latest.current = n
     setParams(n, { replace: true })
   }
+  const activeCount = [filter.status, filter.customer, filter.from || filter.to, filter.transportType, filter.vehicleType, filter.supplier, filter.anchor].filter(Boolean).length
   const hasFilter = Boolean(filter.search || filter.status || filter.transportType || filter.from || filter.to
     || filter.customer || filter.vehicleType || filter.supplier || filter.anchor)
   /** Options of a master-data filter; keeps the chosen value even if it is no longer in the list */
@@ -126,18 +133,56 @@ export default function BookingList() {
     }
   }
 
+  async function exportGate(purpose: 'pack' | 'deliver') {
+    setXlsBusy(true); setXlsNote(''); setError('')
+    const what = purpose === 'pack' ? 'lấy hàng' : 'giao hàng'
+    try {
+      const r = await exportBrotexGateExcel(org.orgId, filter, purpose)
+      setXlsNote(r.rows ? `Đã xuất danh sách Brotex ${what}: ${r.rows} cont, ${r.tables} nhà vận tải`
+        : `Không có cont Brotex nào đã điều xe ${what} trong danh sách đang lọc`)
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setXlsBusy(false)
+    }
+  }
+
   return (
-    <section>
-      <PageHeader title="Booking" subtitle="Tạo, tìm và cập nhật booking"
-        actions={<>
+    <section className="bk-page">
+      <PageHeader title="Booking" subtitle={<span className="only-desktop">Tạo, tìm và cập nhật booking</span>}
+        actions={<><button type="button" className="btn btn-sm only-mobile m-xls" disabled={xlsBusy} onClick={exportExcel} data-testid="m-xls"
+          title="Xuất danh sách booking đang lọc ra Excel (nội bộ, không có giá)"><Icon name="download" size={14} /> {xlsBusy ? 'Đang xuất…' : 'Xuất Excel'}</button>
+          <span className="only-desktop page-actions-inline">
           <button className="btn" disabled={xlsBusy} onClick={exportExcel} title="Xuất danh sách booking đang lọc ra Excel (nội bộ, không có giá)">
             <Icon name="download" size={16} /> {xlsBusy ? 'Đang xuất…' : 'Xuất Excel'}
           </button>
-          {org.canEdit && <Link to="/bookings/new" className="btn btn-primary"><Icon name="plus" /> Booking mới</Link>}
-        </>} />
+          {hasBrx && (
+            <>
+              <button className="btn" disabled={xlsBusy} onClick={() => exportGate('pack')}
+                title="Danh sách tài xế / xe / cont lấy hàng (Đóng hàng) Brotex theo nhà vận tải, để làm giấy vào cổng">
+                <Icon name="download" size={16} /> Excel Brotex lấy hàng
+              </button>
+              <button className="btn" disabled={xlsBusy} onClick={() => exportGate('deliver')}
+                title="Danh sách tài xế / xe / cont giao hàng Brotex theo nhà vận tải, để làm giấy ra cổng">
+                <Icon name="download" size={16} /> Excel Brotex giao hàng
+              </button>
+            </>
+          )}
+          {org.canEdit && <Link to="/bookings/new" className="btn btn-primary"><Icon name="plus" /> New Booking</Link>}
+        </span></>} />
 
-      <div className="card flush">
-        <div className="toolbar">
+      <div className="card flush bk-card">
+        <div className="m-tool only-mobile">
+          <div className="search">
+            <Icon name="search" size={16} />
+            <input type="search" placeholder="Mã booking, khách, số cont…" aria-label="Tìm kiếm"
+              value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
+          <button type="button" className="btn" onClick={() => setSheet(true)} data-testid="m-filter">
+            <Icon name="filter" size={16} /> Lọc{activeCount > 0 && ` (${activeCount})`}</button>
+        </div>
+        <div className="m-count only-mobile">{loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} booking${filter.status === 'open' ? ' chưa hoàn thành' : ''}`}</div>
+        <div className="toolbar only-desktop">
           <div className="search">
             <Icon name="search" size={16} />
             <input type="search" placeholder="Tìm booking, khách hàng, container…" aria-label="Tìm kiếm"
@@ -148,34 +193,38 @@ export default function BookingList() {
             <option value="open">Đang hoạt động</option>
             {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
           </select>
-          <select aria-label="Loại vận chuyển" value={filter.transportType} onChange={(e) => setParam('type', e.target.value)}>
-            <option value="">Loại vận chuyển</option>
-            {TRANSPORT_TYPES.map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
-          </select>
           <select aria-label="Khách hàng" value={filter.customer} onChange={(e) => setParam('customer', e.target.value)}>
             <option value="">Khách hàng</option>
             {opts(master?.customer, filter.customer ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
-          <select aria-label="Loại xe/cont" value={filter.vehicleType} onChange={(e) => setParam('vtype', e.target.value)}>
-            <option value="">Loại xe/cont</option>
-            {opts(master?.vehicle_type, filter.vehicleType ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-          <select aria-label="Nhà vận tải" value={filter.supplier} onChange={(e) => setParam('supplier', e.target.value)}>
-            <option value="">Nhà vận tải</option>
-            {opts(master?.supplier, filter.supplier ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-          {(hasBrx || filter.anchor) && (
-            <select aria-label="Neo" value={filter.anchor} onChange={(e) => setParam('anchor', e.target.value)}>
-              <option value="">Neo</option>
-              <option value="yes">Có neo (≥ 1 ngày)</option>
-              <option value="no">Không neo</option>
-            </select>
-          )}
           <div className="range" title="Lọc theo ngày vận chuyển">
             <DateInput aria-label="Vận chuyển từ ngày" value={filter.from ?? ''} onChange={(v) => setParam('from', v)} />
             <span className="muted">–</span>
             <DateInput aria-label="Vận chuyển đến ngày" value={filter.to ?? ''} onChange={(v) => setParam('to', v)} />
           </div>
+          <button type="button" className="btn btn-ghost" aria-expanded={moreFilters || Boolean(filter.transportType || filter.vehicleType || filter.supplier || filter.anchor)} onClick={() => setMoreFilters((v) => !v)}>
+            <Icon name="plus" size={14} /> Lọc thêm</button>
+          {(moreFilters || Boolean(filter.transportType || filter.vehicleType || filter.supplier || filter.anchor)) && <>
+            <select aria-label="Loại vận chuyển" value={filter.transportType} onChange={(e) => setParam('type', e.target.value)}>
+              <option value="">Loại vận chuyển</option>
+            {TRANSPORT_TYPES.map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
+            </select>
+            <select aria-label="Loại xe/cont" value={filter.vehicleType} onChange={(e) => setParam('vtype', e.target.value)}>
+              <option value="">Loại xe/cont</option>
+            {opts(master?.vehicle_type, filter.vehicleType ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+            <select aria-label="Nhà vận tải" value={filter.supplier} onChange={(e) => setParam('supplier', e.target.value)}>
+              <option value="">Nhà vận tải</option>
+            {opts(master?.supplier, filter.supplier ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          {(hasBrx || filter.anchor) && (
+              <select aria-label="Neo" value={filter.anchor} onChange={(e) => setParam('anchor', e.target.value)}>
+                <option value="">Neo</option>
+                <option value="yes">Có neo (≥ 1 ngày)</option>
+                <option value="no">Không neo</option>
+              </select>
+          )}
+          </>}
           <span className="count">{loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} booking`}{xlsNote && ` · ${xlsNote}`}</span>
           <button className="btn" disabled={!hasFilter} onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Xoá lọc</button>
         </div>
@@ -194,40 +243,48 @@ export default function BookingList() {
               <table className="table">
                 <thead>
                   <tr>
-                    <th>Mã booking</th><th>Khách hàng</th><th>Tuyến</th><th>Vận chuyển</th>
-                    <th>Xe / Cont</th><th>Nhà vận tải</th>{hasBrx && <th className="brx-col">Neo nhiều nhất</th>}<th>Trạng thái</th>
+                    <th>Mã booking</th><th>Khách · Tuyến</th><th>Số lượng</th><th>Tóm tắt từng cont</th><th>Tiến độ</th><th />
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((b) => (
-                    <tr key={b.id} className="clickable" onClick={() => nav(`/bookings/${b.id}`)}>
+                  {rows.map((b) => (<Fragment key={b.id}>
+                    <tr className="clickable" onClick={() => nav(`/bookings/${b.id}`)}>
                       <td className="cell-2"><Link to={`/bookings/${b.id}`} className="id" onClick={(e) => e.stopPropagation()}>{b.booking_code}</Link>
-                        <span className="sub">{fmtDate(b.booking_date)} · {TRANSPORT_LABEL[b.transport_type]}</span></td>
-                      <td>{b.customer_name}</td>
-                      <td>{route(b) || <span className="muted">—</span>}</td>
-                      <td className="tight mono">{fmtDateTime(b.transport_at) || <span className="muted">—</span>}</td>
+                        <span className="sub"><Status3 status={b.status} /></span></td>
+                      <td className="cell-2">{b.customer_name}<span className="sub">{route(b) || '—'} · {fmtDateTime(b.transport_at) || 'chưa có giờ'}</span></td>
                       <td className="cell-2 tight">{b.unit_count} × {b.vehicle_type || 'xe'}<UnitProgressLine b={b} /></td>
-                      <td>{b.supplier_name || <span className="muted">—</span>}</td>
-                      {hasBrx && <td className="brx-col mono" data-testid="max-anchor">{anchorCell(anchors.get(b.id)) || <span className="muted">—</span>}</td>}
-                      <td><StatusBadge status={b.status as BookingStatus} /></td>
+                      <td className="pg-sumcell">{prog.get(b.id)?.length ? <ContLines list={prog.get(b.id)} /> : <span className="muted">—</span>}
+                        {hasBrx && anchorCell(anchors.get(b.id)) && <span className="sub" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</span>}</td>
+                      <td><ProgressCell list={prog.get(b.id)} /></td>
+                      <td className="tight"><button type="button" className="btn btn-sm" aria-expanded={open.has(b.id)} data-testid="pg-toggle"
+                        onClick={(e) => { e.stopPropagation(); toggle(b.id) }}>{open.has(b.id) ? 'Ẩn' : 'Chi tiết'}</button></td>
                     </tr>
-                  ))}
+                    {open.has(b.id) && (
+                      <tr className="pg-row"><td colSpan={6}>
+                        <ProgressDetail bookingId={b.id} list={prog.get(b.id) ?? []} canEdit={org.canEdit} /></td></tr>
+                    )}
+                  </Fragment>))}
                 </tbody>
               </table>
             </div>
 
-            <ul className="list only-mobile">
+            <ul className="list only-mobile pg-cards">
               {rows.map((b) => (
-                <li key={b.id}>
+                <li key={b.id} className={`pg-card ${b.status === 'Cancelled' ? 'k-hc' : b.status === 'Delivered' || b.status === 'Completed' ? 'k-dg' : 'k-cg'}`}>
                   <Link to={`/bookings/${b.id}`} className="list-item">
-                    <div className="li-top"><span className="li-title">{b.booking_code}</span><StatusBadge status={b.status} /></div>
+                    <div className="li-top"><span className="li-title">{b.booking_code}</span><Status3 status={b.status} /></div>
                     <div className="li-line"><Icon name="user" size={14} /><span>{b.customer_name}</span></div>
-                    <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'}</span></div>
+                    <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'} · <b>{b.unit_count} × {b.vehicle_type || 'xe'}</b></span></div>
                     <div className="li-line"><Icon name="clock" size={14} />
-                      <span>{fmtDateTime(b.transport_at) || 'Chưa có giờ'} · {b.unit_count} × {b.vehicle_type || 'xe'}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
-                    <UnitProgressLine b={b} mobile />
+                      <span>{fmtDateTime(b.transport_at) || 'Chưa có giờ'}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
+                    <ContLines list={prog.get(b.id)} />
                     {anchorCell(anchors.get(b.id)) && <div className="li-line small" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</div>}
                   </Link>
+                  {(
+                    <button type="button" className="pg-toggle" aria-expanded={open.has(b.id)} data-testid="pg-toggle" onClick={() => toggle(b.id)}>
+                      Xem chi tiết tiến độ <Icon name="chevron" size={16} /></button>
+                  )}
+                  {open.has(b.id) && <div className="pg-wrap"><ProgressDetail bookingId={b.id} list={prog.get(b.id) ?? []} canEdit={org.canEdit} /></div>}
                 </li>
               ))}
             </ul>
@@ -235,6 +292,43 @@ export default function BookingList() {
           </>
         )}
       </div>
+      {sheet && (
+        <Dialog title="Lọc booking" onClose={() => setSheet(false)}
+          footer={<><button type="button" className="btn" disabled={!hasFilter} onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Xoá lọc</button>
+            <button type="button" className="btn btn-primary" onClick={() => setSheet(false)}>Xong</button></>}>
+          <div className="m-sheet">
+            <label>Trạng thái
+              <select value={filter.status} onChange={(e) => setParam('status', e.target.value)}>
+                <option value="">Tất cả</option>
+                <option value="open">Chưa hoàn thành</option>
+                <option value="Delivered">Đã giao</option>
+                <option value="Cancelled">Huỷ chuyến</option>
+              </select></label>
+            <label>Khách hàng
+              <select value={filter.customer} onChange={(e) => setParam('customer', e.target.value)}>
+                <option value="">Tất cả</option>
+                {opts(master?.customer, filter.customer ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
+              </select></label>
+            <span className="m-range">Ngày vận chuyển
+              <span><DateInput aria-label="Từ ngày" value={filter.from ?? ''} onChange={(v) => setParam('from', v)} />
+                <DateInput aria-label="Đến ngày" value={filter.to ?? ''} onChange={(v) => setParam('to', v)} /></span></span>
+            <label>Loại xe / cont
+              <select value={filter.vehicleType} onChange={(e) => setParam('vtype', e.target.value)}>
+                <option value="">Tất cả</option>
+                {opts(master?.vehicle_type, filter.vehicleType ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
+              </select></label>
+            <label>Nhà vận tải
+              <select value={filter.supplier} onChange={(e) => setParam('supplier', e.target.value)}>
+                <option value="">Tất cả</option>
+                {opts(master?.supplier, filter.supplier ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
+              </select></label>
+            {(hasBrx || filter.anchor) && <label>Neo
+              <select value={filter.anchor} onChange={(e) => setParam('anchor', e.target.value)}>
+                <option value="">Tất cả</option><option value="yes">Có neo (≥ 1 ngày)</option><option value="no">Không neo</option>
+              </select></label>}
+          </div>
+        </Dialog>
+      )}
     </section>
   )
 }

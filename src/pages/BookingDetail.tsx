@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import StatusBadge from '../components/StatusBadge'
@@ -9,14 +9,17 @@ import { DEADLINE_FIELDS, getBooking, getHistory, route, setBookingStatus, type 
 import type { AuditLogRow, BookingStatus } from '../lib/database.types'
 import { FIELD_LABEL, STATUSES, STATUS_LABEL, TRANSPORT_LABEL } from '../lib/labels'
 import { errorText } from '../lib/supabase'
-import { statusCounts, statusMismatch, unitProgress, progressText } from '../lib/status'
+import { statusMismatch, unitProgress, progressText } from '../lib/status'
 import { fmtDate, fmtDateTime } from '../lib/time'
 import UnitQuickEdit from '../components/UnitQuickEdit'
+import Status3 from '../components/Status3'
+import { unitTimeline, type TlCont, type TlTrip, type TlUnit } from '../lib/progress'
+import { canSeeUnitBuyPrices, loadUnitBuyPrices, type UnitBuyPrice } from '../lib/pricing'
 import ReminderDetail, { ReminderBadges } from '../components/ReminderDetail'
 import ReminderForm, { type ReminderPreset } from '../components/ReminderForm'
 import { KIND_SHORT, isOverdue, loadBookingReminders, type ReminderItem } from '../lib/reminders'
 import { useNotifications } from '../lib/notifications'
-import BrotexPanel, { AnchorTag, StageBadge, brotexTitle } from '../components/BrotexContainer'
+import BrotexPanel from '../components/BrotexContainer'
 import { STAGE_LABEL, loadBookingBrotex, type BrotexContainer, type UnitTrip } from '../lib/brotex'
 import type { ContStage } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
@@ -62,13 +65,20 @@ export default function BookingDetail() {
   const [brx, setBrx] = useState<{ containers: BrotexContainer[]; trips: UnitTrip[] }>({ containers: [], trips: [] })
   const [suppliers, setSuppliers] = useState<MasterItem[]>([])
   const [drivers, setDrivers] = useState<Driver[]>([])
+  const [buyPrices, setBuyPrices] = useState<UnitBuyPrice[]>([])
+  const [canSeeBuy, setCanSeeBuy] = useState(false)
   const { tick, refresh } = useNotifications()
   const announced = useRef(false)
+  // Bản gọn (trang tổng duyệt mục 10–12, Dang duyệt 20/12): 4 tab, mỗi xe 2 dòng, bấm để mở
+  const [tab, setTab] = useState<'units' | 'reminders' | 'history' | 'other'>('units')
+  const [openUnit, setOpenUnit] = useState<string | null>(null)
 
   const load = useCallback(async () => {
     setError('')
     try {
-      const [d, h, r, x] = await Promise.all([getBooking(id), getHistory(id), loadBookingReminders(id), loadBookingBrotex(id)])
+      const [d, h, r, x, bp] = await Promise.all([getBooking(id), getHistory(id), loadBookingReminders(id), loadBookingBrotex(id),
+        loadUnitBuyPrices(id).catch(() => [])])
+      setBuyPrices(bp)
       setBooking(d.booking)
       setUnits(d.units)
       setHistory(h)
@@ -82,6 +92,7 @@ export default function BookingDetail() {
   useEffect(() => {
     void load()
   }, [load])
+  useEffect(() => { canSeeUnitBuyPrices(org.orgId).then(setCanSeeBuy).catch(() => setCanSeeBuy(false)) }, [org.orgId])
   // Supplier suggestions for the Brotex trip form (only loaded for Brotex bookings)
   const isBrotex = brx.containers.length > 0
   useEffect(() => {
@@ -148,7 +159,7 @@ export default function BookingDetail() {
       <div className="page-header">
         <Link to="/bookings" className="btn btn-ghost"><Icon name="back" size={16} /> Danh sách booking</Link>
         {org.canEdit && (
-          <div className="page-actions">
+          <div className="page-actions only-desktop">
             <button className="btn" onClick={() => setStatusOpen(true)}>Đổi trạng thái</button>
             <Link to={`/bookings/${b.id}/edit`} className="btn btn-primary"><Icon name="edit" size={16} /> Sửa booking</Link>
           </div>
@@ -156,29 +167,23 @@ export default function BookingDetail() {
       </div>
       <ErrorBox>{error}</ErrorBox>
 
-      <div className="summary">
+      <div className={`summary bd-sum ${b.status === 'Cancelled' ? 'k-hc' : b.status === 'Delivered' || b.status === 'Completed' ? 'k-dg' : 'k-cg'}`}>
         <div className="summary-top">
           <div>
-            <h1 className="summary-code">{b.booking_code} <StatusBadge status={b.status} /></h1>
+            <h1 className="summary-code">{b.booking_code} <Status3 status={b.status} /></h1>
             <div className="summary-customer">{b.customer_name}</div>
           </div>
-          <span className="tag">{TRANSPORT_LABEL[b.transport_type]}</span>
+          {org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn-icon bd-edit" aria-label="Sửa booking"><Icon name="edit" size={18} /></Link>}
         </div>
-        <div className="summary-facts">
-          <div><div className="fact-label">Tuyến</div><div className="fact-value">{route(b) || '—'}</div></div>
-          {b.packing_area && <div><div className="fact-label">Khu vực đóng hàng</div><div className="fact-value" data-testid="booking-packing-area">{b.packing_area}</div></div>}
-          <div><div className="fact-label">Ngày giờ vận chuyển</div><div className="fact-value">{fmtDateTime(b.transport_at) || '—'}</div></div>
-          <div><div className="fact-label">Nhà vận tải</div><div className="fact-value">{b.supplier_name || '—'}</div></div>
-          <div><div className="fact-label">Xe / container</div><div className="fact-value">{b.unit_count} × {b.vehicle_type || 'xe'}</div></div>
+        <div className="bd-facts">
+          <span>{[route(b), `${b.unit_count} × ${b.vehicle_type || 'xe'}`, TRANSPORT_LABEL[b.transport_type]].filter(Boolean).join(' · ')}</span>
+          {(b.transport_at || units.some((u) => u.delivery_at)) && (
+            <span className="muted">{[b.transport_at && `Đóng / lấy ${fmtDateTime(b.transport_at)}`,
+              units.find((u) => u.delivery_at)?.delivery_at && `Giao ${fmtDateTime(units.find((u) => u.delivery_at)!.delivery_at)}`].filter(Boolean).join(' · ')}</span>
+          )}
+          {b.packing_area && <span className="muted" data-testid="booking-packing-area">Khu vực đóng hàng: {b.packing_area}</span>}
+          {b.supplier_name && <span className="muted">Nhà vận tải: {b.supplier_name}</span>}
         </div>
-        {progress.total > 0 && (
-          <div className="unit-progress" data-testid="unit-progress">
-            <span className="fact-label">Tiến độ từng xe:</span> <strong>{progressText(progress)}</strong>
-            <span className="progress-badges">
-              {statusCounts(units).map(([s, n]) => <span key={s} className="pb"><StatusBadge status={s} /> × {n}</span>)}
-            </span>
-          </div>
-        )}
         {mismatch && (
           <div className={`status-note ${mismatch.level}`} role="status" data-testid="status-note">
             <Icon name="alert" size={16} />
@@ -192,18 +197,27 @@ export default function BookingDetail() {
         )}
       </div>
 
-      <Card title="Thông tin khác">
-        <InfoGrid items={[
+      <div className="bd-tabs" role="tablist">
+        {([['units', `Xe / cont (${units.length})`], ['reminders', `Nhắc việc (${reminders.filter((r) => r.status === 'open').length})`],
+          ['history', 'Lịch sử'], ['other', 'Khác']] as const).map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>
+        ))}
+      </div>
+
+      {tab === 'other' && <Card title="Thông tin khác">
+        <InfoGrid items={([
           { label: 'Ngày booking', value: fmtDate(b.booking_date) },
           { label: 'Cập nhật lần cuối', value: fmtDateTime(b.updated_at) },
           { label: 'Tạo lúc', value: fmtDateTime(b.created_at) },
           ...DEADLINE_FIELDS.filter((d) => b[d.key]).map((d) => ({ label: d.label, value: fmtDateTime(b[d.key]) })),
           { label: 'Yêu cầu đặc biệt', value: b.special_instructions && <span className="pre">{b.special_instructions}</span>, wide: true },
           { label: 'Ghi chú nội bộ', value: b.internal_notes && <span className="pre">{b.internal_notes}</span>, wide: true },
-        ]} />
-      </Card>
+          { label: 'Nhà vận tải', value: b.supplier_name },
+          { label: 'Khu vực đóng hàng', value: b.packing_area },
+        ] as { label: string; value: ReactNode; wide?: boolean }[]).filter((i) => i.value)} />
+      </Card>}
 
-      <Card title={`Xe / Container (${units.length})`}
+      {tab === 'units' && <Card title={`Xe / Container (${units.length})`}
         actions={org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn btn-ghost"><Icon name="plus" size={16} /> Thêm / sửa</Link>}>
         {units.length === 0 ? (
           <EmptyState icon="truck" title="Chưa có xe/container" />
@@ -211,55 +225,43 @@ export default function BookingDetail() {
           <div className="units">
             {units.map((u) => {
               const c = brxByUnit.get(u.id)
+              const t = u.status === 'Cancelled' ? null
+                : unitTimeline(u as unknown as TlUnit, c as unknown as TlCont | undefined, brx.trips.filter((x) => x.state === 'active') as unknown as TlTrip[])
+              const open = openUnit === u.id
+              const drv = t?.pack?.driver_name ?? u.driver_name
+              const phone = t?.pack?.driver_phone ?? u.driver_phone
+              const plate = t?.pack?.truck_plate ?? u.truck_plate
               return (
-              <div key={u.id} className="unit-card" data-testid={c ? 'brx-card' : undefined}>
-                <div className="li-top">
-                  {c ? (
-                    <span className="li-title">
-                      <span className="unit-no" style={{ marginLeft: 0, marginRight: 6 }}>#{u.seq}</span>{brotexTitle(c)}
-                      <span className="brx-head-tags" style={{ marginLeft: 8 }}><StageBadge stage={c.stage} /><AnchorTag c={c} /></span>
-                    </span>
-                  ) : (
-                    <span className="li-title">Xe {u.seq}/{units.length} · {u.vehicle_type || 'Xe'}{u.container_no && ` · ${u.container_no}`}</span>
-                  )}
-                  <span className="unit-actions">
-                    <StatusBadge status={u.status} />
-                    {org.canEdit && <button className="btn btn-sm" onClick={() => setEditUnit(u)} aria-label={`Cập nhật xe ${u.seq}`}>Cập nhật</button>}
-                    {org.canEdit && <button className="btn btn-sm" onClick={() => setNewReminder({ booking_id: b.id, unit_id: u.id })}
-                      aria-label={`Nhắc việc cho xe ${u.seq}`} title="Nhắc việc cho xe này"><Icon name="bell" size={15} /></button>}
-                  </span>
-                </div>
-                <InfoGrid items={[
-                  { label: 'Tài xế', value: u.driver_name },
-                  { label: 'SĐT', value: u.driver_phone && <a href={`tel:${u.driver_phone}`}>{u.driver_phone}</a> },
-                  { label: 'Biển số xe', value: u.truck_plate },
-                  { label: 'Rơ moóc', value: u.trailer_plate },
-                  { label: 'Số seal', value: u.seal_no },
-                  { label: 'Số container', value: u.container_no },
-                  { label: 'Giờ lấy hàng', value: fmtDateTime(u.pickup_at) },
-                  { label: 'Giờ giao hàng', value: fmtDateTime(u.delivery_at) },
-                  ...(u.packing_area ? [{ label: 'Khu vực đóng hàng', value: u.packing_area }] : []),
-                  ...(u.inspection ? [{ label: 'Kiểm hoá', value: <span className="tag" data-testid="inspection-tag">Có kiểm hoá</span> }] : []),
-                  ...(u.notes ? [{ label: 'Ghi chú', value: <span className="pre">{u.notes}</span>, wide: true }] : []),
-                ]} />
+              <div key={u.id} className={`unit-card bd-unit ${open ? 'open' : ''}`} data-testid={c ? 'brx-card' : undefined}>
+                <button type="button" className="bd-unit-head" aria-expanded={c ? open : undefined} disabled={!c}
+                  title={c ? 'Bấm để đổi giai đoạn cont' : undefined} onClick={() => c && setOpenUnit(open ? null : u.id)}>
+                  <span className="bd-l1"><span><b>{c ? 'Cont' : 'Xe'} {u.seq}/{units.length}</b> · <span className="muted">{u.container_no || (c ? 'chưa có số' : u.vehicle_type || 'xe')}</span></span>
+                    <b className={t ? `pg-${t.tone}` : 'muted'}>{t ? (t.tone === 'late' ? t.label : t.text) : 'Huỷ'}</b></span>
+                  <span className="bd-l2">{drv ? <span>{drv}{plate && ` · ${plate}`}</span> : <span className="muted">Chưa có tài xế</span>}</span>
+                  {t && <span className="ov-mini bd-mini">{t.steps.map((s0, i) => <i key={s0} className={i < t.step ? 'on' : ''} />)}</span>}
+                  {t && (t.packAt || t.delAt) && <span className="bd-dates"><span>Đóng {t.packAt ? fmtDate(t.packAt).slice(0, 5) : '—'}{t.packDone ? ' ✓' : ''}</span><span>Giao {t.delAt ? fmtDate(t.delAt).slice(0, 5) : '—'}{t.delDone ? ' ✓' : ''}</span></span>}
+                </button>
+                {phone && !open && <a className="bd-call" href={`tel:${phone.replace(/[^\d+]/g, '')}`} aria-label={`Gọi ${phone}`}><Icon name="phone" size={16} /></a>}
+                {open && c && <>
                 {c && (
-                  <BrotexPanel c={c} trips={brx.trips.filter((t) => t.unit_id === u.id)} canEdit={org.canEdit}
+                  <BrotexPanel c={c} trips={brx.trips.filter((t2) => t2.unit_id === u.id)} canEdit={org.canEdit}
                     bookingSupplier={b.supplier_name} suppliers={suppliers} drivers={drivers}
                     onChanged={(msg) => { toast(msg); void load() }} />
                 )}
+                </>}
               </div>
               )
             })}
           </div>
         )}
-      </Card>
+      </Card>}
 
-      <Card title={`Nhắc việc (${reminders.filter((r) => r.status === 'open').length})`} flush
+      {tab === 'reminders' && <Card title={`Nhắc việc (${reminders.filter((r) => r.status === 'open').length})`} flush
         actions={org.canEdit && <button className="btn btn-ghost" onClick={() => setNewReminder({ booking_id: b.id })}><Icon name="plus" size={16} /> Thêm nhắc việc</button>}>
         <BookingReminders items={reminders} showClosed={showClosed} onToggle={() => setShowClosed((x) => !x)} onOpen={setOpenReminder} />
-      </Card>
+      </Card>}
 
-      <Card title="Lịch sử cập nhật" flush>
+      {tab === 'history' && <Card title="Lịch sử cập nhật" flush>
         {!history ? <div style={{ padding: 16 }}><Loading /></div> : rows.length === 0 ? (
           <EmptyState icon="history" title="Chưa có lịch sử" />
         ) : (
@@ -300,10 +302,18 @@ export default function BookingDetail() {
             )}
           </>
         )}
-      </Card>
+      </Card>}
+
+      {org.canEdit && (
+        <div className="bd-bar only-mobile">
+          <button className="btn" onClick={() => setStatusOpen(true)}>Đổi trạng thái</button>
+          <Link to={`/bookings/${b.id}/edit`} className="btn btn-primary"><Icon name="edit" size={16} /> Sửa booking</Link>
+        </div>
+      )}
 
       {editUnit && (
         <UnitQuickEdit unit={editUnit} code={b.booking_code} onClose={() => setEditUnit(null)}
+          pricing={'sell_price' in editUnit ? { booking: b, trips: brx.trips, buy: buyPrices, canSeeBuy } : undefined}
           onSaved={(changed) => {
             setEditUnit(null)
             toast(changed ? 'Đã lưu lên máy chủ.' : 'Không có thay đổi.')
@@ -378,3 +388,4 @@ function BookingReminders({ items, showClosed, onToggle, onOpen }: {
     </>
   )
 }
+
