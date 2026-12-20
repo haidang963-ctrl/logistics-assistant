@@ -265,9 +265,9 @@ export default function BookingList() {
               </table>
             </div>
 
-            <ul className="list only-mobile">
+            <ul className="list only-mobile pg-cards">
               {rows.map((b) => (
-                <li key={b.id} className="pg-card">
+                <li key={b.id} className={`pg-card ${b.status === 'Cancelled' ? 'k-hc' : b.status === 'Delivered' || b.status === 'Completed' ? 'k-dg' : 'k-cg'}`}>
                   <Link to={`/bookings/${b.id}`} className="list-item">
                     <div className="li-top"><span className="li-title">{b.booking_code}</span><Simple3 status={b.status} /></div>
                     <div className="li-line"><Icon name="user" size={14} /><span>{b.customer_name}</span></div>
