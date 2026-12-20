@@ -4,20 +4,21 @@
 // Lưu bằng saveBooking như form đầy đủ (không đổi database); Brotex: tài xế đã chọn thành lần điều xe đóng hàng.
 // "Thêm chi tiết" mở form đầy đủ (/bookings/new?full=1). Sửa booking vẫn dùng form đầy đủ.
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { DateTimeInput } from '../components/DateTimeInputs'
-import { Dialog, EmptyState, ErrorBox, Field, PageHeader } from '../components/ui'
+import { Dialog, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui'
 import { useToast } from '../components/toast'
 import { useOrg } from '../lib/auth'
 import { getBooking, saveBooking, type BookingDraft, type UnitDraft } from '../lib/bookings'
-import { addTrip } from '../lib/brotex'
+import { addTrip, loadBookingBrotex } from '../lib/brotex'
+import { STATUS_LABEL } from '../lib/labels'
 import { blankDriver, findDriver, loadDrivers, saveDriver, type Driver } from '../lib/drivers'
 import { inMaster, loadMaster, type MasterItem, type MasterKind } from '../lib/master'
 import { errorText } from '../lib/supabase'
 import { vnToday } from '../lib/time'
 
-interface Row { container_no: string; driver_name: string; driver_phone: string; truck_plate: string; own: boolean; pack: string | null; del: string | null }
+interface Row { base?: UnitDraft; container_no: string; driver_name: string; driver_phone: string; truck_plate: string; own: boolean; pack: string | null; del: string | null }
 const blankRow = (): Row => ({ container_no: '', driver_name: '', driver_phone: '', truck_plate: '', own: false, pack: null, del: null })
 
 function Pick({ label, value, onChange, list, required, placeholder }: { label: string; value: string; onChange: (v: string) => void; list: string[]; required?: boolean; placeholder?: string }) {
@@ -30,7 +31,16 @@ function Pick({ label, value, onChange, list, required, placeholder }: { label: 
   )
 }
 
+const str = (v: string | null | undefined) => v ?? ''
+
+// Mục 13 trang tổng duyệt (Dang duyệt 20/12): Sửa booking dùng cùng form gọn; các ô khác giữ nguyên khi lưu,
+// sửa ở "Thêm chi tiết" (form đầy đủ). Bớt xe / cont đã có: làm ở form đầy đủ.
 export default function QuickBooking() {
+  const { id } = useParams()
+  const [base, setBase] = useState<BookingDraft | null>(null)
+  const [code, setCode] = useState('')
+  const [packTrips, setPackTrips] = useState<Set<string>>(new Set())
+  const [loading, setLoading] = useState(!!id)
   const org = useOrg()
   const nav = useNavigate()
   const toast = useToast()
@@ -57,10 +67,49 @@ export default function QuickBooking() {
     loadDrivers(org.orgId).then(setDrivers).catch(() => setDrivers([]))
   }, [org.orgId])
 
+  useEffect(() => {
+    if (!id) return
+    let live = true
+    Promise.all([getBooking(id), loadBookingBrotex(id).catch(() => ({ containers: [], trips: [] }))]).then(([{ booking: x, units: us }, brx]) => {
+      if (!live) return
+      setCode(x.booking_code)
+      setBase({
+        id: x.id, version: x.version, booking_date: x.booking_date, transport_type: x.transport_type,
+        customer_name: x.customer_name, pickup_location: str(x.pickup_location), delivery_location: str(x.delivery_location),
+        transport_at: x.transport_at, vehicle_type: str(x.vehicle_type), unit_count: x.unit_count,
+        supplier_name: str(x.supplier_name), status: x.status, special_instructions: str(x.special_instructions),
+        internal_notes: str(x.internal_notes), cutoff_at: x.cutoff_at ?? null, empty_return_at: x.empty_return_at ?? null,
+        order_expiry_at: x.order_expiry_at ?? null, packing_area: str(x.packing_area),
+      })
+      setCustomer(x.customer_name); setFrom(str(x.pickup_location)); setTo(str(x.delivery_location))
+      setArea(str(x.packing_area)); setVtype(str(x.vehicle_type))
+      const common = { pack: x.transport_at, del: us.find((u) => u.delivery_at)?.delivery_at ?? null }
+      setPack(common.pack); setDel(common.del)
+      setPackTrips(new Set(brx.trips.filter((t) => t.purpose === 'pack' && t.state === 'active').map((t) => t.unit_id)))
+      setRows(us.length ? us.map((u) => {
+        const d: UnitDraft = {
+          id: u.id, version: u.version, vehicle_type: str(u.vehicle_type), driver_name: str(u.driver_name), driver_phone: str(u.driver_phone),
+          truck_plate: str(u.truck_plate), trailer_plate: str(u.trailer_plate), container_no: str(u.container_no), seal_no: str(u.seal_no),
+          pickup_at: u.pickup_at, delivery_at: u.delivery_at, status: u.status, notes: str(u.notes), packing_area: str(u.packing_area),
+          inspection: u.inspection ?? false,
+        }
+        const own = (u.pickup_at ?? null) !== (common.pack ?? null) || (u.delivery_at ?? null) !== (common.del ?? null)
+        return { base: d, container_no: d.container_no, driver_name: d.driver_name, driver_phone: d.driver_phone, truck_plate: d.truck_plate,
+          own, pack: u.pickup_at, del: u.delivery_at }
+      }) : [blankRow()])
+    }).catch((e) => live && setError(errorText(e))).finally(() => live && setLoading(false))
+    return () => { live = false }
+  }, [id])
+
   if (!org.canEdit) return <EmptyState icon="user" title="Bạn chỉ có quyền xem" />
+  if (loading) return <Loading />
   const names = (l: MasterItem[]) => l.filter((i) => i.active).map((i) => i.name)
   const setRow = (i: number, p: Partial<Row>) => setRows((r) => r.map((x, n) => (n === i ? { ...x, ...p } : x)))
-  const setCount = (n: number) => setRows((r) => (n > r.length ? [...r, ...Array.from({ length: n - r.length }, blankRow)] : r.slice(0, Math.max(1, n))))
+  const kept = rows.filter((r) => r.base?.id).length
+  const setCount = (n: number) => {
+    if (n < kept) return setError('Bớt xe / cont đã lưu: dùng "Thêm chi tiết" (form đầy đủ).')
+    setRows((r) => (n > r.length ? [...r, ...Array.from({ length: n - r.length }, blankRow)] : r.slice(0, Math.max(1, n))))
+  }
 
   function pickDriver(i: number, name: string) {
     const d = findDriver(drivers, name)
@@ -87,16 +136,22 @@ export default function QuickBooking() {
     if (!customer.trim()) return setError('Cần chọn khách.')
     setSaving(true); setError('')
     try {
-      const b: BookingDraft = {
+      const b: BookingDraft = base ? {
+        ...base, customer_name: customer.trim(), pickup_location: from.trim(), delivery_location: to.trim(), transport_at: pack,
+        vehicle_type: vtype.trim(), unit_count: rows.length, packing_area: area.trim(),
+      } : {
         booking_date: vnToday(), transport_type: 'Domestic', customer_name: customer.trim(), pickup_location: from.trim(),
         delivery_location: to.trim(), transport_at: pack, vehicle_type: vtype.trim(), unit_count: rows.length, supplier_name: '',
         status: 'New', special_instructions: '', internal_notes: '', cutoff_at: null, empty_return_at: null, order_expiry_at: null,
         packing_area: area.trim(),
       }
       const units: UnitDraft[] = rows.map((r) => ({
-        vehicle_type: vtype.trim(), driver_name: r.driver_name.trim(), driver_phone: r.driver_phone.trim(),
-        truck_plate: r.truck_plate.trim().toUpperCase(), trailer_plate: '', container_no: r.container_no.trim().toUpperCase(), seal_no: '',
-        pickup_at: r.own ? r.pack : pack, delivery_at: r.own ? r.del : del, status: 'New', notes: '', packing_area: '', inspection: false,
+        ...(r.base ?? {}),
+        vehicle_type: r.base?.vehicle_type || vtype.trim(), driver_name: r.driver_name.trim(), driver_phone: r.driver_phone.trim(),
+        truck_plate: r.truck_plate.trim().toUpperCase(), container_no: r.container_no.trim().toUpperCase(),
+        pickup_at: r.own ? r.pack : pack, delivery_at: r.own ? r.del : del, status: r.base?.status ?? 'New', notes: r.base?.notes ?? '',
+        packing_area: r.base?.packing_area ?? '', inspection: r.base?.inspection ?? false,
+        trailer_plate: r.base?.trailer_plate ?? '', seal_no: r.base?.seal_no ?? '',
       }))
       const fresh = [
         ...(customer.trim() && !inMaster(cust, customer) ? [{ kind: 'customer' as const, name: customer.trim() }] : []),
@@ -111,11 +166,11 @@ export default function QuickBooking() {
         for (const [i, r] of rows.entries()) {
           const u = su.find((x) => x.seq === i + 1)
           const at = r.own ? r.pack : pack
-          if (u && r.driver_name.trim() && at)
+          if (u && r.driver_name.trim() && at && !packTrips.has(u.id))
             await addTrip(u.id, { purpose: 'pack', trip_at: at, supplier_name: '', driver_name: r.driver_name, driver_phone: r.driver_phone, truck_plate: r.truck_plate, notes: '' })
         }
       }
-      toast(`Đã tạo booking ${saved.booking_code}.`)
+      toast(base ? `Đã lưu ${saved.booking_code}.` : `Đã tạo booking ${saved.booking_code}.`)
       nav(`/bookings/${saved.id}`)
     } catch (err) {
       setError(errorText(err))
@@ -126,8 +181,8 @@ export default function QuickBooking() {
 
   return (
     <form className="qb" onSubmit={submit}>
-      <PageHeader title="New Booking" subtitle="Chỉ các mục chính, chi tiết thêm sau cũng được"
-        actions={<Link to="/bookings" className="btn btn-ghost only-desktop"><Icon name="back" size={16} /> Quay lại</Link>} />
+      <PageHeader title={base ? `Sửa ${code}` : 'New Booking'} subtitle={base ? 'Các mục khác giữ nguyên; sửa thêm ở "Thêm chi tiết"' : 'Chỉ các mục chính, chi tiết thêm sau cũng được'}
+        actions={<Link to={base ? `/bookings/${base.id}` : '/bookings'} className="btn btn-ghost only-desktop"><Icon name="back" size={16} /> Quay lại</Link>} />
       <ErrorBox>{error}</ErrorBox>
       <fieldset disabled={saving} className="qb-body">
         <Pick label="1. Tên khách" required value={customer} onChange={setCustomer} list={names(cust)} />
@@ -158,7 +213,7 @@ export default function QuickBooking() {
               {(r.driver_phone || r.truck_plate) && <span className="qb-sub">{[r.driver_phone, r.truck_plate].filter(Boolean).join(' · ')}</span>}
             </span>
             <span className="qb-own">
-              <span className="muted small">{r.own ? 'Dùng ngày riêng' : 'Dùng ngày chung'}</span>
+              <span className="muted small">{r.base && <span className="st3 st3-cg" style={{ marginRight: 6 }}>{STATUS_LABEL[r.base.status]}</span>}{r.own ? 'Dùng ngày riêng' : 'Dùng ngày chung'}</span>
               <button type="button" className="link-btn" aria-expanded={r.own} onClick={() => setRow(i, { own: !r.own, pack: r.pack ?? pack, del: r.del ?? del })}>
                 {r.own ? 'Dùng ngày chung' : 'Ngày riêng'}</button>
             </span>
@@ -174,9 +229,9 @@ export default function QuickBooking() {
           <Field label="4. Ngày đóng hàng (chung)"><DateTimeInput label="Ngày đóng hàng" value={pack} onChange={setPack} /></Field>
           <Field label="5. Ngày giao hàng (chung)"><DateTimeInput label="Ngày giao hàng" value={del} onChange={setDel} /></Field>
         </div>
-        <Link to="/bookings/new?full=1" className="qb-more"><Icon name="plus" size={16} /> Thêm chi tiết (cut-off, ghi chú…): mở form đầy đủ</Link>
+        <Link to={base ? `/bookings/${base.id}/edit?full=1` : '/bookings/new?full=1'} className="qb-more"><Icon name="plus" size={16} /> Thêm chi tiết (cut-off, ghi chú…): mở form đầy đủ</Link>
       </fieldset>
-      <div className="qb-save"><button className="btn btn-primary btn-block btn-lg" disabled={saving}>{saving ? 'Đang lưu…' : 'Lưu booking'}</button></div>
+      <div className="qb-save"><button className="btn btn-primary btn-block btn-lg" disabled={saving}>{saving ? 'Đang lưu…' : base ? 'Lưu thay đổi' : 'Lưu booking'}</button></div>
       {newDriver && (
         <Dialog title={`Tài xế mới: ${newDriver.name}`} onClose={() => setNewDriver(null)}
           footer={<><button type="button" className="btn" onClick={() => setNewDriver(null)}>Bỏ qua</button>

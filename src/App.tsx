@@ -66,7 +66,7 @@ function AppShell() {
         <Route path="/bookings" element={<BookingList />} />
         <Route path="/bookings/new" element={<NewBooking />} />
         <Route path="/bookings/:id" element={<BookingDetail />} />
-        <Route path="/bookings/:id/edit" element={<BookingForm />} />
+        <Route path="/bookings/:id/edit" element={<NewBooking />} />
         <Route path="/dispatch" element={<Dispatch />} />
         <Route path="/reminders" element={<Reminders />} />
         <Route path="/calendar" element={<Calendar />} />
