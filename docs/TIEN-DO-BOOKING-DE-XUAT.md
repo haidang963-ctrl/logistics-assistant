@@ -46,3 +46,13 @@ Booking thường hiện 5 bước (bỏ 3, 4). Mỗi bước đã qua hiện gi
 1. Bước "Đang giao" của Brotex: **dùng trạng thái xe "Đang vận chuyển" có sẵn** (đề xuất, không đổi database) hay thêm giai đoạn riêng?
 2. Có hiện bước phụ **"Neo chờ CO"** không? Đề xuất **có**, chỉ hiện khi cont thật sự neo.
 3. Làm **chung với giao diện Hybrid** (đề xuất) hay làm riêng trước?
+
+## Bổ sung theo ý anh Dang (20/12 10:10): dòng "Tiến độ" dưới mỗi booking
+
+- Dưới mỗi thẻ booking (điện thoại) có dòng **Tiến độ: <bước hiện tại> (n/7)**, chữ đậm, tô màu (cam = đang làm, xanh = xong, xám = huỷ).
+- Bấm vào dòng đó: mở ra hàng 7 vòng tròn nằm ngang, vòng đã qua tô xanh có dấu ✓, vòng hiện tại viền cam, vòng chưa tới màu xám; đường nối giữa các vòng tô xanh tới bước hiện tại. Nhãn bước nằm dưới mỗi vòng.
+- Booking nhiều cont: vòng hiện tại = cont chậm nhất; dưới hàng vòng ghi "2/4 cont đã đóng · 1/4 đã giao", nhãn Kiểm hoá nếu có, và "Xem từng cont ›" mở thanh dọc từng cont.
+- Booking thường (không đóng hàng) bỏ 2 vòng "Chờ đóng hàng / Đóng hàng xong" (5 vòng), nếu anh muốn đủ 7 vòng cho mọi booking thì 2 vòng đó tự đánh dấu "bỏ qua".
+- Laptop: cùng hàng vòng tròn trong trang chi tiết; bảng danh sách có cột Tiến độ (thanh 7 ô).
+- Mô phỏng: artboard 11 trong bản mô phỏng Mobile.
+- Vẫn chỉ đổi giao diện, không đổi dữ liệu. Ước tính gộp vào 8–14 USD ở trên (đoán).
