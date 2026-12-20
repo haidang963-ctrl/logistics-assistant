@@ -48,11 +48,13 @@ export default function QuickBooking() {
   const [cust, setCust] = useState<MasterItem[]>([])
   const [loc, setLoc] = useState<MasterItem[]>([])
   const [vt, setVt] = useState<MasterItem[]>([])
+  const [sup, setSup] = useState<MasterItem[]>([])
   const [drivers, setDrivers] = useState<Driver[]>([])
   const [customer, setCustomer] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [area, setArea] = useState('')
+  const [supplier, setSupplier] = useState('')
   const [vtype, setVtype] = useState('')
   const [rows, setRows] = useState<Row[]>([blankRow()])
   const [pack, setPack] = useState<string | null>(null)
@@ -63,7 +65,7 @@ export default function QuickBooking() {
 
   useEffect(() => {
     const k = (kind: MasterKind, set: (x: MasterItem[]) => void) => loadMaster(org.orgId, kind).then(set).catch(() => set([]))
-    k('customer', setCust); k('location', setLoc); k('vehicle_type', setVt)
+    k('customer', setCust); k('location', setLoc); k('vehicle_type', setVt); k('supplier', setSup)
     loadDrivers(org.orgId).then(setDrivers).catch(() => setDrivers([]))
   }, [org.orgId])
 
@@ -82,7 +84,7 @@ export default function QuickBooking() {
         order_expiry_at: x.order_expiry_at ?? null, packing_area: str(x.packing_area),
       })
       setCustomer(x.customer_name); setFrom(str(x.pickup_location)); setTo(str(x.delivery_location))
-      setArea(str(x.packing_area)); setVtype(str(x.vehicle_type))
+      setArea(str(x.packing_area)); setVtype(str(x.vehicle_type)); setSupplier(str(x.supplier_name))
       const common = { pack: x.transport_at, del: us.find((u) => u.delivery_at)?.delivery_at ?? null }
       setPack(common.pack); setDel(common.del)
       setPackTrips(new Set(brx.trips.filter((t) => t.purpose === 'pack' && t.state === 'active').map((t) => t.unit_id)))
@@ -138,10 +140,10 @@ export default function QuickBooking() {
     try {
       const b: BookingDraft = base ? {
         ...base, customer_name: customer.trim(), pickup_location: from.trim(), delivery_location: to.trim(), transport_at: pack,
-        vehicle_type: vtype.trim(), unit_count: rows.length, packing_area: area.trim(),
+        vehicle_type: vtype.trim(), unit_count: rows.length, packing_area: area.trim(), supplier_name: supplier.trim(),
       } : {
         booking_date: vnToday(), transport_type: 'Domestic', customer_name: customer.trim(), pickup_location: from.trim(),
-        delivery_location: to.trim(), transport_at: pack, vehicle_type: vtype.trim(), unit_count: rows.length, supplier_name: '',
+        delivery_location: to.trim(), transport_at: pack, vehicle_type: vtype.trim(), unit_count: rows.length, supplier_name: supplier.trim(),
         status: 'New', special_instructions: '', internal_notes: '', cutoff_at: null, empty_return_at: null, order_expiry_at: null,
         packing_area: area.trim(),
       }
@@ -157,6 +159,7 @@ export default function QuickBooking() {
         ...(customer.trim() && !inMaster(cust, customer) ? [{ kind: 'customer' as const, name: customer.trim() }] : []),
         ...[from, to].filter((n) => n.trim() && !inMaster(loc, n)).map((n) => ({ kind: 'location' as const, name: n.trim() })),
         ...(vtype.trim() && !inMaster(vt, vtype) ? [{ kind: 'vehicle_type' as const, name: vtype.trim() }] : []),
+        ...(supplier.trim() && !inMaster(sup, supplier) ? [{ kind: 'supplier' as const, name: supplier.trim() }] : []),
       ]
       const saved = await saveBooking(org.orgId, b, units, fresh)
       // Brotex: tài xế đóng hàng là "lần điều xe" (unit_trips), như khi điều xe ở trang chi tiết
@@ -167,7 +170,7 @@ export default function QuickBooking() {
           const u = su.find((x) => x.seq === i + 1)
           const at = r.own ? r.pack : pack
           if (u && r.driver_name.trim() && at && !packTrips.has(u.id))
-            await addTrip(u.id, { purpose: 'pack', trip_at: at, supplier_name: '', driver_name: r.driver_name, driver_phone: r.driver_phone, truck_plate: r.truck_plate, notes: '' })
+            await addTrip(u.id, { purpose: 'pack', trip_at: at, supplier_name: supplier.trim(), driver_name: r.driver_name, driver_phone: r.driver_phone, truck_plate: r.truck_plate, notes: '' })
         }
       }
       toast(base ? `Đã lưu ${saved.booking_code}.` : `Đã tạo booking ${saved.booking_code}.`)
@@ -190,7 +193,10 @@ export default function QuickBooking() {
           <Pick label="2. Từ (điểm lấy hàng)" value={from} onChange={setFrom} list={names(loc)} />
           <Pick label="Đến (điểm giao)" value={to} onChange={setTo} list={names(loc)} />
         </div>
-        <Field label="Khu vực đóng hàng"><input value={area} maxLength={100} onChange={(e) => setArea(e.target.value)} placeholder="VD: Kho B2" /></Field>
+        <div className="qb-2">
+          <Field label="Khu vực đóng hàng"><input value={area} maxLength={100} onChange={(e) => setArea(e.target.value)} placeholder="VD: Kho B2" /></Field>
+          <Pick label="Nhà vận tải" value={supplier} onChange={setSupplier} list={names(sup)} />
+        </div>
         <div className="qb-2">
           <Field label="3. Số lượng container">
             <span className="qb-step">
