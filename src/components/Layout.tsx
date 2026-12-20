@@ -38,7 +38,7 @@ const MORE: NavItem[] = [
 ]
 
 export function BrandMark() {
-  return <span className="brand-mark"><Icon name="truck" size={16} /></span>
+  return <span className="brand-mark"><img src="/brand-mark.png" alt="" width={28} height={28} /></span>
 }
 
 export default function Layout({ children }: { children: ReactNode }) {

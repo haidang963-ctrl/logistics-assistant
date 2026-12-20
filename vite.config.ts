@@ -8,7 +8,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png', 'sw-notify.js'],
+      includeAssets: ['favicon.png', 'brand-mark.png', 'apple-touch-icon.png', 'sw-notify.js'],
       manifest: {
         name: 'Logistics Assistant',
         short_name: 'Logistics',
