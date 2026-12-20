@@ -86,7 +86,8 @@ export async function listBookings(orgId: string, f: BookingFilter, page = 0): P
   if (f.to) q = q.lt('transport_at', vnDayStart(addDays(f.to, 1)))
 
   const { data, error } = await q
-    .order('transport_at', { ascending: false, nullsFirst: true })
+    // Newest booking first (Dang 20/12): creation order, not packing date
+    .order('created_at', { ascending: false })
     .order('booking_code', { ascending: false })
     .range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE) // one extra row tells us if there is more
   if (error) throw error
