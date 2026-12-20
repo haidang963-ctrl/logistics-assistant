@@ -12,6 +12,7 @@ import { errorText } from '../lib/supabase'
 import { fmtDateTime } from '../lib/time'
 import { loadAnchors, orgHasBrotex, type BookingAnchor } from '../lib/brotex'
 import { exportBookingExcel, exportBrotexGateExcel } from '../lib/bookingExcel'
+import Status3 from '../components/Status3'
 import { ContLines, ProgressCell, ProgressDetail, useProgress } from '../components/BookingProgress'
 import { loadAllMaster, type MasterLists } from '../lib/master'
 
@@ -247,7 +248,7 @@ export default function BookingList() {
                   {rows.map((b) => (<Fragment key={b.id}>
                     <tr className="clickable" onClick={() => nav(`/bookings/${b.id}`)}>
                       <td className="cell-2"><Link to={`/bookings/${b.id}`} className="id" onClick={(e) => e.stopPropagation()}>{b.booking_code}</Link>
-                        <span className="sub"><Simple3 status={b.status} /></span></td>
+                        <span className="sub"><Status3 status={b.status} /></span></td>
                       <td className="cell-2">{b.customer_name}<span className="sub">{route(b) || '—'} · {fmtDateTime(b.transport_at) || 'chưa có giờ'}</span></td>
                       <td className="cell-2 tight">{b.unit_count} × {b.vehicle_type || 'xe'}<UnitProgressLine b={b} /></td>
                       <td className="pg-sumcell">{prog.get(b.id)?.length ? <ContLines list={prog.get(b.id)} /> : <span className="muted">—</span>}
@@ -269,7 +270,7 @@ export default function BookingList() {
               {rows.map((b) => (
                 <li key={b.id} className={`pg-card ${b.status === 'Cancelled' ? 'k-hc' : b.status === 'Delivered' || b.status === 'Completed' ? 'k-dg' : 'k-cg'}`}>
                   <Link to={`/bookings/${b.id}`} className="list-item">
-                    <div className="li-top"><span className="li-title">{b.booking_code}</span><Simple3 status={b.status} /></div>
+                    <div className="li-top"><span className="li-title">{b.booking_code}</span><Status3 status={b.status} /></div>
                     <div className="li-line"><Icon name="user" size={14} /><span>{b.customer_name}</span></div>
                     <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'} · <b>{b.unit_count} × {b.vehicle_type || 'xe'}</b></span></div>
                     <div className="li-line"><Icon name="clock" size={14} />
@@ -328,12 +329,6 @@ export default function BookingList() {
       )}
     </section>
   )
-}
-
-/** Gói 1: trạng thái hiển thị cho mọi booking = Chưa giao / Đã giao / Huỷ chuyến */
-function Simple3({ status }: { status: string }) {
-  const [t, c] = status === 'Cancelled' ? ['Huỷ chuyến', 'st3-hc'] : status === 'Delivered' || status === 'Completed' ? ['Đã giao', 'st3-dg'] : ['Chưa giao', 'st3-cg']
-  return <span className={`st3 ${c}`}>{t}</span>
 }
 
 /** Largest anchor days among the booking's Brotex containers (computed by the database) */
