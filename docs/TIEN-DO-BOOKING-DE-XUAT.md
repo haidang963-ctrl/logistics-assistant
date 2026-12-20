@@ -63,3 +63,7 @@ Booking thường hiện 5 bước (bỏ 3, 4). Mỗi bước đã qua hiện gi
 - Toàn bộ lấy từ unit_trips (Brotex) và thông tin xe của booking thường đã có; không đổi dữ liệu. Giá mua không hiện ở đây.
 - Bấm các vòng khác: Chờ/Đóng hàng xong → giờ hẹn và giờ đóng từng cont; Chờ giao/Đã giao → giờ hẹn giao, giờ giao; Neo chờ CO → số ngày neo.
 - Mô phỏng: artboard 12. Ước tính thêm 2–4 USD (đoán), gộp với phần thanh tiến độ.
+
+## Gộp 20/12 10:50
+
+- Danh sách: hàng 7 vòng ngang (màn 11). Bấm "Xem từng cont" hoặc bấm một cont: mở thanh dọc từng cont (màn 9), mỗi bước có giờ, tài xế, biển số, nút gọi. Bấm vòng "Đã điều xe": bảng trượt điều xe cả booking (màn 12).
