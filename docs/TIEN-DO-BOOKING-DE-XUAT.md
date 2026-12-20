@@ -56,3 +56,10 @@ Booking thường hiện 5 bước (bỏ 3, 4). Mỗi bước đã qua hiện gi
 - Laptop: cùng hàng vòng tròn trong trang chi tiết; bảng danh sách có cột Tiến độ (thanh 7 ô).
 - Mô phỏng: artboard 11 trong bản mô phỏng Mobile.
 - Vẫn chỉ đổi giao diện, không đổi dữ liệu. Ước tính gộp vào 8–14 USD ở trên (đoán).
+
+## Bổ sung 20/12 10:48: bấm vòng tròn để xem thêm
+
+- Bấm vòng "Đã điều xe" (hoặc Đóng/Giao): mở bảng trượt từ dưới lên "Điều xe · <mã booking>". Theo từng cont: chuyến Đóng / Giao với giờ, NVT, tài xế, biển số, SĐT (nút gọi). Chuyến "Đã thay" / "Đã huỷ" hiện mờ, gạch ngang. Nút "Mở trang Điều xe" và "Điều xe / Thay xe" (mở đúng form đang có).
+- Toàn bộ lấy từ unit_trips (Brotex) và thông tin xe của booking thường đã có; không đổi dữ liệu. Giá mua không hiện ở đây.
+- Bấm các vòng khác: Chờ/Đóng hàng xong → giờ hẹn và giờ đóng từng cont; Chờ giao/Đã giao → giờ hẹn giao, giờ giao; Neo chờ CO → số ngày neo.
+- Mô phỏng: artboard 12. Ước tính thêm 2–4 USD (đoán), gộp với phần thanh tiến độ.
