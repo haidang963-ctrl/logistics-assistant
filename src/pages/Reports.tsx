@@ -125,9 +125,11 @@ export default function Reports() {
             <h3>{t.name}</h3>
             {t.rows.length === 0 ? <p className="muted">Không có dữ liệu trong khoảng này.</p> : (
               <div className="table-scroll">
-                <table className="table compact">
-                  <thead><tr>{t.header.map((h, i) => <th key={h} className={i ? 'num' : ''}>{h}</th>)}</tr></thead>
-                  <tbody>{t.rows.map((r, j) => <tr key={j}>{r.map((c, i) => <td key={i} className={i ? 'num' : ''}>{typeof c === 'number' ? fmtN(c) : c}</td>)}</tr>)}</tbody>
+                <table className="table compact rep-grid" style={{ minWidth: 220 + (t.header.length - 1) * 120 }}>
+                  {/* Same column widths in every table of a tab: label column takes the rest, number columns fixed */}
+                  <colgroup>{t.header.map((h, i) => <col key={h} className={i === 0 ? 'rep-col-label' : numCol(t, i) ? 'rep-col-num' : 'rep-col-text'} />)}</colgroup>
+                  <thead><tr>{t.header.map((h, i) => <th key={h} className={i && numCol(t, i) ? 'num' : ''}>{h}</th>)}</tr></thead>
+                  <tbody>{t.rows.map((r, j) => <tr key={j}>{r.map((c, i) => <td key={i} className={i && numCol(t, i) ? 'num' : ''}>{typeof c === 'number' ? fmtN(c) : c}</td>)}</tr>)}</tbody>
                 </table>
               </div>
             )}
@@ -138,6 +140,9 @@ export default function Reports() {
     </section>
   )
 }
+
+/** A column is a number column when every value in it is a number */
+const numCol = (t: Table, i: number) => t.rows.every((r) => typeof r[i] === 'number')
 
 function lastDay(first: string): string {
   return new Date(Date.UTC(+first.slice(0, 4), +first.slice(5, 7), 0)).toISOString().slice(0, 10)

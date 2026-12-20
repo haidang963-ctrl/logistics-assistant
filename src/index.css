@@ -800,3 +800,13 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .sidebar .brand .bell { background: rgba(255,255,255,.12); color: #fff; }
 .sidebar .brand .bell:hover { background: rgba(255,255,255,.2); }
 .sidebar .brand .bell span.bell-count { display: block; }
+
+/* Báo cáo: real grid; columns with the same content line up across the tables of a tab */
+.rep-grid { table-layout: fixed; width: 100%; border-collapse: collapse; }
+.rep-grid th, .rep-grid td { border: 1px solid var(--line); overflow: hidden; text-overflow: ellipsis; }
+.rep-grid th { background: #f3f6f9; white-space: normal; }
+.rep-grid tbody tr:nth-child(even) td { background: #fafbfc; }
+.rep-grid .rep-col-num { width: 140px; }
+.rep-grid .rep-col-text { width: 240px; }
+.rep-grid td:first-child { overflow-wrap: anywhere; }
+@media (max-width: 760px) { .rep-grid .rep-col-num { width: 110px; } .rep-grid .rep-col-text { width: 180px; } }
