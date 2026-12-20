@@ -967,3 +967,4 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .st3-hc { background: #f3f4f6; color: #4b5563; }
 .pg-labels { display: flex; padding-bottom: 2px; }
 .pg-labels span { flex: 1; text-align: center; font-size: 10.5px; line-height: 1.2; color: var(--text-2); }
+.page-actions-inline { display: flex; flex-wrap: wrap; gap: 8px; }
