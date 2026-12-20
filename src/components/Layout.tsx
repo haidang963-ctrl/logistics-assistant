@@ -88,9 +88,12 @@ function Shell({ children }: { children: ReactNode }) {
         </nav>
         <div className="sidebar-user">
           <div className="org">{org.orgName}</div>
-          <div className="who" title={session?.user.email ?? ''}>{session?.user.email} · {ROLE_LABEL[org.role]}</div>
-          <button onClick={() => setPwOpen(true)} title="Đổi mật khẩu"><Icon name="edit" size={16} /><span>Đổi mật khẩu</span></button>
-          <button onClick={() => supabase.auth.signOut()} title="Đăng xuất"><Icon name="logout" size={16} /><span>Đăng xuất</span></button>
+          <div className="who" title={session?.user.email ?? ''}>{session?.user.email}</div>
+          <div className="role">{ROLE_LABEL[org.role]}</div>
+          <div className="sidebar-actions">
+            <button onClick={() => setPwOpen(true)} title="Đổi mật khẩu"><Icon name="edit" size={16} /><span>Đổi mật khẩu</span></button>
+            <button onClick={() => supabase.auth.signOut()} title="Đăng xuất"><Icon name="logout" size={16} /><span>Đăng xuất</span></button>
+          </div>
         </div>
       </aside>
 
