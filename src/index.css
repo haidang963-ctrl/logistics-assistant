@@ -1022,3 +1022,10 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
     padding: 8px 0; margin-top: var(--sp-3); border-top: 1px solid var(--line); z-index: 5; }
   .bd-bar .btn { flex: 1; min-height: 44px; }
 }
+/* Dang 20/12: nút Xuất Excel nội bộ nhỏ cạnh chữ Booking trên điện thoại */
+@media (max-width: 760px) {
+  .bk-page .page-header { flex-wrap: nowrap; align-items: center; }
+  .bk-page .page-header .page-actions { width: auto; display: flex !important; }
+  .bk-page .page-header .page-actions > * { flex: none; }
+  .bk-page .m-xls { display: inline-flex !important; align-items: center; gap: 4px; height: 34px; }
+}
