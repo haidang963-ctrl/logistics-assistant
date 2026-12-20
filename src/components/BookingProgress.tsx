@@ -13,8 +13,11 @@ import { fmtDate, fmtDateTime, vnToday } from '../lib/time'
 export type ProgressMap = Map<string, Timeline[]>
 
 /** Loads vehicles / containers and Brotex trips of the listed bookings and builds one timeline per live vehicle. */
-export async function loadProgress(orgId: string, bookingIds: string[]): Promise<ProgressMap> {
+export interface ProgBooking { id: string; unit_count: number; transport_at: string | null }
+
+export async function loadProgress(orgId: string, bookings: ProgBooking[]): Promise<ProgressMap> {
   const map: ProgressMap = new Map()
+  const bookingIds = bookings.map((b) => b.id)
   if (!bookingIds.length) return map
   const units: (TlUnit & { booking_id: string })[] = []
   for (let i = 0; i < bookingIds.length; i += 100) {
@@ -34,15 +37,24 @@ export async function loadProgress(orgId: string, bookingIds: string[]): Promise
     list.push(unitTimeline(u, conts.get(u.id), trips, today))
     map.set(u.booking_id, list)
   }
+  // Booking chưa có dòng xe / cont nào (vd 1 × Xe tải 2T chưa nhập xe): vẫn hiện "Xe 1/1 · Chưa điều xe"
+  for (const b of bookings) {
+    if (map.has(b.id) || units.some((u) => u.booking_id === b.id)) continue
+    map.set(b.id, Array.from({ length: Math.max(1, b.unit_count || 1) }, (_, i) => unitTimeline({
+      id: `${b.id}-v${i + 1}`, seq: i + 1, status: 'New', truck_plate: null, driver_name: null, driver_phone: null,
+      container_no: null, pickup_at: b.transport_at, delivery_at: null,
+    }, undefined, [], today)))
+  }
   return map
 }
 
-export function useProgress(orgId: string, bookingIds: string[]): ProgressMap {
+export function useProgress(orgId: string, bookings: ProgBooking[]): ProgressMap {
   const [map, setMap] = useState<ProgressMap>(new Map())
-  const key = bookingIds.join(',')
+  const key = bookings.map((b) => `${b.id}|${b.unit_count}|${b.transport_at ?? ''}`).join(',')
   useEffect(() => {
     let live = true
-    loadProgress(orgId, key ? key.split(',') : []).then((m) => { if (live) setMap(m) }).catch(() => { if (live) setMap(new Map()) })
+    const list = key ? key.split(',').map((k) => { const [id, n, t] = k.split('|'); return { id, unit_count: Number(n), transport_at: t || null } }) : []
+    loadProgress(orgId, list).then((m) => { if (live) setMap(m) }).catch(() => { if (live) setMap(new Map()) })
     return () => { live = false }
   }, [orgId, key])
   return map
@@ -91,15 +103,13 @@ const dm = (iso: string | null) => (iso ? fmtDate(iso).slice(0, 5) : '—')
 export function ProgressDetail({ bookingId, list, canEdit }: { bookingId: string; list: Timeline[]; canEdit: boolean }) {
   const [pick, setPick] = useState<{ t: Timeline; i: number } | null>(null)
   if (!list.length) return <p className="muted small">Booking chưa có xe / cont.</p>
-  const slowest = list.reduce((a, b) => (b.step < a.step ? b : a))
   const late = list.filter((t) => t.tone === 'late').length
+  const unitWord = list[0].brotex ? 'cont' : 'xe'
   return (
     <div className="pg-detail" data-testid="progress-detail">
-      <div className="pg-head"><b>Tiến độ chung</b>
-        <span className={late ? 'pg-late' : 'muted small'}>{late ? `${late} ${list[0].brotex ? 'cont' : 'xe'} trễ` : 'theo cont chậm nhất'}</span></div>
-      <Dots t={slowest} labels />
-      <div className="pg-head" style={{ marginTop: 10 }}><b>Từng {list[0].brotex ? 'cont' : 'xe'}</b>
-        <span className="muted small">bấm vòng tròn để xem / cập nhật</span></div>
+      <div className="pg-head"><b>Tiến độ từng {unitWord}</b>
+        <span className={late ? 'pg-late' : 'muted small'}>{late ? `${late} ${unitWord} trễ` : 'bấm vòng tròn để xem / cập nhật'}</span></div>
+      <div className="pg-labels" aria-hidden="true">{list[0].steps.map((s) => <span key={s}>{s}</span>)}</div>
       {list.map((t, n) => (
         <div key={t.unit.id} className="pg-unit" data-testid="pg-unit">
           <div className="pg-head"><b>{n + 1} · {contName(t)}</b><span className={TONE[t.tone]}>{t.label}</span></div>
