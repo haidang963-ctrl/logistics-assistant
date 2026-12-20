@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { brotexBy, isLate, moneyBy, onTimeBy, periodKey, periodLabel, volumeBy, type RUnit } from './reports'
+import { brotexBy, isLate, moneyBy, onTimeByKind, periodKey, periodLabel, volumeBy, type RUnit } from './reports'
 
 const u = (id: string, b: string, day: string, extra: Partial<RUnit> = {}): RUnit => ({
   id, bookingId: b, bookingCode: b, day, customer: 'K1', supplier: 'N1', route: 'A → B', delivered: true, sell: null, buy: null, ...extra })
@@ -36,11 +36,15 @@ describe('report sums', () => {
     const now = Date.parse('2026-12-20T00:00:00Z')
     expect(isLate({ kind: 'cutoff', status: 'done', due: '2026-12-10T03:00:00Z', completedAt: '2026-12-10T04:00:00Z' }, now)).toBe(true)
     expect(isLate({ kind: 'cutoff', status: 'done', due: '2026-12-10T03:00:00Z', completedAt: '2026-12-10T02:00:00Z' }, now)).toBe(false)
-    const r = onTimeBy([
+    const r = onTimeByKind([
       { kind: 'cutoff', status: 'open', due: '2026-12-10T03:00:00Z', completedAt: null },
+      { kind: 'cutoff', status: 'done', due: '2026-12-11T03:00:00Z', completedAt: '2026-12-11T02:00:00Z' },
+      { kind: 'cutoff', status: 'done', due: '2026-12-12T03:00:00Z', completedAt: '2026-12-12T01:00:00Z' },
       { kind: 'book_truck', status: 'open', due: '2026-12-25T03:00:00Z', completedAt: null },
       { kind: 'cutoff', status: 'cancelled', due: '2026-12-10T03:00:00Z', completedAt: null },
-    ], 'month', now)
-    expect(r).toEqual([{ key: '2026-12', label: '12/2026', total: 2, late: 1, cutoffTotal: 1, cutoffLate: 1 }])
+    ], now)
+    expect(r.map((x) => [x.label, x.total, x.late, x.onTimePct])).toEqual([
+      ['Đặt xe', 1, 0, 100], ['Giao hàng trước cut-off', 3, 1, 67], ['Tổng cộng', 4, 1, 75]])
+    expect(onTimeByKind([], now)).toEqual([])
   })
 })

@@ -6,7 +6,7 @@ import { useToast } from '../components/toast'
 import { ErrorBox, Loading, PageHeader, Segmented } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import {
-  PERIOD_LABEL, brotexBy, exportReportExcel, loadBrotexConts, loadReportReminders, loadReportUnits, moneyBy, onTimeBy, periodKey,
+  PERIOD_LABEL, brotexBy, exportReportExcel, loadBrotexConts, loadReportReminders, loadReportUnits, moneyBy, onTimeByKind, periodKey,
   periodLabel, volumeBy, type BrotexCont, type Period, type RRem, type RUnit,
 } from '../lib/reports'
 import { errorText } from '../lib/supabase'
@@ -67,8 +67,8 @@ export default function Reports() {
       return [{ name: 'Brotex', header: [PERIOD_LABEL[period], 'Số cont', 'Neo TB (ngày)', 'Neo lâu nhất (ngày)', 'Cont neo lâu nhất'],
         rows: brotexBy(data.conts, period).map((r) => [r.label, r.conts, r.avgDays, r.maxDays, r.longest]) }]
     }
-    return [{ name: 'Đúng hạn', header: [PERIOD_LABEL[period], 'Nhắc việc', 'Quá hạn / trễ', 'Cut-off', 'Cut-off trễ'],
-      rows: onTimeBy(data.rems, period).map((r) => [r.label, r.total, r.late, r.cutoffTotal, r.cutoffLate]) }]
+    return [{ name: 'Đúng hạn theo loại nhắc việc', header: ['Loại nhắc việc', 'Tổng', 'Trễ', 'Đúng hạn (%)'],
+      rows: onTimeByKind(data.rems).map((r) => [r.label, r.total, r.late, r.onTimePct]) }]
   }, [data, tab, period])
 
   const tabs: { value: Tab; label: string }[] = [
@@ -102,7 +102,7 @@ export default function Reports() {
             <button className="chip" onClick={() => { const p = addMonths(`${today.slice(0, 7)}-01`, -1); quick(p, lastDay(p)) }}>Tháng trước</button>
             <button className="chip" onClick={() => quick(`${today.slice(0, 4)}-01-01`, today)}>Năm nay</button>
           </div>
-          <Segmented options={(['day', 'week', 'month'] as Period[]).map((p) => ({ value: p, label: PERIOD_LABEL[p] }))} value={period} onChange={setPeriod} />
+          {tab !== 'ontime' && <Segmented options={(['day', 'week', 'month'] as Period[]).map((p) => ({ value: p, label: PERIOD_LABEL[p] }))} value={period} onChange={setPeriod} />}
         </div>
         <div className="r-tabs" role="tablist">
           {tabs.map((t) => <button key={t.value} role="tab" aria-selected={tab === t.value} className={tab === t.value ? 'active' : ''} onClick={() => setTab(t.value)}>{t.label}</button>)}
@@ -129,12 +129,13 @@ export default function Reports() {
                   {/* Same column widths in every table of a tab: label column takes the rest, number columns fixed */}
                   <colgroup>{t.header.map((h, i) => <col key={h} className={i === 0 ? 'rep-col-label' : numCol(t, i) ? 'rep-col-num' : 'rep-col-text'} />)}</colgroup>
                   <thead><tr>{t.header.map((h, i) => <th key={h} className={i && numCol(t, i) ? 'num' : ''}>{h}</th>)}</tr></thead>
-                  <tbody>{t.rows.map((r, j) => <tr key={j}>{r.map((c, i) => <td key={i} className={i && numCol(t, i) ? 'num' : ''}>{typeof c === 'number' ? fmtN(c) : c}</td>)}</tr>)}</tbody>
+                  <tbody>{t.rows.map((r, j) => <tr key={j} className={r[0] === 'Tổng cộng' ? 'rep-total' : ''}>{r.map((c, i) => <td key={i} className={i && numCol(t, i) ? 'num' : ''}>{typeof c === 'number' ? fmtN(c) : c}</td>)}</tr>)}</tbody>
                 </table>
               </div>
             )}
           </div>
         ))}
+        {data && tab === 'ontime' && <p className="muted small rep-note">Trễ = hoàn thành sau Deadline, hoặc chưa hoàn thành mà đã quá Deadline. Không tính việc đã huỷ. Theo Deadline trong khoảng ngày đã chọn.</p>}
         {data && tab === 'money' && <p className="muted small rep-note">Chỉ tính xe có đủ giá bán và giá mua. Brotex: giá mua là tổng các lần điều xe.</p>}
       </div>
     </section>

@@ -810,3 +810,4 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .rep-grid .rep-col-text { width: 240px; }
 .rep-grid td:first-child { overflow-wrap: anywhere; }
 @media (max-width: 760px) { .rep-grid .rep-col-num { width: 110px; } .rep-grid .rep-col-text { width: 180px; } }
+.rep-grid tr.rep-total td { font-weight: 700; background: #eef2f6; }

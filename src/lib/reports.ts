@@ -5,6 +5,8 @@ import { canSeeBuyPrice } from './rates'
 import { supabase } from './supabase'
 import { addDays, splitVn, vnDayStart } from './time'
 import { weekStart } from './calendar'
+import { KINDS, KIND_LABEL, MAIN_KINDS } from './reminders'
+import type { ReminderKind } from './database.types'
 
 export type Period = 'day' | 'week' | 'month'
 export const PERIOD_LABEL: Record<Period, string> = { day: 'Ngày', week: 'Tuần', month: 'Tháng' }
@@ -72,24 +74,28 @@ export function brotexBy(conts: BrotexCont[], p: Period): BrotexRow[] {
 }
 
 export interface RRem { kind: string; status: string; due: string; completedAt: string | null }
-export interface OnTimeRow { key: string; label: string; total: number; late: number; cutoffTotal: number; cutoffLate: number }
+export interface OnTimeRow { kind: string; label: string; total: number; late: number; onTimePct: number }
 /** Late = completed after the Deadline, or still open after it. Cancelled reminders are left out. */
 export function isLate(r: RRem, now = Date.now()): boolean {
   if (r.status === 'done') return !!r.completedAt && Date.parse(r.completedAt) > Date.parse(r.due)
   return r.status === 'open' && Date.parse(r.due) < now
 }
-export function onTimeBy(rems: RRem[], p: Period, now = Date.now()): OnTimeRow[] {
-  const m = new Map<string, OnTimeRow>()
+const pct = (total: number, late: number) => (total ? Math.round(((total - late) / total) * 100) : 0)
+/** One row per reminder type (full name, main types first) + "Tổng cộng" last */
+export function onTimeByKind(rems: RRem[], now = Date.now()): OnTimeRow[] {
+  const m = new Map<string, { total: number; late: number }>()
   for (const r of rems) {
     if (r.status === 'cancelled') continue
-    const key = periodKey(p, splitVn(r.due).date)
-    const x = m.get(key) ?? { key, label: periodLabel(p, key), total: 0, late: 0, cutoffTotal: 0, cutoffLate: 0 }
-    const late = isLate(r, now)
-    x.total++; if (late) x.late++
-    if (r.kind === 'cutoff') { x.cutoffTotal++; if (late) x.cutoffLate++ }
-    m.set(key, x)
+    const x = m.get(r.kind) ?? { total: 0, late: 0 }
+    x.total++
+    if (isLate(r, now)) x.late++
+    m.set(r.kind, x)
   }
-  return [...m.values()].sort((a, b) => a.key.localeCompare(b.key))
+  const order = [...MAIN_KINDS, ...KINDS.filter((k) => !MAIN_KINDS.includes(k))] as string[]
+  const rows = [...m].sort((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
+    .map(([kind, x]) => ({ kind, label: KIND_LABEL[kind as ReminderKind] ?? kind, total: x.total, late: x.late, onTimePct: pct(x.total, x.late) }))
+  const total = rows.reduce((s, r) => s + r.total, 0), late = rows.reduce((s, r) => s + r.late, 0)
+  return rows.length ? [...rows, { kind: 'all', label: 'Tổng cộng', total, late, onTimePct: pct(total, late) }] : []
 }
 
 // ---------- Data access ---------------------------------------------------------
