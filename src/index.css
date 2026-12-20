@@ -850,3 +850,22 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .ov-grid { grid-template-columns: minmax(0, 1fr); }
   .ov-grid > .card.only-desktop { display: none !important; }
 }
+/* U1 sửa theo ảnh Dang 20/12: Booking cần theo dõi = tóm tắt từng cont + thanh tiến độ + còn / trễ ngày */
+.ov-watch li { border-bottom: 1px solid var(--line); }
+.ov-watch li:last-child { border-bottom: 0; }
+.ov-watch-row { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.6fr) 140px; gap: 12px; align-items: center;
+  padding: 10px var(--sp-4); color: var(--text); text-decoration: none; }
+.ov-watch-row:hover { background: var(--blue-50); }
+.ov-watch-row > span:first-child { display: flex; flex-direction: column; min-width: 0; }
+.ov-watch-row .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-sum { font-size: var(--fs-sm); }
+.ov-mini { display: flex; gap: 2px; }
+.ov-mini i { flex: 1; height: 6px; border-radius: 3px; background: var(--line); }
+.ov-mini i.on { background: #15803d; }
+.ov-tone { display: block; margin-top: 3px; font-size: var(--fs-xs); font-weight: 700; }
+.ov-tone.late { color: var(--error); }
+.ov-tone.soon { color: #c2410c; }
+.ov-tone.ok { color: #c2410c; font-weight: 600; }
+.ov-tone.done { color: #15803d; }
+.ov-today .kind-tag { background: #fff7ed; color: #b45309; font-weight: 600; }
+.ov-today .is-overdue .kind-tag { background: var(--error-bg); color: var(--error); }
