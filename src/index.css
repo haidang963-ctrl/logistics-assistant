@@ -915,3 +915,24 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .pg-sheet { display: flex; flex-direction: column; gap: 10px; }
 .pg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 @media (max-width: 760px) { .pg-actions .btn { flex: 1 1 100%; min-height: 48px; } }
+
+/* =========================================================================
+   U3 – New Booking gọn (bản 4)
+   ========================================================================= */
+.qb { max-width: 720px; }
+.qb-body { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
+.qb-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.qb-step { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.qb-step .btn { width: 48px; height: 44px; font-size: 20px; color: var(--blue); }
+.qb-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.15fr); gap: 6px 8px; align-items: start;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+.qb-n { align-self: center; text-align: center; }
+.qb-row input { width: 100%; }
+.qb-drv { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.qb-sub { font-size: var(--fs-xs); color: var(--text-2); padding-left: 2px; }
+.qb-own { grid-column: 2 / 4; display: flex; justify-content: space-between; align-items: center; }
+.qb-own .link-btn { font-size: var(--fs-sm); font-weight: 600; text-decoration: none; min-height: 32px; }
+.qb-dates { grid-column: 2 / 4; display: flex; flex-direction: column; gap: 6px; background: var(--blue-50); border-radius: 8px; padding: 6px; }
+.qb-more { color: var(--blue); font-weight: 600; text-decoration: none; display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
+.qb-save { position: sticky; bottom: 0; background: var(--bg, #f5f7fa); padding: 10px 0; margin-top: 8px; }
+@media (max-width: 760px) { .qb-save { bottom: calc(64px + env(safe-area-inset-bottom)); } }

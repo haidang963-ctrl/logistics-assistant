@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
 import Layout from './components/Layout'
 import { Loading } from './components/ui'
 import { useAuth } from './lib/auth'
@@ -17,6 +17,13 @@ import Reports from './pages/Reports'
 import Admin from './pages/Admin'
 import QuotePrint from './pages/QuotePrint'
 import { AuthLinkPassword } from './components/PasswordDialog'
+import QuickBooking from './pages/QuickBooking'
+
+/** U3: New Booking = form ngắn; ?full=1 = form đầy đủ như trước */
+function NewBooking() {
+  const [p] = useSearchParams()
+  return p.get('full') ? <BookingForm /> : <QuickBooking />
+}
 
 export default function App() {
   const { session, org, loading, error } = useAuth()
@@ -57,7 +64,7 @@ function AppShell() {
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/bookings" element={<BookingList />} />
-        <Route path="/bookings/new" element={<BookingForm />} />
+        <Route path="/bookings/new" element={<NewBooking />} />
         <Route path="/bookings/:id" element={<BookingDetail />} />
         <Route path="/bookings/:id/edit" element={<BookingForm />} />
         <Route path="/dispatch" element={<Dispatch />} />
