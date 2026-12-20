@@ -1033,3 +1033,8 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .pg-form label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); font-weight: 600; }
 .pg-form input { min-height: 44px; font-size: 16px; }
 .pg-form-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+/* iPhone: chạm biểu tượng lịch mở lịch của máy (input date thật, trong suốt, phủ lên biểu tượng) */
+@media (pointer: coarse) {
+  .dt-native { width: 38px; height: 36px; right: 0; top: 50%; bottom: auto; transform: translateY(-50%); pointer-events: auto; z-index: 2;
+    font-size: 16px; -webkit-appearance: none; appearance: none; background: transparent; color: transparent; cursor: pointer; }
+}
