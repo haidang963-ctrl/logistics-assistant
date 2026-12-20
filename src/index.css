@@ -1029,3 +1029,7 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .bk-page .page-header .page-actions > * { flex: none; }
   .bk-page .m-xls { display: inline-flex !important; align-items: center; gap: 4px; height: 34px; }
 }
+.pg-form { display: flex; flex-direction: column; gap: 10px; }
+.pg-form label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); font-weight: 600; }
+.pg-form input { min-height: 44px; font-size: 16px; }
+.pg-form-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }

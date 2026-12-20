@@ -1,16 +1,24 @@
 // U2 (trang tổng duyệt bản 3, Dang chốt 20/12): tóm tắt từng cont + "Xem chi tiết tiến độ" (ẩn sẵn) với hàng vòng
 // ngang cho từng cont, thanh ngày đóng / hôm nay / ngày giao, bấm vòng mở bảng nhỏ dẫn tới form đang có.
 // Chỉ đọc dữ liệu sẵn có; mọi thay đổi vẫn làm ở trang chi tiết / sửa booking như trước.
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from './Icon'
 import { Dialog } from './ui'
-import { loadBrotexForBookings } from '../lib/brotex'
+import { addTrip, loadBrotexForBookings, replaceTrip } from '../lib/brotex'
+import { updateUnit, type BookingUnit } from '../lib/bookings'
+import { blankDriver, findDriver, loadDrivers, saveDriver, type Driver } from '../lib/drivers'
+import { useOrg } from '../lib/auth'
+import { errorText } from '../lib/supabase'
+import { DateTimeInput } from './DateTimeInputs'
+import { useToast } from './toast'
 import { unitTimeline, type Timeline, type TlCont, type TlTrip, type TlUnit } from '../lib/progress'
 import { supabase } from '../lib/supabase'
 import { fmtDate, fmtDateTime, vnToday } from '../lib/time'
 
 export type ProgressMap = Map<string, Timeline[]>
+/** Sent after a dispatch saved from a step sheet: lists reload their progress */
+const RELOAD = 'la-progress-reload'
 
 /** Loads vehicles / containers and Brotex trips of the listed bookings and builds one timeline per live vehicle. */
 export interface ProgBooking { id: string; unit_count: number; transport_at: string | null }
@@ -22,7 +30,7 @@ export async function loadProgress(orgId: string, bookings: ProgBooking[]): Prom
   const units: (TlUnit & { booking_id: string })[] = []
   for (let i = 0; i < bookingIds.length; i += 100) {
     const { data, error } = await supabase.from('booking_units')
-      .select('id, booking_id, seq, status, truck_plate, driver_name, driver_phone, container_no, pickup_at, delivery_at, inspection')
+      .select('id, booking_id, version, seq, status, truck_plate, driver_name, driver_phone, container_no, pickup_at, delivery_at, inspection')
       .eq('org_id', orgId).in('booking_id', bookingIds.slice(i, i + 100)).order('seq').limit(5000)
     if (error) throw error
     units.push(...((data ?? []) as unknown as (TlUnit & { booking_id: string })[]))
@@ -50,13 +58,19 @@ export async function loadProgress(orgId: string, bookings: ProgBooking[]): Prom
 
 export function useProgress(orgId: string, bookings: ProgBooking[]): ProgressMap {
   const [map, setMap] = useState<ProgressMap>(new Map())
+  const [tick, setTick] = useState(0)
+  useEffect(() => {
+    const on = () => setTick((n) => n + 1)
+    window.addEventListener(RELOAD, on)
+    return () => window.removeEventListener(RELOAD, on)
+  }, [])
   const key = bookings.map((b) => `${b.id}|${b.unit_count}|${b.transport_at ?? ''}`).join(',')
   useEffect(() => {
     let live = true
     const list = key ? key.split(',').map((k) => { const [id, n, t] = k.split('|'); return { id, unit_count: Number(n), transport_at: t || null } }) : []
     loadProgress(orgId, list).then((m) => { if (live) setMap(m) }).catch(() => { if (live) setMap(new Map()) })
     return () => { live = false }
-  }, [orgId, key])
+  }, [orgId, key, tick])
   return map
 }
 
@@ -139,6 +153,7 @@ function StepSheet({ bookingId, t, i, canEdit, onClose }: { bookingId: string; t
   const phone = trip?.driver_phone ?? t.unit.driver_phone
   const plate = trip?.truck_plate ?? t.unit.truck_plate
   const when = deliverStep ? t.delAt : t.packAt
+  const [form, setForm] = useState(false)
   return (
     <Dialog title={`${contName(t)} · ${s}`} onClose={onClose}>
       <div className="pg-sheet">
@@ -148,12 +163,14 @@ function StepSheet({ bookingId, t, i, canEdit, onClose }: { bookingId: string; t
           {trip?.supplier_name && <><br />Nhà vận tải: {trip.supplier_name}</>}
           {when && <><br />{deliverStep ? 'Giao' : 'Đóng hàng'}: {fmtDateTime(when)}</>}
         </p>
+        {form ? <DispatchForm t={t} deliverStep={deliverStep} trip={trip} onDone={onClose} onCancel={() => setForm(false)} /> : (
         <div className="pg-actions">
-          {canEdit && <Link className="btn btn-primary" to={`/bookings/${bookingId}`}><Icon name="truck" size={16} /> {driver ? 'Đổi tài xế / cập nhật' : 'Điều xe'}</Link>}
+          {canEdit && <button type="button" className="btn btn-primary" onClick={() => setForm(true)} data-testid="pg-dispatch">
+            <Icon name="truck" size={16} /> {driver ? 'Đổi tài xế / xe' : 'Điều xe'}</button>}
           {phone && <a className="btn" href={`tel:${phone.replace(/[^\d+]/g, '')}`}><Icon name="phone" size={16} /> Gọi {phone}</a>}
+          {canEdit && <Link className="btn" to={`/bookings/${bookingId}`}>Mở chi tiết</Link>}
           {canEdit && <Link className="btn" to={`/bookings/${bookingId}/edit`}><Icon name="edit" size={16} /> Sửa booking</Link>}
-        </div>
-        <p className="muted small" style={{ margin: 0 }}>Các nút mở trang chi tiết / sửa booking đang có; đổi giai đoạn, điều xe, thay xe làm ở đó như trước.</p>
+        </div>)}
       </div>
     </Dialog>
   )
@@ -170,5 +187,70 @@ export function ProgressCell({ list }: { list: Timeline[] | undefined }) {
       <span className="ov-mini">{slowest.steps.map((s, i) => <i key={s} className={i < slowest.step ? 'on' : ''} />)}</span>
       <span className={TONE[worst.tone]}>{late > 1 ? `${late} cont trễ` : worst.tone === 'late' ? worst.label : slowest.text}</span>
     </span>
+  )
+}
+
+/** Điều xe ngay trong bảng nhỏ (Dang duyệt 20/12): Brotex = lần điều xe đóng / giao (add_trip / replace_trip),
+ *  xe thường = tài xế, SĐT, biển số của xe. Cùng các thao tác đang có, không đổi database. */
+function DispatchForm({ t, deliverStep, trip, onDone, onCancel }: { t: Timeline; deliverStep: boolean; trip?: TlTrip; onDone: () => void; onCancel: () => void }) {
+  const org = useOrg()
+  const toast = useToast()
+  const list = useId()
+  const [drivers, setDrivers] = useState<Driver[]>([])
+  const [name, setName] = useState(trip?.driver_name ?? t.unit.driver_name ?? '')
+  const [phone, setPhone] = useState(trip?.driver_phone ?? t.unit.driver_phone ?? '')
+  const [plate, setPlate] = useState(trip?.truck_plate ?? t.unit.truck_plate ?? '')
+  const [supplier, setSupplier] = useState(trip?.supplier_name ?? '')
+  const [at, setAt] = useState<string | null>((deliverStep ? t.delAt : t.packAt) ?? null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => { loadDrivers(org.orgId).then(setDrivers).catch(() => setDrivers([])) }, [org.orgId])
+  const virtual = t.unit.version === undefined
+  function pick(v: string) {
+    setName(v)
+    const d = findDriver(drivers, v)
+    if (d) { setPhone(d.phone ?? ''); setPlate(d.truck_plate ?? ''); if (d.supplier_name && !supplier) setSupplier(d.supplier_name) }
+  }
+  async function save() {
+    if (!name.trim()) return setError('Cần nhập tài xế.')
+    setBusy(true); setError('')
+    try {
+      // Tài xế mới: lưu vào danh sách tài xế cho lần sau
+      if (!findDriver(drivers, name)) await saveDriver(org.orgId, { ...blankDriver(), name: name.trim(), phone, truck_plate: plate, supplier_name: supplier })
+      if (t.brotex) {
+        const d = { purpose: (deliverStep ? 'deliver' : 'pack') as 'pack' | 'deliver', trip_at: at, supplier_name: supplier, driver_name: name, driver_phone: phone, truck_plate: plate, notes: '' }
+        if (trip?.id && trip.version !== undefined) await replaceTrip({ id: trip.id, version: trip.version }, d)
+        else await addTrip(t.unit.id, d)
+      } else {
+        const early = ['New', 'Pending', 'Confirmed'].includes(t.unit.status)
+        await updateUnit({ id: t.unit.id, version: t.unit.version } as BookingUnit, {
+          driver_name: name.trim(), driver_phone: phone.trim() || null, truck_plate: plate.trim().toUpperCase() || null,
+          ...(at ? (deliverStep ? { delivery_at: at } : { pickup_at: at }) : {}),
+          ...(early ? { status: 'Dispatched' as const } : {}),
+        })
+      }
+      toast('Đã lưu điều xe.')
+      window.dispatchEvent(new Event(RELOAD))
+      onDone()
+    } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
+  }
+  if (virtual) return <p className="muted" style={{ margin: 0 }}>Booking chưa có dòng xe / cont nào. Bấm "Sửa booking" để thêm xe trước.</p>
+  return (
+    <div className="pg-form" data-testid="pg-dispatch-form">
+      <label>Tài xế (chọn từ danh sách, tự điền SĐT và biển số)
+        <input list={list} value={name} onChange={(e) => pick(e.target.value)} autoComplete="off" /></label>
+      <datalist id={list}>{drivers.filter((d) => d.active).map((d) => <option key={d.id} value={d.name} />)}</datalist>
+      <div className="pg-form-2">
+        <label>SĐT<input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
+        <label>Biển số<input value={plate} onChange={(e) => setPlate(e.target.value)} /></label>
+      </div>
+      {t.brotex && <label>Nhà vận tải<input value={supplier} onChange={(e) => setSupplier(e.target.value)} /></label>}
+      <label>{deliverStep ? 'Giờ giao' : 'Giờ đóng hàng / lấy hàng'}<DateTimeInput label="Giờ điều xe" value={at} onChange={setAt} /></label>
+      {error && <p className="danger-text small" style={{ margin: 0 }}>{error}</p>}
+      <div className="pg-actions">
+        <button type="button" className="btn" onClick={onCancel} disabled={busy}>Huỷ</button>
+        <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu điều xe'}</button>
+      </div>
+    </div>
   )
 }

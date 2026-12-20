@@ -83,6 +83,7 @@ export function bookingProgress(transportAt: string | null, units: ProgUnit[], c
 // U2: tiến độ từng cont / xe có ngày (Current Booking → "Xem chi tiết tiến độ")
 // ---------------------------------------------------------------------------
 export interface TlUnit extends ProgUnit {
+  version?: number
   seq: number
   container_no: string | null
   driver_phone: string | null
@@ -91,7 +92,7 @@ export interface TlUnit extends ProgUnit {
   inspection?: boolean
 }
 export interface TlCont { unit_id: string; stage: BrotexContainerRow['stage']; packed_at: string | null; delivered_at: string | null; anchor_days: number | null }
-export interface TlTrip { unit_id: string; purpose: 'pack' | 'deliver'; trip_at: string; driver_name: string | null; driver_phone: string | null; truck_plate: string | null; supplier_name: string | null }
+export interface TlTrip { id?: string; version?: number; unit_id: string; purpose: 'pack' | 'deliver'; trip_at: string; driver_name: string | null; driver_phone: string | null; truck_plate: string | null; supplier_name: string | null }
 
 export interface Timeline {
   unit: TlUnit
