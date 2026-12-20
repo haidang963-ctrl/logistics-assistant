@@ -869,3 +869,49 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .ov-tone.done { color: #15803d; }
 .ov-today .kind-tag { background: #fff7ed; color: #b45309; font-weight: 600; }
 .ov-today .is-overdue .kind-tag { background: var(--error-bg); color: var(--error); }
+
+/* =========================================================================
+   U2 – Current Booking: tóm tắt từng cont, "Xem chi tiết tiến độ"
+   ========================================================================= */
+.pg-late { color: var(--error); font-weight: 700; }
+.pg-soon { color: #c2410c; font-weight: 700; }
+.pg-ok { color: #c2410c; font-weight: 600; }
+.pg-done { color: #15803d; font-weight: 700; }
+.pg-lines { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+.pg-line { display: flex; justify-content: space-between; gap: 8px; }
+.pg-line > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-line > b { flex: none; font-size: var(--fs-sm); }
+.pg-insp { color: #9a3412; font-weight: 600; }
+.pg-card .pg-toggle { display: flex; width: 100%; justify-content: space-between; align-items: center; min-height: 44px; padding: 0 var(--sp-4);
+  border: 0; border-top: 1px dashed var(--line); background: none; color: var(--blue); font: inherit; font-weight: 600; cursor: pointer; }
+.pg-card .pg-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.pg-wrap { padding: 4px var(--sp-4) var(--sp-4); }
+.pg-row > td { background: var(--blue-50); padding: 12px 16px !important; }
+.pg-row .pg-detail { max-width: 760px; }
+.pg-detail { display: flex; flex-direction: column; gap: 4px; }
+.pg-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: var(--fs-sm); }
+.pg-unit { padding: 8px 0; border-top: 1px dashed var(--line); display: flex; flex-direction: column; gap: 6px; }
+.pg-dots { display: flex; align-items: flex-start; }
+.pg-dot { flex: 1; position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; border: 0; background: none;
+  padding: 0; min-height: 28px; font: inherit; cursor: pointer; color: var(--text-3); }
+.pg-dot:disabled { cursor: default; }
+.pg-dot:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+.pg-dot + .pg-dot::before { content: ''; position: absolute; top: 9px; right: 50%; width: 100%; height: 2px; background: var(--line); }
+.pg-dot.done + .pg-dot::before, .pg-dot.done + .pg-dot.now::before { background: #15803d; }
+.pg-c { position: relative; z-index: 1; width: 20px; height: 20px; border-radius: 50%; border: 2px solid #d1d5db; background: var(--surface); box-sizing: border-box; }
+.pg-dot.done .pg-c { background: #15803d; border-color: #15803d; }
+.pg-dot.now .pg-c { border-color: #ea580c; box-shadow: 0 0 0 3px #ffedd5; }
+.pg-dot.now.late .pg-c { border-color: var(--error); box-shadow: 0 0 0 3px var(--error-bg); }
+.pg-l { font-size: 11px; line-height: 1.2; text-align: center; }
+.pg-dot.done .pg-l { color: var(--text); }
+.pg-dot.now .pg-l { color: #ea580c; font-weight: 700; }
+.pg-bar { display: flex; flex-direction: column; gap: 2px; }
+.pg-track { position: relative; height: 4px; border-radius: 2px; background: var(--line); margin-top: 6px; }
+.pg-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: currentColor; }
+.pg-today { position: absolute; top: -6px; width: 2px; height: 16px; background: var(--text); }
+.pg-dates { position: relative; display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-2); min-height: 16px; }
+.pg-dates b { position: absolute; transform: translateX(-50%); color: var(--text); white-space: nowrap; }
+.pg-cell { display: flex; flex-direction: column; gap: 3px; font-size: var(--fs-xs); min-width: 120px; }
+.pg-sheet { display: flex; flex-direction: column; gap: 10px; }
+.pg-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 760px) { .pg-actions .btn { flex: 1 1 100%; min-height: 48px; } }

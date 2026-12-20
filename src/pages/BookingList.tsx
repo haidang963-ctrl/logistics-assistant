@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import StatusBadge from '../components/StatusBadge'
@@ -13,6 +13,7 @@ import { errorText } from '../lib/supabase'
 import { fmtDate, fmtDateTime } from '../lib/time'
 import { loadAnchors, orgHasBrotex, type BookingAnchor } from '../lib/brotex'
 import { exportBookingExcel, exportBrotexGateExcel } from '../lib/bookingExcel'
+import { ContLines, ProgressCell, ProgressDetail, useProgress } from '../components/BookingProgress'
 import { loadAllMaster, type MasterLists } from '../lib/master'
 
 export default function BookingList() {
@@ -44,6 +45,9 @@ export default function BookingList() {
   const [xlsBusy, setXlsBusy] = useState(false)
   const [xlsNote, setXlsNote] = useState('')
   const key = params.toString()
+  const prog = useProgress(org.orgId, rows.map((r) => r.id))
+  const [open, setOpen] = useState<Set<string>>(new Set())
+  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   // "Neo nhiều nhất" column and the "Neo" filter only exist for organizations with a Brotex customer
   useEffect(() => {
@@ -221,39 +225,51 @@ export default function BookingList() {
                 <thead>
                   <tr>
                     <th>Mã booking</th><th>Khách hàng</th><th>Tuyến</th><th>Vận chuyển</th>
-                    <th>Xe / Cont</th><th>Nhà vận tải</th>{hasBrx && <th className="brx-col">Neo nhiều nhất</th>}<th>Trạng thái</th>
+                    <th>Xe / Cont</th><th>Tiến độ</th><th>Nhà vận tải</th>{hasBrx && <th className="brx-col">Neo nhiều nhất</th>}<th>Trạng thái</th><th />
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((b) => (
-                    <tr key={b.id} className="clickable" onClick={() => nav(`/bookings/${b.id}`)}>
+                  {rows.map((b) => (<Fragment key={b.id}>
+                    <tr className="clickable" onClick={() => nav(`/bookings/${b.id}`)}>
                       <td className="cell-2"><Link to={`/bookings/${b.id}`} className="id" onClick={(e) => e.stopPropagation()}>{b.booking_code}</Link>
                         <span className="sub">{fmtDate(b.booking_date)} · {TRANSPORT_LABEL[b.transport_type]}</span></td>
                       <td>{b.customer_name}</td>
                       <td>{route(b) || <span className="muted">—</span>}</td>
                       <td className="tight mono">{fmtDateTime(b.transport_at) || <span className="muted">—</span>}</td>
                       <td className="cell-2 tight">{b.unit_count} × {b.vehicle_type || 'xe'}<UnitProgressLine b={b} /></td>
+                      <td><ProgressCell list={prog.get(b.id)} /></td>
                       <td>{b.supplier_name || <span className="muted">—</span>}</td>
                       {hasBrx && <td className="brx-col mono" data-testid="max-anchor">{anchorCell(anchors.get(b.id)) || <span className="muted">—</span>}</td>}
                       <td><StatusBadge status={b.status as BookingStatus} /></td>
+                      <td className="tight"><button type="button" className="btn btn-sm" aria-expanded={open.has(b.id)} data-testid="pg-toggle"
+                        onClick={(e) => { e.stopPropagation(); toggle(b.id) }}>{open.has(b.id) ? 'Ẩn' : 'Chi tiết'}</button></td>
                     </tr>
-                  ))}
+                    {open.has(b.id) && (
+                      <tr className="pg-row"><td colSpan={hasBrx ? 10 : 9}>
+                        <ProgressDetail bookingId={b.id} list={prog.get(b.id) ?? []} canEdit={org.canEdit} /></td></tr>
+                    )}
+                  </Fragment>))}
                 </tbody>
               </table>
             </div>
 
             <ul className="list only-mobile">
               {rows.map((b) => (
-                <li key={b.id}>
+                <li key={b.id} className="pg-card">
                   <Link to={`/bookings/${b.id}`} className="list-item">
                     <div className="li-top"><span className="li-title">{b.booking_code}</span><StatusBadge status={b.status} /></div>
                     <div className="li-line"><Icon name="user" size={14} /><span>{b.customer_name}</span></div>
-                    <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'}</span></div>
+                    <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'} · <b>{b.unit_count} × {b.vehicle_type || 'xe'}</b></span></div>
                     <div className="li-line"><Icon name="clock" size={14} />
-                      <span>{fmtDateTime(b.transport_at) || 'Chưa có giờ'} · {b.unit_count} × {b.vehicle_type || 'xe'}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
-                    <UnitProgressLine b={b} mobile />
+                      <span>{fmtDateTime(b.transport_at) || 'Chưa có giờ'}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
+                    {prog.get(b.id)?.length ? <ContLines list={prog.get(b.id)} /> : <UnitProgressLine b={b} mobile />}
                     {anchorCell(anchors.get(b.id)) && <div className="li-line small" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</div>}
                   </Link>
+                  {(prog.get(b.id)?.length ?? 0) > 0 && (
+                    <button type="button" className="pg-toggle" aria-expanded={open.has(b.id)} data-testid="pg-toggle" onClick={() => toggle(b.id)}>
+                      Xem chi tiết tiến độ <Icon name="chevron" size={16} /></button>
+                  )}
+                  {open.has(b.id) && <div className="pg-wrap"><ProgressDetail bookingId={b.id} list={prog.get(b.id) ?? []} canEdit={org.canEdit} /></div>}
                 </li>
               ))}
             </ul>
