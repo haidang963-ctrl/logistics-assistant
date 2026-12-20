@@ -2,6 +2,28 @@
 
 Cập nhật 20/12/2026 07:45 giờ VN. Repo haidang963-ctrl/logistics-assistant, **nhánh brotex-wip là bản mới nhất** (main dừng ở PR #1, chưa có Phase 3).
 
+## BÀN GIAO CHO PHIÊN PRO (20/12/2026 19:20 VN) – đọc mục này trước
+
+**Trạng thái:** DEV (ref fzpkpozzdpblzjasgrlk) đã chạy migration 0001–0015. Đã nghiệm thu trên DEV: Phase 1, 2A, Brotex, Gói 1+2, Phase 2B, 3 (mục 9–12 chưa thử), 4, 5. Mọi việc dưới đây không đổi database.
+
+**Giao diện Hybrid (mobile + laptop) làm 20/12, đã đẩy lên brotex-wip:**
+- U1 Tổng quan gọn (4 ô có số, Hôm nay cần xử lý ≤ 5 dòng, Booking cần theo dõi, xuất Excel Brotex + Xuất toàn bộ owner); thanh dưới Tổng quan · Booking · Lịch · Báo giá · Thêm.
+- U2 Current Booking: thẻ có sọc màu theo trạng thái (Chưa giao / Đã giao / Huỷ chuyến), mỗi cont một dòng, "Xem chi tiết tiến độ" (vòng ngang từng cont, ngày đóng / hôm nay / giao). Bấm vòng → bảng nhỏ; nút "Điều xe / Đổi tài xế / xe" mở form tại chỗ (tài xế từ danh sách tự điền SĐT, biển số; tài xế mới tự lưu; Brotex add_trip / replace_trip; có ô Số cont).
+- U3 New Booking gọn (QuickBooking.tsx, /bookings/new; ?full=1 = form đầy đủ). Sửa booking cũng dùng form gọn (/bookings/:id/edit; ?full=1 = BookingForm).
+- U4 bảng Booking laptop gọn + "Lọc thêm"; U5 Báo giá 2 phần (?phan=khach).
+- Điện thoại: trang Booking chỉ có ô tìm + nút Lọc (bảng lọc từ dưới lên) + nút nhỏ "Xuất Excel" nội bộ cạnh chữ Booking; bỏ các nút lặp (New Booking, Excel Brotex chỉ ở Tổng quan).
+- Chi tiết booking: thẻ đầu gọn, 4 tab Xe/cont · Nhắc việc · Lịch sử · Khác, mỗi xe 1 dòng xem nhanh + nút gọi; không mở từng xe nữa (sửa qua "Sửa booking"), trừ cont Brotex vẫn mở phần giai đoạn / điều xe (chỗ duy nhất đổi giai đoạn cont).
+- Ô ngày trên iPhone: chạm biểu tượng lịch mở lịch của máy (input date thật phủ lên).
+- File chính: src/pages/Dashboard.tsx, BookingList.tsx, BookingDetail.tsx, QuickBooking.tsx, src/components/BookingProgress.tsx, Status3.tsx, src/lib/progress.ts, Layout.tsx, DateTimeInputs.tsx, cuối src/index.css (các khối U1…U5, R4, "Dang 20/12"). Mô phỏng + trang tổng duyệt: https://claude.ai/artifact/N33XN9PwUgLgCPe8qgC44h (script dựng trang: /mnt/project-files/mock-mobile/ của phiên Duet).
+
+**Chưa thử thật (Dang cần thử):** lưu form điều xe nhanh + đổi số cont (xe thường và cont Brotex), lịch ngày trên iPhone, lưu Sửa booking gọn (các ô không sửa phải giữ nguyên). e2e trình duyệt chưa chạy được; e2e cũ (smoke, brotex 5b, acceptance-2a, reminders) còn kiểm giao diện cũ, cần sửa khi có máy chạy Chromium.
+
+**Còn mở:** cách tính "đã điều xe" của xe thường (hiện cần đủ tài xế + biển số hoặc trạng thái Đã điều xe; Dang chưa chọn có đổi thành chỉ cần tài xế không). Quy tắc Dang: không lặp lại một chức năng ở nhiều chỗ trên điện thoại.
+
+**Bước tiếp: Production** theo docs/PRODUCTION-HUONG-DAN.md, từng bước, mỗi bước chờ Dang đồng ý: (1) PR brotex-wip → main; (2) tạm dừng DEV Supabase; (3) tạo Supabase Production, chạy supabase/production/all_migrations_0001_0015.sql rồi supabase/acceptance/prod_check_all.sql, tạo tài khoản chủ; (4) deploy Cloudflare *.pages.dev, thử Quên mật khẩu + thông báo trên iPhone.
+
+**Cách làm với Dang:** tiếng Việt, ngắn; hướng dẫn cài đặt mỗi tin một bước; câu hỏi không phải lệnh làm; Dang góp ý từng điểm thì gom lại, làm một lần khi Dang nói xong; giữ ~2 USD credit để trò chuyện, hết credit thì đẩy code + ghi bàn giao.
+
 ## Luật bắt buộc (Dang)
 - Trả lời **tiếng Việt**, ngắn, từng bước cụ thể. Ngày giờ DD/MM/YYYY HH:mm giờ VN.
 - Mỗi phase: đề xuất → **chờ Dang duyệt** → code + test → hướng dẫn chạy DEV → Dang thử → phase sau.
