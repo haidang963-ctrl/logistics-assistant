@@ -11,6 +11,8 @@ Cập nhật 20/12/2026 07:45 giờ VN. Repo haidang963-ctrl/logistics-assistant
 - Không nhận / không nhắc lại mật khẩu, khoá trong chat; hướng dẫn luôn ghi `<mật-khẩu>`.
 - Giá mua / lãi / ghi chú nội bộ không bao giờ có trong file gửi khách. Dữ liệu thử ghi "[TEST]".
 
+- Điện thoại (Dang 20/12): không lặp lại chức năng ở nhiều trang; New Booking và nút xuất Excel chỉ ở Tổng quan.
+
 ## Trạng thái
 - DEV đã chạy migration 0001–0013 (19/12 22:46–22:50, verify PASS). Phase 3 nghiệm thu trên DEV 20/12 00:11 (mục 9–12 chưa thử).
 - Code xong (local, test đạt): Phase 1, 2A, Brotex Gói 1+2, Excel Brotex lấy/giao hàng, Phase 3 (3A/3B/3C).
