@@ -1077,3 +1077,7 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .ov .page-header .page-subtitle { white-space: nowrap; font-size: 12px; }
   .ov .ov-export .btn { padding: 0 8px; gap: 4px; min-height: 36px; font-size: 14px; }
 }
+/* Bảng Booking laptop (Dang 21/12): tên khách - khu vực đậm, to, màu xanh; mã booking màu chữ thường */
+.bk-code { color: var(--text); }
+.bk-cust .bk-cust-name { font-weight: 700; font-size: 15.5px; color: var(--blue); text-decoration: none; }
+.bk-cust .bk-cust-name:hover { text-decoration: underline; }
