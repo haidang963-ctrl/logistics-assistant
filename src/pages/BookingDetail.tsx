@@ -221,7 +221,7 @@ export default function BookingDetail() {
 
       {tab === 'units' && <Card title={`Xe / Container (${units.length})`}
         actions={org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn btn-ghost"><Icon name="plus" size={16} /> Thêm / sửa</Link>}>
-        <div className="bd-note"><NoteLine label="Ghi chú booking" value={b.special_instructions} canEdit={org.canEdit} testId="booking-note"
+        <div className="bd-note"><NoteLine label="Ghi chú booking" addLabel="Thêm ghi chú booking" value={b.special_instructions} canEdit={org.canEdit} testId="booking-note"
           placeholder="Yêu cầu đặc biệt, chi phí phát sinh, kinh nghiệm…"
           onSave={async (t) => { await setBookingNote(b, t); toast('Đã lưu ghi chú booking.'); void load() }} /></div>
         {units.length === 0 ? (
@@ -257,7 +257,7 @@ export default function BookingDetail() {
                   // Xe thường (0016): cùng 6 giai đoạn như cont Brotex, 1 dòng tài xế
                   <NormalUnitPanel u={u} canEdit={org.canEdit} onChanged={(msg) => { toast(msg); void load() }} onEdit={() => setEditUnit(u)} />
                 )}
-                {open && <NoteLine label={`Ghi chú ${c ? 'cont' : 'xe'} ${u.seq}`} value={u.notes} canEdit={org.canEdit} testId="unit-note"
+                {open && <NoteLine label={`Ghi chú ${c ? 'cont' : 'xe'} ${u.seq}`} addLabel={`Thêm ghi chú ${c ? 'cont' : 'xe'}`} value={u.notes} canEdit={org.canEdit} testId="unit-note"
                   placeholder="Chi phí phát sinh, kinh nghiệm…"
                   onSave={async (txt) => { await updateUnit(u, { notes: txt.trim() || null }); toast('Đã lưu ghi chú xe.'); void load() }} />}
               </div>

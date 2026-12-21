@@ -1076,23 +1076,28 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .bd-sum .bd-cust { color: var(--blue); }
 .bd-sum .bd-code { font-weight: 600; color: var(--text); display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-/* Ghi chú sửa tại chỗ (Dang 21/12): ghi chú booking đầu tab Xe/cont, ghi chú xe trong thẻ xe */
-.note-line { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 2px 8px; align-items: start;
-  border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 8px 12px; background: #fffdf5; font-size: var(--fs-sm); }
-.note-ic { color: #b45309; padding-top: 1px; display: inline-flex; }
-.note-body { min-width: 0; display: grid; gap: 1px; }
-.note-label { font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); text-transform: uppercase; letter-spacing: .02em; }
-.note-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; color: var(--text); }
-.note-empty { color: var(--text-3, #9ca3af); }
-.note-edit { font-size: var(--fs-sm); font-weight: 600; text-decoration: none; padding: 0 2px; min-height: 24px; }
+/* Ghi chú sửa tại chỗ (Dang 21/12): gọn — 1 khối nhỏ khi có nội dung, 1 nút "+ Thêm ghi chú" khi trống; bấm vào chữ để sửa */
+.note-line { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 8px; align-items: start;
+  border: 1px solid #f3e3b5; border-radius: var(--radius-sm); padding: 7px 10px; background: #fffbeb; font-size: var(--fs-sm); line-height: 1.45; }
+.note-ic { color: #b45309; padding-top: 2px; display: inline-flex; }
+.note-body { min-width: 0; }
+.note-body.can { cursor: text; }
+.note-label { color: #92400e; font-weight: 700; }
+.note-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text); }
+.note-edit { font-size: var(--fs-sm); font-weight: 600; text-decoration: none; padding: 0 2px; }
 .note-line.editing { grid-template-columns: minmax(0, 1fr); gap: 6px; }
-.note-line.editing textarea { width: 100%; resize: vertical; min-height: 72px; font: inherit; }
-.note-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.note-line.editing .note-label { font-size: var(--fs-xs); }
+.note-line.editing textarea { width: 100%; resize: none; min-height: 60px; font: inherit; line-height: 1.45; overflow: hidden; }
+.note-btns { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.note-hint { margin-right: auto; font-size: var(--fs-xs); color: var(--text-3, #9ca3af); }
 .note-err { color: var(--red, #b91c1c); font-size: var(--fs-xs); }
+.note-add { justify-self: start; display: inline-flex; align-items: center; gap: 4px; border: 1px dashed #e5c97a; background: #fffdf5; color: #92400e;
+  border-radius: 999px; padding: 3px 12px; font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; min-height: 28px; }
+.note-add:hover { background: #fffbeb; }
 .bd-note { margin-bottom: var(--sp-3); }
 .bd-l3 { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); font-size: var(--fs-xs); color: #92400e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.bd-unit.open > .note-line { margin: 0 12px 12px; }
-.unit-sheet > .note-line { margin-top: var(--sp-3); }
+.bd-unit.open > .note-line, .bd-unit.open > .note-add { margin: 0 12px 12px; }
+.unit-sheet > .note-line, .unit-sheet > .note-add { margin-top: var(--sp-3); }
 
 /* Form gọn mục 7 (Dang 21/12): bảng xe — Loại xe · Số cont / xe · Tài xế · Ngày đóng · Ngày giao (laptop: bảng; iPhone: mỗi xe một thẻ) */
 .qbt { display: grid; gap: 8px; }
