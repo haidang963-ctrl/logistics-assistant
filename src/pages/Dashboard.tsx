@@ -64,10 +64,21 @@ async function load(orgId: string, me: string): Promise<Data> {
 
 const TODAY_MAX = 5
 
-/** Ô kiểu icon app iPhone (Dang 21/12): icon vuông bo góc có nền màu, chữ ngắn bên dưới, số đỏ ở góc */
+/** Laptop: thẻ rộng có dòng mô tả (giữ như cũ, Dang 21/12) */
+function WideTile({ icon, title, sub, count, to }: { icon: IconName; title: string; sub: string; count?: number; to: string }) {
+  return (
+    <Link to={to} className="ov-tile" data-testid={`tile-${icon}`}>
+      <span className="ov-tile-icon"><Icon name={icon} size={22} /></span>
+      <span className="ov-tile-text"><b>{title}</b><span>{sub}</span></span>
+      {count !== undefined && count > 0 && <span className="ov-count" aria-label={`${count}`}>{count}</span>}
+    </Link>
+  )
+}
+
+/** Điện thoại: ô kiểu icon app iPhone (Dang 21/12): icon vuông bo góc có nền màu, chữ ngắn bên dưới, số đỏ ở góc */
 function Tile({ icon, title, sub, count, to, color }: { icon: IconName; title: string; sub: string; count?: number; to: string; color: string }) {
   return (
-    <Link to={to} className="ov-app" data-testid={`tile-${icon}`} title={sub}>
+    <Link to={to} className="ov-app" data-testid={`app-${icon}`} title={sub}>
       <span className="ov-app-icon" style={{ background: color }}>
         <Icon name={icon} size={26} />
         {count !== undefined && count > 0 && <span className="ov-badge" aria-label={`${count}`}>{count > 99 ? '99+' : count}</span>}
@@ -116,12 +127,12 @@ export default function Dashboard() {
 
   const exports = (hasBrx || isOwner) && (
     <div className="ov-export">
-      {hasBrx && <button className="btn btn-sm" disabled={!!busy} onClick={() => exportGate('pack')} data-testid="xls-pack"
-        title="Excel Brotex đóng hàng (gửi khách): chọn booking"><Icon name="download" size={14} /> Đóng</button>}
-      {hasBrx && <button className="btn btn-sm" disabled={!!busy} onClick={() => exportGate('deliver')} data-testid="xls-deliver"
-        title="Excel Brotex kéo giao (gửi khách): chọn booking"><Icon name="download" size={14} /> Giao</button>}
-      {isOwner && <button className="btn btn-sm btn-danger" disabled={!!busy} onClick={exportAll} data-testid="xls-all"
-        title="Xuất toàn bộ: file sao lưu Excel toàn bộ dữ liệu (nội bộ, không gửi khách)"><Icon name="download" size={14} /> Tất cả</button>}
+      {hasBrx && <button className="btn" disabled={!!busy} onClick={() => exportGate('pack')} data-testid="xls-pack"
+        title="Excel Brotex đóng hàng (gửi khách): chọn booking"><Icon name="download" size={16} /> <span className="only-desktop">Brotex đóng hàng</span><span className="only-mobile">Đóng</span></button>}
+      {hasBrx && <button className="btn" disabled={!!busy} onClick={() => exportGate('deliver')} data-testid="xls-deliver"
+        title="Excel Brotex kéo giao (gửi khách): chọn booking"><Icon name="download" size={16} /> <span className="only-desktop">Brotex kéo giao</span><span className="only-mobile">Giao</span></button>}
+      {isOwner && <button className="btn btn-danger" disabled={!!busy} onClick={exportAll} data-testid="xls-all"
+        title="Xuất toàn bộ: file sao lưu Excel toàn bộ dữ liệu (nội bộ, không gửi khách)"><Icon name="download" size={16} /> <span className="only-desktop">Xuất toàn bộ</span><span className="only-mobile">Tất cả</span></button>}
       {busy && <span className="muted small">Đang xuất {busy}…</span>}
       {gate && <BrotexGatePicker orgId={org.orgId} filter={{ status: 'open' }} purpose={gate} onClose={() => setGate(null)}
         onDone={(msg) => { setGate(null); toast(msg) }} />}
@@ -136,7 +147,15 @@ export default function Dashboard() {
       {!data && !error && <Loading />}
       {data && (
         <>
-          <div className="ov-apps">
+          <div className="ov-tiles only-desktop">
+            {org.canEdit
+              ? <WideTile icon="plus" title="New Booking" sub="Tạo booking mới" count={data.createdToday} to="/bookings/new" />
+              : <WideTile icon="plus" title="Booking mới hôm nay" sub="Tạo hôm nay" count={data.createdToday} to="/bookings" />}
+            <WideTile icon="list" title="Current Booking" sub="Chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
+            <WideTile icon="calendar" title="Lịch" sub="Lịch làm hàng" to="/calendar" />
+            <WideTile icon="tag" title="Báo giá" sub="Nhà cung cấp · Khách" count={data.quotesSent} to="/quotations?phan=khach" />
+          </div>
+          <div className="ov-apps only-mobile">
             {org.canEdit
               ? <Tile icon="plus" title="New Booking" sub="Tạo booking mới (số: tạo hôm nay)" count={data.createdToday} to="/bookings/new" color="#2563eb" />
               : <Tile icon="plus" title="Mới hôm nay" sub="Booking tạo hôm nay" count={data.createdToday} to="/bookings" color="#2563eb" />}

@@ -1055,7 +1055,7 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .gate-pick-item { justify-content: flex-start; gap: var(--sp-2); text-align: left; }
 .gate-pick-item .small { margin-left: auto; }
 /* Tổng quan (Dang 21/12): 7 ô kiểu icon app iPhone, 4 ô một hàng; nút Excel nhỏ trên dòng tiêu đề */
-.ov-apps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 8px; margin-bottom: var(--sp-4); max-width: 560px; }
+.ov-apps { display: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 8px; margin-bottom: var(--sp-4); }
 .ov-app { display: flex; flex-direction: column; align-items: center; gap: 6px; text-decoration: none; color: var(--text); min-width: 0; }
 .ov-app-icon { position: relative; width: 60px; height: 60px; border-radius: 16px; display: grid; place-items: center; color: #fff;
   box-shadow: 0 2px 6px rgba(15, 23, 42, .18); }
@@ -1065,9 +1065,9 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .ov-app-label { font-size: 13px; font-weight: 500; text-align: center; line-height: 1.2; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-badge { position: absolute; top: -6px; right: -6px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #ef4444;
   color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; border: 2px solid var(--bg, #f5f7fa); }
-.ov .page-header .page-actions .ov-export { flex-wrap: nowrap; gap: 6px; }
 @media (max-width: 760px) {
-  .ov-apps { max-width: none; gap: 14px 4px; margin-bottom: var(--sp-3); }
+  .ov-apps { display: grid; gap: 14px 4px; margin-bottom: var(--sp-3); }
+  .ov-export .only-mobile { display: inline; }
   .ov-app-icon { width: 58px; height: 58px; }
   .ov-app-label { font-size: 12px; }
   .ov .page-header { flex-wrap: nowrap; align-items: flex-start; gap: 8px; }
@@ -1075,5 +1075,5 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .ov .page-header .page-header-main { flex: 0 0 auto; }
   .ov .page-header .page-actions { margin-left: auto; min-width: 0; }
   .ov .page-header .page-subtitle { white-space: nowrap; font-size: 12px; }
-  .ov .ov-export .btn { padding: 0 8px; gap: 4px; }
+  .ov .ov-export .btn { padding: 0 8px; gap: 4px; min-height: 36px; font-size: 14px; }
 }
