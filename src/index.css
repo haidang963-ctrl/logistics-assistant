@@ -1133,3 +1133,6 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .qbt-pk, .qbt-dl { grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; }
   .qbt .dt-pair { grid-template-columns: minmax(0, 1fr) 80px; }
 }
+
+/* Nhập khẩu: ô tick "Có kiểm hoá" trong thẻ giai đoạn */
+.brx-insp { margin: 6px 0 0; font-size: 14px; }

@@ -180,7 +180,7 @@ export default function BookingDetail() {
         <div className="bd-facts">
           <span>{[route(b), vehicleMix(b, units), TRANSPORT_LABEL[b.transport_type]].filter(Boolean).join(' · ')}</span>
           {(b.transport_at || units.some((u) => u.delivery_at)) && (
-            <span className="muted">{[b.transport_at && `Đóng / lấy ${fmtDateTime(b.transport_at)}`,
+            <span className="muted">{[b.transport_at && `${b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} ${fmtDateTime(b.transport_at)}`,
               units.find((u) => u.delivery_at)?.delivery_at && `Giao ${fmtDateTime(units.find((u) => u.delivery_at)!.delivery_at)}`].filter(Boolean).join(' · ')}</span>
           )}
           {b.supplier_name && <span className="muted">Nhà vận tải: {b.supplier_name}</span>}
@@ -217,9 +217,11 @@ export default function BookingDetail() {
         ) : (
           <div className="units">
             {units.map((u) => {
+              const imp = b.transport_type === 'Import'
+              const anyInsp = units.some((x) => x.status !== 'Cancelled' && (x.inspection || x.cont_stage === 'waiting_inspection'))
               const c = brxByUnit.get(u.id)
               const t = u.status === 'Cancelled' ? null
-                : unitTimeline(u as unknown as TlUnit, c as unknown as TlCont | undefined, brx.trips.filter((x) => x.state === 'active') as unknown as TlTrip[])
+                : unitTimeline(u as unknown as TlUnit, c as unknown as TlCont | undefined, brx.trips.filter((x) => x.state === 'active') as unknown as TlTrip[], undefined, { importing: imp, insp: anyInsp })
               const open = openUnit === u.id
               const drv = t?.pack?.driver_name ?? u.driver_name
               const phone = t?.pack?.driver_phone ?? u.driver_phone
@@ -232,7 +234,7 @@ export default function BookingDetail() {
                     <b className={t ? `pg-${t.tone}` : 'muted'}>{t ? (t.tone === 'late' ? t.label : t.text) : 'Huỷ'}</b></span>
                   <span className="bd-l2">{drv ? <span>{drv}{plate && ` · ${plate}`}</span> : <span className="muted">Chưa có tài xế</span>}</span>
                   {t && <span className="ov-mini bd-mini">{t.steps.map((s0, i) => <i key={s0} className={i < t.step ? 'on' : ''} />)}</span>}
-                  {t && (t.packAt || t.delAt) && <span className="bd-dates"><span>Đóng {t.packAt ? fmtDate(t.packAt).slice(0, 5) : '—'}{t.packDone ? ' ✓' : ''}</span><span>Giao {t.delAt ? fmtDate(t.delAt).slice(0, 5) : '—'}{t.delDone ? ' ✓' : ''}</span></span>}
+                  {t && (t.packAt || t.delAt) && <span className="bd-dates"><span>{t.importing ? 'Pickup' : 'Đóng'} {t.packAt ? fmtDate(t.packAt).slice(0, 5) : '—'}{t.packDone ? ' ✓' : ''}</span><span>Giao {t.delAt ? fmtDate(t.delAt).slice(0, 5) : '—'}{t.delDone ? ' ✓' : ''}</span></span>}
                 </button>
                 {phone && !open && <a className="bd-call" href={`tel:${phone.replace(/[^\d+]/g, '')}`} aria-label={`Gọi ${phone}`}><Icon name="phone" size={16} /></a>}
                 {open && c && (
@@ -242,7 +244,7 @@ export default function BookingDetail() {
                 )}
                 {open && !c && t && (
                   // Xe thường (0016): cùng 6 giai đoạn như cont Brotex, 1 dòng tài xế
-                  <NormalUnitPanel u={u} canEdit={org.canEdit} onChanged={(msg) => { toast(msg); void load() }} onEdit={() => setEditUnit(u)} />
+                  <NormalUnitPanel u={u} canEdit={org.canEdit} importing={imp} onChanged={(msg) => { toast(msg); void load() }} onEdit={() => setEditUnit(u)} />
                 )}
               </div>
               )

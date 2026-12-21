@@ -115,6 +115,9 @@ export default function QuickBooking() {
   const custRow = cust.find((x) => x.name.trim().toLowerCase() === customer.trim().toLowerCase()) as (MasterItem & { flow?: string }) | undefined
   const brxCustomer = custRow?.flow === 'brotex_cotton'
   const brx = brxCustomer && ttype === 'Domestic'
+  // Nhập khẩu (Dang 21/12): Ngày pickup thay Ngày đóng
+  const imp = ttype === 'Import'
+  const packCol = imp ? 'Ngày pickup' : 'Ngày đóng'
   const setRow = (i: number, p: Partial<Row>) => setRows((r) => r.map((x, n) => (n === i ? { ...x, ...p } : x)))
   // Thêm xe: chép loại xe + ngày của dòng trên cho nhanh
   const addRow = () => setRows((rs) => { const l = rs[rs.length - 1]; return [...rs, { ...blankRow(), vt: l?.vt ?? '', pack: l?.pack ?? null, del: l?.del ?? null }] })
@@ -252,7 +255,7 @@ export default function QuickBooking() {
           <div className={`qbt-grid${brx ? ' qbt-brx' : ''}`}>
             <div className="qbt-tr qbt-th only-desktop" aria-hidden="true">
               <span>#</span><span>Loại xe</span><span>{brx ? 'Số cont' : 'Số cont / xe'}</span><span>{brx ? 'Tài xế đóng' : 'Tài xế'}</span>
-              {brx && <span>Tài xế giao</span>}<span>Ngày đóng</span><span>Ngày giao</span><span />
+              {brx && <span>Tài xế giao</span>}<span>{packCol}</span><span>Ngày giao</span><span />
             </div>
             {rows.map((r, i) => {
               const cont = brx || isCont(r.vt)
@@ -271,8 +274,8 @@ export default function QuickBooking() {
                   <input aria-label={`Tài xế kéo giao cont ${i + 1}`} placeholder="Tên tài xế" list={driverList} value={r.delDrv.name}
                     onChange={(e) => pickDelDriver(i, e.target.value)} onBlur={() => checkNewDriver(i, true)} />
                   {r.delDrv.phone && <span className="qb-sub">{r.delDrv.phone}</span>}</label>}
-                <span className="qbt-c qbt-pk"><span className="qbt-l">Ngày đóng</span>
-                  <DateTimeInput label={`Đóng hàng cont ${i + 1}`} value={r.pack} onChange={(v) => setRow(i, { pack: v })} /></span>
+                <span className="qbt-c qbt-pk"><span className="qbt-l">{packCol}</span>
+                  <DateTimeInput label={`${imp ? 'Pickup' : 'Đóng hàng'} cont ${i + 1}`} value={r.pack} onChange={(v) => setRow(i, { pack: v })} /></span>
                 <span className="qbt-c qbt-dl"><span className="qbt-l">Ngày giao</span>
                   <DateTimeInput label={`Giao hàng cont ${i + 1}`} value={r.del} onChange={(v) => setRow(i, { del: v })} /></span>
                 <button type="button" className="qbt-x" aria-label={`Bỏ xe ${i + 1}`} disabled={rows.length === 1 || !!r.base?.id}

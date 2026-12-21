@@ -46,3 +46,28 @@ describe('unitTimeline', () => {
     expect(unitTimeline({ ...unit, status: 'Dispatched' }, undefined, [], '2026-12-20')).toMatchObject({ step: 1, text: 'Chờ đóng hàng' })
   })
 })
+
+describe('Nhập khẩu (Dang 21/12)', () => {
+  const tl = (over: object, insp?: boolean) => unitTimeline({
+    id: 'x', seq: 1, status: 'Confirmed', truck_plate: '51C', driver_name: 'A', driver_phone: null, container_no: null,
+    pickup_at: at('2026-12-22'), delivery_at: at('2026-12-23'), ...over,
+  }, undefined, [], '2026-12-20', { importing: true, insp })
+  it('3 bước: Chờ lấy hàng → Đang giao hàng → Đã giao hàng', () => {
+    const t = tl({})
+    expect(t.steps).toEqual(['Chưa điều xe', 'Chờ lấy hàng', 'Đang giao hàng', 'Đã giao hàng'])
+    expect(t).toMatchObject({ step: 1, text: 'Chờ lấy hàng', importing: true, label: 'Còn 3 ngày giao' })
+    expect(tl({ cont_stage: 'waiting_delivery', packed_at: at('2026-12-20') })).toMatchObject({ step: 2, text: 'Đang giao hàng', packDone: true })
+    expect(tl({ cont_stage: 'delivered', status: 'Delivered' }).step).toBe(4)
+  })
+  it('tick kiểm hoá thêm bước Chờ kiểm hoá', () => {
+    expect(tl({ inspection: true }).steps).toContain('Chờ kiểm hoá')
+    expect(tl({ cont_stage: 'waiting_inspection' })).toMatchObject({ step: 2, text: 'Chờ kiểm hoá' })
+    expect(tl({ cont_stage: 'waiting_delivery' }, true)).toMatchObject({ step: 3, text: 'Đang giao hàng' })
+  })
+  it('booking: tóm tắt theo bước nhập khẩu', () => {
+    const p = bookingProgress(at('2026-12-22'), [{ ...u('a', 'Confirmed', '51C', 'A') }, { ...u('b', 'In Transit', '51C', 'B'), cont_stage: 'waiting_delivery' as const }],
+      [], new Set(), '2026-12-20', true)
+    expect(p.steps.length).toBe(4)
+    expect(p).toMatchObject({ step: 1, summary: '1 chờ lấy hàng · 1 đang giao hàng' })
+  })
+})

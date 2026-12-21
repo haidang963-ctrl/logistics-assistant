@@ -7,7 +7,7 @@ import { Dialog, ErrorBox, Field, Segmented } from './ui'
 // Gói 2C: the container shows only 2 boxes, Đóng hàng and Giao hàng, each with its last driver. "Đổi tài xế" edits
 // right in the box (the database still keeps the old trip as "Đã thay"); older trips are behind "Xem lịch sử".
 import {
-  PURPOSE_LABEL, STAGES, STAGE_LABEL, addTrip, anchorText, cancelTrip, replaceTrip, setStage,
+  PURPOSE_LABEL, STAGE_LABEL, addTrip, packWord, stageLabel, stagesFor, anchorText, cancelTrip, replaceTrip, setStage,
   type BrotexContainer, type TripDraft, type UnitTrip,
 } from '../lib/brotex'
 import type { ContStage, TripPurpose } from '../lib/database.types'
@@ -41,9 +41,15 @@ const nowMinute = () => { const d = new Date(); d.setSeconds(0, 0); return d.toI
 export type StageTarget = Pick<BrotexContainer, 'unit_id' | 'version' | 'container_no' | 'stage' | 'packed_at' | 'delivered_at'>
 
 /** Stage buttons (6 shared stages), packing / delivery times and "Sửa ngày". Optional stages can simply be skipped. */
-export function StageControl({ c, canEdit, what, packDefault, deliverDefault, onChanged }: {
-  c: StageTarget; canEdit: boolean; what: string; packDefault?: string | null; deliverDefault?: string | null; onChanged: (msg: string) => void
+export function StageControl({ c, canEdit, what, packDefault, deliverDefault, importing = false, inspection = false, onInspection, onChanged }: {
+  c: StageTarget; canEdit: boolean; what: string; packDefault?: string | null; deliverDefault?: string | null
+  /** Nhập khẩu: Chờ lấy hàng → (Chờ kiểm hoá) → Đang giao hàng → Đã giao hàng */
+  importing?: boolean; inspection?: boolean; onInspection?: (v: boolean) => Promise<void>
+  onChanged: (msg: string) => void
 }) {
+  const insp = inspection || c.stage === 'waiting_inspection'
+  const stages = stagesFor(importing, insp, c.stage)
+  const word = packWord(importing)
   const [stageDlg, setStageDlg] = useState<{ stage: ContStage; edit?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -58,7 +64,7 @@ export function StageControl({ c, canEdit, what, packDefault, deliverDefault, on
     setError('')
     try {
       await setStage(c, stage, c.packed_at, null)
-      onChanged(`Đã chuyển ${name} sang “${STAGE_LABEL[stage]}”.`)
+      onChanged(`Đã chuyển ${name} sang “${stageLabel(stage, importing)}”.`)
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -66,34 +72,53 @@ export function StageControl({ c, canEdit, what, packDefault, deliverDefault, on
     }
   }
 
+  async function toggleInsp(v: boolean) {
+    if (!onInspection || busy) return
+    setBusy(true)
+    setError('')
+    try { await onInspection(v) } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
+  }
+
+  /** Giờ thực tế; chưa có thì hiện giờ dự kiến (mờ) thay cho "—" */
+  const when = (done: string | null, plan: string | null | undefined, id: string) => done
+    ? <strong className="mono" data-testid={id}>{fmtDateTime(done)}</strong>
+    : plan ? <span className="muted" data-testid={id}>dự kiến <span className="mono">{fmtDateTime(plan)}</span></span>
+      : <strong className="mono" data-testid={id}>—</strong>
+
   return (
     <>
       {canEdit && (
         <>
           <div className="only-desktop brx-stages" role="group" aria-label={`Trạng thái ${what}`}>
-            <Segmented options={STAGES.map((s) => ({ value: s, label: STAGE_LABEL[s] }))} value={c.stage} onChange={pick} />
+            <Segmented options={stages.map((s) => ({ value: s, label: stageLabel(s, importing) }))} value={c.stage} onChange={pick} />
           </div>
           <label className="only-mobile brx-stage-select">
             <span className="fact-label">Trạng thái {what}</span>
             <select value={c.stage} disabled={busy} onChange={(e) => pick(e.target.value as ContStage)} aria-label={`Trạng thái ${what}`}>
-              {STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}
+              {stages.map((s) => <option key={s} value={s}>{stageLabel(s, importing)}</option>)}
             </select>
           </label>
-          <p className="muted small brx-optional">Chờ kiểm hoá và Đang neo chờ CO: không có thì bỏ qua.</p>
+          {importing
+            ? <label className="check brx-insp">
+                <input type="checkbox" checked={insp} disabled={busy || c.stage === 'waiting_inspection' || !onInspection}
+                  onChange={(e) => void toggleInsp(e.target.checked)} />
+                <span>Có kiểm hoá <span className="muted small">(thêm bước Chờ kiểm hoá)</span></span>
+              </label>
+            : <p className="muted small brx-optional">Chờ kiểm hoá và Đang neo chờ CO: không có thì bỏ qua.</p>}
         </>
       )}
       {error && <ErrorBox>{error}</ErrorBox>}
 
       <div className="brx-dates">
-        <span><span className="fact-label">Ngày giờ đóng hàng:</span> <strong className="mono" data-testid="brx-packed">{fmtDateTime(c.packed_at) || '—'}</strong></span>
-        <span><span className="fact-label">Ngày giờ giao hàng:</span> <strong className="mono" data-testid="brx-delivered">{fmtDateTime(c.delivered_at) || '—'}</strong></span>
+        <span><span className="fact-label">Ngày giờ {word}:</span> {when(c.packed_at, packDefault, 'brx-packed')}</span>
+        <span><span className="fact-label">Ngày giờ giao hàng:</span> {when(c.delivered_at, deliverDefault, 'brx-delivered')}</span>
         {canEdit && c.stage !== 'waiting_pack' && (
           <button className="btn btn-sm btn-ghost" onClick={() => setStageDlg({ stage: c.stage, edit: true })}>Sửa ngày</button>
         )}
       </div>
 
       {stageDlg && (
-        <StageDialog c={c} what={what} stage={stageDlg.stage} edit={stageDlg.edit}
+        <StageDialog c={c} what={what} stage={stageDlg.stage} edit={stageDlg.edit} importing={importing}
           packDefault={c.packed_at ?? packDefault} deliverDefault={c.delivered_at ?? deliverDefault}
           onClose={() => setStageDlg(null)}
           onDone={(msg) => { setStageDlg(null); onChanged(msg) }} />
@@ -133,28 +158,30 @@ export default function BrotexPanel({ c, trips, canEdit, bookingSupplier, suppli
   )
 }
 
-function StageDialog({ c, what, stage, edit, packDefault, deliverDefault, onClose, onDone }: {
+function StageDialog({ c, what, stage, edit, packDefault, deliverDefault, importing = false, onClose, onDone }: {
   c: StageTarget; what: string; stage: ContStage; edit?: boolean; packDefault?: string | null; deliverDefault?: string | null
-  onClose: () => void; onDone: (msg: string) => void
+  importing?: boolean; onClose: () => void; onDone: (msg: string) => void
 }) {
+  const packLabel = `Ngày giờ ${packWord(importing)}`
+  const label = stageLabel(stage, importing)
   const online = useOnline()
   const [packed, setPacked] = useState<string | null>(() => (stage === 'waiting_pack' ? null : packDefault ?? nowMinute()))
   const [delivered, setDelivered] = useState<string | null>(() => (stage === 'delivered' ? deliverDefault ?? nowMinute() : null))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const clears = stage === 'waiting_pack' ? (c.packed_at ? 'Ngày giờ đóng hàng' + (c.delivered_at ? ' và ngày giờ giao hàng' : '') : '')
+  const clears = stage === 'waiting_pack' ? (c.packed_at ? packLabel + (c.delivered_at ? ' và ngày giờ giao hàng' : '') : '')
     : stage !== 'delivered' && c.delivered_at ? 'Ngày giờ giao hàng' : ''
 
   async function save(e: FormEvent) {
     e.preventDefault()
     if (busy) return
-    if (stage !== 'waiting_pack' && !packed) return setError('Cần nhập ngày giờ đóng hàng.')
+    if (stage !== 'waiting_pack' && !packed) return setError(`Cần nhập ${packLabel.toLowerCase()}.`)
     if (stage === 'delivered' && !delivered) return setError('Cần nhập ngày giờ giao hàng.')
     setBusy(true)
     setError('')
     try {
       await setStage(c, stage, packed, delivered)
-      onDone(edit ? 'Đã lưu ngày giờ.' : `Đã chuyển ${c.container_no || what} sang “${STAGE_LABEL[stage]}”.`)
+      onDone(edit ? 'Đã lưu ngày giờ.' : `Đã chuyển ${c.container_no || what} sang “${label}”.`)
     } catch (err) {
       setError(errorText(err))
       setBusy(false)
@@ -162,7 +189,7 @@ function StageDialog({ c, what, stage, edit, packDefault, deliverDefault, onClos
   }
 
   return (
-    <Dialog title={edit ? `Sửa ngày · ${c.container_no || what}` : `${STAGE_LABEL[stage]} · ${c.container_no || what}`}
+    <Dialog title={edit ? `Sửa ngày · ${c.container_no || what}` : `${label} · ${c.container_no || what}`}
       onClose={() => !busy && onClose()}
       footer={<>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>Huỷ</button>
@@ -171,17 +198,17 @@ function StageDialog({ c, what, stage, edit, packDefault, deliverDefault, onClos
       <form id="brx-stage" onSubmit={save}>
         <fieldset disabled={busy}>
           {stage !== 'waiting_pack' && (
-            <Field label="Ngày giờ đóng hàng" required hint="Giờ Việt Nam">
-              <DateTimeInput label="Ngày giờ đóng hàng" value={packed} onChange={setPacked} />
+            <Field label={packLabel} required hint="Giờ Việt Nam">
+              <DateTimeInput label={packLabel} value={packed} onChange={setPacked} />
             </Field>
           )}
           {stage === 'delivered' && (
-            <Field label="Ngày giờ giao hàng" required hint="Không được trước ngày giờ đóng hàng">
+            <Field label="Ngày giờ giao hàng" required hint={`Không được trước ${packLabel.toLowerCase()}`}>
               <DateTimeInput label="Ngày giờ giao hàng" value={delivered} onChange={setDelivered} />
             </Field>
           )}
           {clears && <p className="small warn-text">{clears} sẽ được xoá. Thay đổi vẫn được ghi trong lịch sử.</p>}
-          {stage === 'waiting_pack' && !clears && <p className="small">Chuyển về “Chờ đóng hàng”.</p>}
+          {stage === 'waiting_pack' && !clears && <p className="small">Chuyển về “{stageLabel('waiting_pack', importing)}”.</p>}
         </fieldset>
         {error && <div style={{ marginTop: 12 }}><ErrorBox>{error}</ErrorBox></div>}
       </form>

@@ -7,7 +7,7 @@ import BrotexPanel, { StageControl } from './BrotexContainer'
 import UnitQuickEdit from './UnitQuickEdit'
 import { useToast } from './toast'
 import { useOrg } from '../lib/auth'
-import { getBooking, syncBookingStatus, type Booking, type BookingUnit } from '../lib/bookings'
+import { getBooking, syncBookingStatus, updateUnit, type Booking, type BookingUnit } from '../lib/bookings'
 import { loadBookingBrotex, type BrotexContainer, type UnitTrip } from '../lib/brotex'
 import { loadDrivers, type Driver } from '../lib/drivers'
 import { loadMaster, type MasterItem } from '../lib/master'
@@ -15,14 +15,16 @@ import { unitStage } from '../lib/progress'
 import { errorText } from '../lib/supabase'
 
 /** Xe thường: 6 giai đoạn như cont Brotex, 1 dòng tài xế (Điều xe / Đổi tài xế mở form xe, Gọi) */
-export function NormalUnitPanel({ u, canEdit, onChanged, onEdit }: {
-  u: BookingUnit; canEdit: boolean; onChanged: (msg: string) => void; onEdit: () => void
+export function NormalUnitPanel({ u, canEdit, importing = false, onChanged, onEdit }: {
+  u: BookingUnit; canEdit: boolean; importing?: boolean; onChanged: (msg: string) => void; onEdit: () => void
 }) {
   return (
     <div className="brx" data-testid="unit-stage-panel">
       <StageControl what="xe" canEdit={canEdit} onChanged={onChanged}
         c={{ unit_id: u.id, version: u.version, container_no: u.container_no, stage: unitStage(u), packed_at: u.packed_at, delivered_at: u.delivered_at }}
-        packDefault={u.pickup_at} deliverDefault={u.delivery_at} />
+        packDefault={u.pickup_at} deliverDefault={u.delivery_at}
+        importing={importing} inspection={!!u.inspection}
+        onInspection={async (v) => { await updateUnit(u, { inspection: v }); onChanged(v ? 'Đã thêm bước Chờ kiểm hoá.' : 'Đã bỏ kiểm hoá.') }} />
       <div className="brx-box unit-driver">
         <span>{u.driver_name ? <><b>{u.driver_name}</b>{u.truck_plate && ` · ${u.truck_plate}`}{u.driver_phone && ` · ${u.driver_phone}`}</>
           : <span className="muted">Chưa có tài xế</span>}</span>
@@ -77,7 +79,7 @@ export default function UnitSheet({ bookingId, unitId, title, onClose, onChanged
         {u && u.status !== 'Cancelled' && (c
           ? <BrotexPanel c={c} trips={data!.brx.trips.filter((t) => t.unit_id === u.id)} canEdit={org.canEdit}
               bookingSupplier={data!.booking.supplier_name} suppliers={suppliers} drivers={drivers} onChanged={changed} />
-          : <NormalUnitPanel u={u} canEdit={org.canEdit} onChanged={changed} onEdit={() => setEdit(true)} />)}
+          : <NormalUnitPanel u={u} canEdit={org.canEdit} importing={data!.booking.transport_type === 'Import'} onChanged={changed} onEdit={() => setEdit(true)} />)}
       </div>
       {edit && u && (
         <UnitQuickEdit unit={u} code={data!.booking.booking_code} onClose={() => setEdit(false)}

@@ -32,7 +32,7 @@ async function load(orgId: string, me: string): Promise<Data> {
   const closed = `(${CLOSED_STATUSES.map((s) => `"${s}"`).join(',')})`
 
   const [active, tasks, created, quotes] = await Promise.all([
-    supabase.from('bookings').select('*, booking_units(id, status, truck_plate, driver_name, cont_stage)').eq('org_id', orgId).not('status', 'in', closed).limit(2000),
+    supabase.from('bookings').select('*, booking_units(id, status, truck_plate, driver_name, cont_stage, inspection)').eq('org_id', orgId).not('status', 'in', closed).limit(2000),
     supabase.from('reminders').select('*, bookings(booking_code, customer_name), booking_units(seq, container_no, truck_plate), customers(name)')
       .eq('org_id', orgId).eq('status', 'open').order('remind_at').limit(2000),
     supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('org_id', orgId).gte('created_at', vnDayStart(vnToday())),
@@ -47,7 +47,7 @@ async function load(orgId: string, me: string): Promise<Data> {
   const today = vnToday()
   const watch: Watch[] = rows.map((r) => {
     const { booking_units: units, ...b } = r as unknown as BookingListRow & { booking_units: ProgUnit[] }
-    return { booking: b as Booking, prog: bookingProgress(b.transport_at, units ?? [], brx.containers.filter((c) => c.booking_id === b.id), packTrips, today) }
+    return { booking: b as Booking, prog: bookingProgress(b.transport_at, units ?? [], brx.containers.filter((c) => c.booking_id === b.id), packTrips, today, b.transport_type === 'Import') }
   })
   const rank = { late: 0, soon: 1, ok: 2, done: 3 }
   watch.sort((x, y) => rank[x.prog.tone] - rank[y.prog.tone] || y.prog.late - x.prog.late

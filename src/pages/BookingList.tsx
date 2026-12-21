@@ -249,7 +249,7 @@ export default function BookingList() {
                       <td className="cell-2 bk-cust"><Link to={`/bookings/${b.id}`} className="bk-cust-name" onClick={(e) => e.stopPropagation()}>
                         {b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</Link>
                         <span className="sub">{route(b) || '—'}</span>
-                        <span className="sub">Đóng {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}</span></td>
+                        <span className="sub">{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}</span></td>
                       <td className="cell-2 tight">{vehicleMix(b, b.booking_units ?? [])}<UnitProgressLine b={b} /></td>
                       <td className="pg-sumcell">{prog.get(b.id)?.length ? <ContLines list={prog.get(b.id)} /> : <span className="muted">—</span>}
                         {hasBrx && anchorCell(anchors.get(b.id)) && <span className="sub" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</span>}</td>
@@ -274,7 +274,7 @@ export default function BookingList() {
                     <div className="li-line bk-code">{b.booking_code}</div>
                     <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'} · <b>{vehicleMix(b, b.booking_units ?? [])}</b></span></div>
                     <div className="li-line"><Icon name="clock" size={14} />
-                      <span>Đóng {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
+                      <span>{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
                     <ContLines list={prog.get(b.id)} />
                     {anchorCell(anchors.get(b.id)) && <div className="li-line small" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</div>}
                   </Link>
