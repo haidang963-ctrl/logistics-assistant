@@ -228,35 +228,27 @@ try {
   ok('Per-unit status (390px): unit 2 → Đã giao; units 1 and 3 and the booking unchanged (same version); progress "1/3 xe đã giao"')
   ok('Audit: exactly one row — field status, old Dispatched, new Delivered, by the signed-in user, at save time; shown in the phone timeline')
 
-  // ---------- D. Booking vs unit status explanation
+  // ---------- D. Booking tự chạy theo xe (Dang 21/12): không còn ô nhắc, trạng thái booking tự đổi
   {
     let us = await units(multi.id)
     for (const u of us) if (u.status !== 'Delivered') await patchUnit(u, { status: 'Delivered' })
+    const unitsBefore = await units(multi.id)
     const page = await open(1366, 900)
     await page.goto(`${BASE}/bookings/${multi.id}`)
-    const note = page.getByTestId('status-note')
-    await note.waitFor()
-    if (!(await note.textContent()).includes('Tất cả xe đã giao')) fail('missing "all delivered" note')
-    const unitsBefore = await units(multi.id)
-    await note.getByRole('button', { name: 'Đặt booking: Đã giao' }).click()
-    await page.getByText('Đã cập nhật trạng thái: Đã giao.').waitFor()
-    await note.waitFor({ state: 'detached' })
-    if ((await bookingRow(multi.id)).status !== 'Delivered') fail('apply button did not set booking status')
+    await page.locator('.bd-code .st3', { hasText: 'Đã giao' }).waitFor()
+    if (await page.getByTestId('status-note').count()) fail('old status note still shown')
+    if ((await bookingRow(multi.id)).status !== 'Delivered') fail('booking did not follow its delivered units')
     if ((await units(multi.id)).some((u, i) => u.version !== unitsBefore[i].version)) fail('booking status change touched units')
 
     us = await units(multi.id)
     await patchUnit(us[2], { status: 'In Transit' })
-    const b = await bookingRow(multi.id)
-    await api(`/bookings?id=eq.${multi.id}&version=eq.${b.version}`, { method: 'PATCH', body: JSON.stringify({ status: 'Completed' }) })
     await page.reload()
-    await note.waitFor()
-    if (!(await note.textContent()).includes('còn 1 xe chưa giao') || !(await note.getAttribute('class')).includes('warn')) fail('missing warning for completed booking with undelivered unit')
-    await page.screenshot({ path: `${SHOTS}/1366-status-warning.png`, fullPage: true })
-    await page.goto(`${BASE}/bookings?q=${encodeURIComponent(multi.booking_code)}`)
-    await page.getByText('cần kiểm tra').first().waitFor()
+    await page.locator('.bd-code .st3', { hasText: 'Chưa giao' }).waitFor()
+    if ((await bookingRow(multi.id)).status !== 'In Transit') fail('delivered booking with a unit back on the road did not go back')
+    await page.screenshot({ path: `${SHOTS}/1366-status-auto.png`, fullPage: true })
     await page.context().close()
   }
-  ok('Booking vs unit status: "Tất cả xe đã giao" note + explicit apply button (units untouched); Completed booking with a unit on the road shows a warning on detail and list')
+  ok('Booking tự chạy theo xe: mọi xe đã giao → booking Đã giao (xe không bị đổi); có xe quay lại chưa giao → booking Chưa giao; không còn ô nhắc')
 
   // ---------- E. Two devices
   {

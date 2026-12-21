@@ -5,11 +5,11 @@ import StatusBadge from '../components/StatusBadge'
 import { useToast } from '../components/toast'
 import { Card, Dialog, EmptyState, ErrorBox, InfoGrid, Loading } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { DEADLINE_FIELDS, getBooking, getHistory, route, setBookingStatus, type Booking, type BookingUnit } from '../lib/bookings'
+import { DEADLINE_FIELDS, getBooking, getHistory, route, setBookingNote, setBookingStatus, syncBookingStatus, vehicleMix, type Booking, type BookingUnit } from '../lib/bookings'
 import type { AuditLogRow, BookingStatus } from '../lib/database.types'
 import { FIELD_LABEL, STATUSES, STATUS_LABEL, TRANSPORT_LABEL } from '../lib/labels'
 import { errorText } from '../lib/supabase'
-import { statusMismatch, unitProgress, progressText } from '../lib/status'
+import { unitProgress, progressText } from '../lib/status'
 import { fmtDate, fmtDateTime } from '../lib/time'
 import UnitQuickEdit from '../components/UnitQuickEdit'
 import Status3 from '../components/Status3'
@@ -25,6 +25,7 @@ import { STAGE_LABEL, loadBookingBrotex, type BrotexContainer, type UnitTrip } f
 import type { ContStage } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
 import { loadDrivers, type Driver } from '../lib/drivers'
+import NoteLine from '../components/NoteLine'
 
 // Link columns are derived from names; showing them in history would only add noise.
 const HIDDEN_FIELDS = new Set(['customer_id', 'supplier_id', 'pickup_location_id', 'delivery_location_id', 'vehicle_type_id', 'seq'])
@@ -80,7 +81,7 @@ export default function BookingDetail() {
       const [d, h, r, x, bp] = await Promise.all([getBooking(id), getHistory(id), loadBookingReminders(id), loadBookingBrotex(id),
         loadUnitBuyPrices(id).catch(() => [])])
       setBuyPrices(bp)
-      setBooking(d.booking)
+      setBooking(org.canEdit ? await syncBookingStatus(d.booking, d.units) : d.booking)
       setUnits(d.units)
       setHistory(h)
       setReminders(r)
@@ -88,7 +89,7 @@ export default function BookingDetail() {
     } catch (e) {
       setError(errorText(e))
     }
-  }, [id])
+  }, [id, org.canEdit])
 
   useEffect(() => {
     void load()
@@ -135,7 +136,6 @@ export default function BookingDetail() {
   if (!booking) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />
   const b = booking
   const progress = unitProgress(units)
-  const mismatch = statusMismatch(b.status, units)
 
   const brxByUnit = new Map(brx.containers.map((c) => [c.unit_id, c]))
   const unitLabel = new Map(units.map((u) => [u.id, `Xe/Cont #${u.seq}${u.container_no ? ` (${u.container_no})` : ''}`]))
@@ -172,30 +172,19 @@ export default function BookingDetail() {
         <div className="summary-top">
           <div>
             {/* Dang 21/12: "Tên khách - Khu vực" nổi bật (xanh, đậm), mã booking màu chữ thường */}
-            <h1 className="summary-code bd-cust"><span>{b.customer_name}{b.packing_area && <span data-testid="booking-packing-area"> - {b.packing_area}</span>}</span> <Status3 status={b.status} /></h1>
-            <div className="summary-customer bd-code">{b.booking_code}</div>
+            <h1 className="summary-code bd-cust"><span>{b.customer_name}{b.packing_area && <span data-testid="booking-packing-area"> - {b.packing_area}</span>}</span></h1>
+            <div className="summary-customer bd-code">{b.booking_code} <Status3 status={b.status} /></div>
           </div>
           {org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn-icon bd-edit" aria-label="Sửa booking"><Icon name="edit" size={18} /></Link>}
         </div>
         <div className="bd-facts">
-          <span>{[route(b), `${b.unit_count} × ${b.vehicle_type || 'xe'}`, TRANSPORT_LABEL[b.transport_type]].filter(Boolean).join(' · ')}</span>
+          <span>{[route(b), vehicleMix(b, units), TRANSPORT_LABEL[b.transport_type]].filter(Boolean).join(' · ')}</span>
           {(b.transport_at || units.some((u) => u.delivery_at)) && (
             <span className="muted">{[b.transport_at && `Đóng / lấy ${fmtDateTime(b.transport_at)}`,
               units.find((u) => u.delivery_at)?.delivery_at && `Giao ${fmtDateTime(units.find((u) => u.delivery_at)!.delivery_at)}`].filter(Boolean).join(' · ')}</span>
           )}
           {b.supplier_name && <span className="muted">Nhà vận tải: {b.supplier_name}</span>}
         </div>
-        {mismatch && (
-          <div className={`status-note ${mismatch.level}`} role="status" data-testid="status-note">
-            <Icon name="alert" size={16} />
-            <span>{mismatch.text} <span className="muted">Trạng thái booking không tự đổi theo xe.</span></span>
-            {org.canEdit && mismatch.suggest && (
-              <button className="btn btn-sm" disabled={busy} onClick={() => changeStatus(mismatch.suggest!)}>
-                Đặt booking: {STATUS_LABEL[mismatch.suggest]}
-              </button>
-            )}
-          </div>
-        )}
       </div>
 
       <div className="bd-tabs" role="tablist">
@@ -211,7 +200,7 @@ export default function BookingDetail() {
           { label: 'Cập nhật lần cuối', value: fmtDateTime(b.updated_at) },
           { label: 'Tạo lúc', value: fmtDateTime(b.created_at) },
           ...DEADLINE_FIELDS.filter((d) => b[d.key]).map((d) => ({ label: d.label, value: fmtDateTime(b[d.key]) })),
-          { label: 'Yêu cầu đặc biệt', value: b.special_instructions && <span className="pre">{b.special_instructions}</span>, wide: true },
+          { label: 'Ghi chú', value: b.special_instructions && <span className="pre">{b.special_instructions}</span>, wide: true },
           { label: 'Ghi chú nội bộ', value: b.internal_notes && <span className="pre">{b.internal_notes}</span>, wide: true },
           { label: 'Nhà vận tải', value: b.supplier_name },
           { label: 'Khu vực đóng hàng', value: b.packing_area },
@@ -220,6 +209,9 @@ export default function BookingDetail() {
 
       {tab === 'units' && <Card title={`Xe / Container (${units.length})`}
         actions={org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn btn-ghost"><Icon name="plus" size={16} /> Thêm / sửa</Link>}>
+        <div className="bd-note"><NoteLine label="Ghi chú" addLabel="Thêm ghi chú" value={b.special_instructions} canEdit={org.canEdit} testId="booking-note"
+          placeholder="Ghi chung cho cả lô hàng; riêng xe nào thì ghi rõ, VD: Xe 2 neo 1 đêm, phí 500k, thu lại khách"
+          onSave={async (t) => { await setBookingNote(b, t); toast('Đã lưu ghi chú.'); void load() }} /></div>
         {units.length === 0 ? (
           <EmptyState icon="truck" title="Chưa có xe/container" />
         ) : (

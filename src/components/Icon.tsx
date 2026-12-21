@@ -27,6 +27,7 @@ const PATHS = {
   chevron: 'M9 18l6-6-6-6',
   arrow: 'M5 12h14M13 6l6 6-6 6',
   bell: 'M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
+  note: 'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   check: 'M20 6L9 17l-5-5',
   snooze: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2M4 3l3 3M20 3l-3 3',

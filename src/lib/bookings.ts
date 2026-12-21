@@ -1,3 +1,4 @@
+import { autoBookingStatus } from './status'
 import { supabase } from './supabase'
 import type { AuditLogRow, BookingRow, BookingStatus, BookingUnitRow, Json, TransportType } from './database.types'
 import { CLOSED_STATUSES } from './labels'
@@ -34,10 +35,10 @@ function escapeLike(s: string) {
 }
 
 /** List row: the booking plus the status of each of its units (for the unit progress summary) */
-export type BookingListRow = Booking & { booking_units: { status: BookingStatus; delivery_at?: string | null }[] }
+export type BookingListRow = Booking & { booking_units: { status: BookingStatus; delivery_at?: string | null; vehicle_type?: string | null }[] }
 
 export async function listBookings(orgId: string, f: BookingFilter, page = 0): Promise<{ rows: BookingListRow[]; more: boolean }> {
-  let q = supabase.from('bookings').select('*, booking_units(status, delivery_at)').eq('org_id', orgId)
+  let q = supabase.from('bookings').select('*, booking_units(status, delivery_at, vehicle_type)').eq('org_id', orgId)
 
   const s = f.search ? escapeLike(f.search) : ''
   if (s) {
@@ -218,6 +219,31 @@ async function saveUnitExtras(b: Booking, units: UnitDraft[]) {
     const up = await supabase.from('booking_units').update(patch).eq('id', r.id).select('id')
     if (up.error) throw new Error(`Booking đã lưu, nhưng chưa lưu được Khu vực đóng hàng / Kiểm hoá của xe ${i + 1}: ${up.error.message}`)
   }
+}
+
+/** "2 × 40HC" hoặc khi trộn loại xe (Dang 21/12): "1 × 40HC + 1 × Tải 5T" — theo các xe chưa huỷ */
+export function vehicleMix(b: Pick<Booking, 'unit_count' | 'vehicle_type'>, units: { status: BookingStatus; vehicle_type?: string | null }[]): string {
+  const live = units.filter((u) => u.status !== 'Cancelled')
+  if (!live.length) return `${b.unit_count} × ${b.vehicle_type || 'xe'}`
+  const n = new Map<string, number>()
+  for (const u of live) { const k = (u.vehicle_type || b.vehicle_type || 'xe').trim(); n.set(k, (n.get(k) ?? 0) + 1) }
+  return [...n].map(([k, c]) => `${c} × ${k}`).join(' + ')
+}
+
+/** Ghi chú booking (Yêu cầu đặc biệt) sửa tại chỗ, có khoá phiên bản */
+export async function setBookingNote(b: Booking, note: string): Promise<Booking> {
+  const { data, error } = await supabase.from('bookings').update({ special_instructions: note.trim() || null })
+    .eq('id', b.id).eq('version', b.version).select()
+  if (error) throw error
+  if (!data?.length) throw new Error('Booking vừa được người khác cập nhật. Hãy tải lại trang.')
+  return data[0]
+}
+
+/** Dang 21/12: booking tự chạy theo xe — đổi trạng thái khi các xe đã giao hết / huỷ hết (hoặc có xe quay lại chưa giao) */
+export async function syncBookingStatus(b: Booking, units: { status: string }[]): Promise<Booking> {
+  const t = autoBookingStatus(b.status, units)
+  if (!t) return b
+  try { return await setBookingStatus(b, t) } catch { return b }
 }
 
 /** Quick status change with optimistic locking */

@@ -42,7 +42,7 @@ export const FIELD_LABEL: Record<string, string> = {
   unit_count: 'Số lượng xe/container',
   supplier_name: 'Nhà vận tải',
   status: 'Trạng thái',
-  special_instructions: 'Yêu cầu đặc biệt',
+  special_instructions: 'Ghi chú',
   internal_notes: 'Ghi chú nội bộ',
   driver_name: 'Tài xế',
   driver_phone: 'SĐT tài xế',

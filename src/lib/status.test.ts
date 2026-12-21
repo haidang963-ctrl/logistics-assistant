@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { progressText, statusCounts, statusMismatch, unitProgress } from './status'
+import { autoBookingStatus, progressText, statusCounts, statusMismatch, unitProgress } from './status'
 
 const u = (...s: string[]) => s.map((status) => ({ status }))
 
@@ -48,5 +48,25 @@ describe('booking vs unit status', () => {
   })
   it('every unit further than the booking', () => {
     expect(statusMismatch('Confirmed', u('In Transit', 'Delivered'))).toMatchObject({ level: 'info', suggest: 'In Transit' })
+  })
+})
+
+describe('autoBookingStatus (Dang 21/12: booking tự chạy theo xe)', () => {
+  const u = (...s: string[]) => s.map((status) => ({ status }))
+  it('all live units delivered → Delivered; already delivered → no change', () => {
+    expect(autoBookingStatus('Confirmed', u('Delivered', 'Delivered'))).toBe('Delivered')
+    expect(autoBookingStatus('Dispatched', u('Delivered', 'Cancelled'))).toBe('Delivered')
+    expect(autoBookingStatus('Delivered', u('Delivered', 'Completed'))).toBeNull()
+  })
+  it('all units cancelled → Cancelled; booking cancelled by hand stays', () => {
+    expect(autoBookingStatus('Confirmed', u('Cancelled', 'Cancelled'))).toBe('Cancelled')
+    expect(autoBookingStatus('Cancelled', u('Dispatched'))).toBeNull()
+  })
+  it('delivered booking with a unit back on the road → stage of the slowest unit', () => {
+    expect(autoBookingStatus('Completed', u('Delivered', 'In Transit'))).toBe('In Transit')
+  })
+  it('still on the road or no units → no change (Chưa giao stays Chưa giao)', () => {
+    expect(autoBookingStatus('Confirmed', u('Dispatched', 'Delivered'))).toBeNull()
+    expect(autoBookingStatus('New', [])).toBeNull()
   })
 })
