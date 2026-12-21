@@ -19,7 +19,8 @@ import ReminderDetail, { ReminderBadges } from '../components/ReminderDetail'
 import ReminderForm, { type ReminderPreset } from '../components/ReminderForm'
 import { KIND_SHORT, isOverdue, loadBookingReminders, type ReminderItem } from '../lib/reminders'
 import { useNotifications } from '../lib/notifications'
-import BrotexPanel, { StageControl } from '../components/BrotexContainer'
+import BrotexPanel from '../components/BrotexContainer'
+import { NormalUnitPanel } from '../components/UnitSheet'
 import { STAGE_LABEL, loadBookingBrotex, type BrotexContainer, type UnitTrip } from '../lib/brotex'
 import type { ContStage } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
@@ -249,20 +250,7 @@ export default function BookingDetail() {
                 )}
                 {open && !c && t && (
                   // Xe thường (0016): cùng 6 giai đoạn như cont Brotex, 1 dòng tài xế
-                  <div className="brx" data-testid="unit-stage-panel">
-                    <StageControl what="xe" canEdit={org.canEdit} onChanged={(msg) => { toast(msg); void load() }}
-                      c={{ unit_id: u.id, version: u.version, container_no: u.container_no, stage: t.stage, packed_at: u.packed_at, delivered_at: u.delivered_at }}
-                      packDefault={u.pickup_at ?? new Date().toISOString()} deliverDefault={u.delivery_at ?? new Date().toISOString()} />
-                    <div className="brx-box unit-driver">
-                      <span>{u.driver_name ? <><b>{u.driver_name}</b>{u.truck_plate && ` · ${u.truck_plate}`}{u.driver_phone && ` · ${u.driver_phone}`}</>
-                        : <span className="muted">Chưa có tài xế</span>}</span>
-                      <span className="pg-actions">
-                        {org.canEdit && <button type="button" className="btn btn-sm" onClick={() => setEditUnit(u)}>
-                          <Icon name="truck" size={14} /> {u.driver_name ? 'Đổi tài xế' : 'Điều xe'}</button>}
-                        {u.driver_phone && <a className="btn btn-sm" href={`tel:${u.driver_phone.replace(/[^\d+]/g, '')}`}><Icon name="phone" size={14} /> Gọi</a>}
-                      </span>
-                    </div>
-                  </div>
+                  <NormalUnitPanel u={u} canEdit={org.canEdit} onChanged={(msg) => { toast(msg); void load() }} onEdit={() => setEditUnit(u)} />
                 )}
               </div>
               )

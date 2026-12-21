@@ -256,7 +256,7 @@ export default function BookingList() {
                     </tr>
                     {open.has(b.id) && (
                       <tr className="pg-row"><td colSpan={6}>
-                        <ProgressDetail bookingId={b.id} list={prog.get(b.id) ?? []} canEdit={org.canEdit} /></td></tr>
+                        <ProgressDetail bookingId={b.id} list={prog.get(b.id) ?? []} /></td></tr>
                     )}
                   </Fragment>))}
                 </tbody>
@@ -279,7 +279,7 @@ export default function BookingList() {
                     <button type="button" className="pg-toggle" aria-expanded={open.has(b.id)} data-testid="pg-toggle" onClick={() => toggle(b.id)}>
                       Xem chi tiết tiến độ <Icon name="chevron" size={16} /></button>
                   )}
-                  {open.has(b.id) && <div className="pg-wrap"><ProgressDetail bookingId={b.id} list={prog.get(b.id) ?? []} canEdit={org.canEdit} /></div>}
+                  {open.has(b.id) && <div className="pg-wrap"><ProgressDetail bookingId={b.id} list={prog.get(b.id) ?? []} /></div>}
                 </li>
               ))}
             </ul>
