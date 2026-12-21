@@ -42,7 +42,7 @@ export type StageTarget = Pick<BrotexContainer, 'unit_id' | 'version' | 'contain
 
 /** Stage buttons (6 shared stages), packing / delivery times and "Sửa ngày". Optional stages can simply be skipped. */
 export function StageControl({ c, canEdit, what, packDefault, deliverDefault, onChanged }: {
-  c: StageTarget; canEdit: boolean; what: string; packDefault: string; deliverDefault: string; onChanged: (msg: string) => void
+  c: StageTarget; canEdit: boolean; what: string; packDefault?: string | null; deliverDefault?: string | null; onChanged: (msg: string) => void
 }) {
   const [stageDlg, setStageDlg] = useState<{ stage: ContStage; edit?: boolean } | null>(null)
   const [busy, setBusy] = useState(false)
@@ -116,7 +116,7 @@ export default function BrotexPanel({ c, trips, canEdit, bookingSupplier, suppli
   return (
     <div className="brx" data-testid="brx-panel">
       <StageControl c={c} canEdit={canEdit} what="container" onChanged={onChanged}
-        packDefault={activeOf('pack')?.trip_at ?? nowMinute()} deliverDefault={activeOf('deliver')?.trip_at ?? nowMinute()} />
+        packDefault={activeOf('pack')?.trip_at} deliverDefault={activeOf('deliver')?.trip_at} />
 
       <div className="brx-boxes">
         {(['pack', 'deliver'] as const).map((p) => (
@@ -134,12 +134,12 @@ export default function BrotexPanel({ c, trips, canEdit, bookingSupplier, suppli
 }
 
 function StageDialog({ c, what, stage, edit, packDefault, deliverDefault, onClose, onDone }: {
-  c: StageTarget; what: string; stage: ContStage; edit?: boolean; packDefault: string; deliverDefault: string
+  c: StageTarget; what: string; stage: ContStage; edit?: boolean; packDefault?: string | null; deliverDefault?: string | null
   onClose: () => void; onDone: (msg: string) => void
 }) {
   const online = useOnline()
-  const [packed, setPacked] = useState<string | null>(stage === 'waiting_pack' ? null : packDefault)
-  const [delivered, setDelivered] = useState<string | null>(stage === 'delivered' ? deliverDefault : null)
+  const [packed, setPacked] = useState<string | null>(() => (stage === 'waiting_pack' ? null : packDefault ?? nowMinute()))
+  const [delivered, setDelivered] = useState<string | null>(() => (stage === 'delivered' ? deliverDefault ?? nowMinute() : null))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const clears = stage === 'waiting_pack' ? (c.packed_at ? 'Ngày giờ đóng hàng' + (c.delivered_at ? ' và ngày giờ giao hàng' : '') : '')

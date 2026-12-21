@@ -64,12 +64,15 @@ async function load(orgId: string, me: string): Promise<Data> {
 
 const TODAY_MAX = 5
 
-function Tile({ icon, title, sub, count, to }: { icon: IconName; title: string; sub: string; count?: number; to: string }) {
+/** Ô kiểu icon app iPhone (Dang 21/12): icon vuông bo góc có nền màu, chữ ngắn bên dưới, số đỏ ở góc */
+function Tile({ icon, title, sub, count, to, color }: { icon: IconName; title: string; sub: string; count?: number; to: string; color: string }) {
   return (
-    <Link to={to} className="ov-tile" data-testid={`tile-${icon}`}>
-      <span className="ov-tile-icon"><Icon name={icon} size={22} /></span>
-      <span className="ov-tile-text"><b>{title}</b><span>{sub}</span></span>
-      {count !== undefined && count > 0 && <span className="ov-count" aria-label={`${count}`}>{count}</span>}
+    <Link to={to} className="ov-app" data-testid={`tile-${icon}`} title={sub}>
+      <span className="ov-app-icon" style={{ background: color }}>
+        <Icon name={icon} size={26} />
+        {count !== undefined && count > 0 && <span className="ov-badge" aria-label={`${count}`}>{count > 99 ? '99+' : count}</span>}
+      </span>
+      <span className="ov-app-label">{title}</span>
     </Link>
   )
 }
@@ -113,12 +116,12 @@ export default function Dashboard() {
 
   const exports = (hasBrx || isOwner) && (
     <div className="ov-export">
-      {hasBrx && <button className="btn" disabled={!!busy} onClick={() => exportGate('pack')} data-testid="xls-pack"
-        title="Excel gửi khách theo từng booking: tài xế / xe / cont đóng hàng Brotex"><Icon name="download" size={16} /> Brotex đóng hàng</button>}
-      {hasBrx && <button className="btn" disabled={!!busy} onClick={() => exportGate('deliver')} data-testid="xls-deliver"
-        title="Excel gửi khách theo từng booking: tài xế / xe / cont kéo giao Brotex"><Icon name="download" size={16} /> Brotex kéo giao</button>}
-      {isOwner && <button className="btn btn-danger" disabled={!!busy} onClick={exportAll} data-testid="xls-all"
-        title="File sao lưu Excel toàn bộ dữ liệu (nội bộ, không gửi khách)"><Icon name="download" size={16} /> Xuất toàn bộ</button>}
+      {hasBrx && <button className="btn btn-sm" disabled={!!busy} onClick={() => exportGate('pack')} data-testid="xls-pack"
+        title="Excel Brotex đóng hàng (gửi khách): chọn booking"><Icon name="download" size={14} /> Đóng</button>}
+      {hasBrx && <button className="btn btn-sm" disabled={!!busy} onClick={() => exportGate('deliver')} data-testid="xls-deliver"
+        title="Excel Brotex kéo giao (gửi khách): chọn booking"><Icon name="download" size={14} /> Giao</button>}
+      {isOwner && <button className="btn btn-sm btn-danger" disabled={!!busy} onClick={exportAll} data-testid="xls-all"
+        title="Xuất toàn bộ: file sao lưu Excel toàn bộ dữ liệu (nội bộ, không gửi khách)"><Icon name="download" size={14} /> Tất cả</button>}
       {busy && <span className="muted small">Đang xuất {busy}…</span>}
       {gate && <BrotexGatePicker orgId={org.orgId} filter={{ status: 'open' }} purpose={gate} onClose={() => setGate(null)}
         onDone={(msg) => { setGate(null); toast(msg) }} />}
@@ -127,21 +130,23 @@ export default function Dashboard() {
 
   return (
     <section className="ov">
-      <PageHeader title="Tổng quan" subtitle={`Hôm nay, ${fmtDate(vnToday())}`}
-        actions={<span className="only-desktop">{exports}</span>} />
+      <PageHeader title="Tổng quan" subtitle={<><span className="only-desktop">Hôm nay, </span>{fmtDate(vnToday())}</>}
+        actions={exports} />
       <ErrorBox>{error}</ErrorBox>
       {!data && !error && <Loading />}
       {data && (
         <>
-          <div className="ov-tiles">
+          <div className="ov-apps">
             {org.canEdit
-              ? <Tile icon="plus" title="New Booking" sub="Tạo booking mới" count={data.createdToday} to="/bookings/new" />
-              : <Tile icon="plus" title="Booking mới hôm nay" sub="Tạo hôm nay" count={data.createdToday} to="/bookings" />}
-            <Tile icon="list" title="Current Booking" sub="Chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
-            <Tile icon="calendar" title="Lịch" sub="Lịch làm hàng" to="/calendar" />
-            <Tile icon="tag" title="Báo giá" sub="Nhà cung cấp · Khách" count={data.quotesSent} to="/quotations?phan=khach" />
+              ? <Tile icon="plus" title="New Booking" sub="Tạo booking mới (số: tạo hôm nay)" count={data.createdToday} to="/bookings/new" color="#2563eb" />
+              : <Tile icon="plus" title="Mới hôm nay" sub="Booking tạo hôm nay" count={data.createdToday} to="/bookings" color="#2563eb" />}
+            <Tile icon="list" title="Current" sub="Booking chưa hoàn thành" count={data.openCount} to="/bookings?status=open" color="#4f46e5" />
+            <Tile icon="calendar" title="Lịch" sub="Lịch làm hàng" to="/calendar" color="#0891b2" />
+            <Tile icon="tag" title="Báo giá" sub="Báo giá đã gửi khách, chờ trả lời" count={data.quotesSent} to="/quotations?phan=khach" color="#d97706" />
+            <Tile icon="chart" title="Báo cáo" sub="Báo cáo" to="/reports" color="#16a34a" />
+            <Tile icon="db" title="Dữ liệu" sub="Dữ liệu & Sao lưu" to="/data" color="#64748b" />
+            {org.isAdmin && <Tile icon="shield" title="Quản trị" sub="Thành viên, nhật ký" to="/admin" color="#1e3a5f" />}
           </div>
-          <div className="only-mobile">{exports}</div>
 
           <div className="ov-grid">
             <Card title="Hôm nay cần xử lý" flush
