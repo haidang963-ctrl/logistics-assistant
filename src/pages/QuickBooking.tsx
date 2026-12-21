@@ -1,7 +1,7 @@
 // U3 (trang tổng duyệt, New Booking bản 4 Dang duyệt 20/12): form ngắn cho booking MỚI.
 // Khách, Tuyến, Khu vực đóng hàng, Số lượng + Loại cont, mỗi cont một dòng Số cont | Tài xế (chọn từ danh sách,
 // hiện SĐT + biển số; tài xế mới hỏi SĐT), ngày đóng / giao chung, "Ngày riêng" cho từng cont.
-// Lưu bằng saveBooking như form đầy đủ (không đổi database); Brotex: tài xế đã chọn thành lần điều xe đóng hàng.
+// Lưu bằng saveBooking như form đầy đủ (không đổi database); Brotex: tài xế đóng hàng / kéo giao thành lần điều xe.
 // "Thêm chi tiết" mở form đầy đủ (/bookings/new?full=1). Sửa booking vẫn dùng form đầy đủ.
 import { useEffect, useId, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -11,15 +11,22 @@ import { Dialog, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../com
 import { useToast } from '../components/toast'
 import { useOrg } from '../lib/auth'
 import { getBooking, saveBooking, type BookingDraft, type UnitDraft } from '../lib/bookings'
-import { addTrip, loadBookingBrotex } from '../lib/brotex'
-import { STATUS_LABEL } from '../lib/labels'
+import { addTrip, loadBookingBrotex, replaceTrip, type UnitTrip } from '../lib/brotex'
+import { STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
 import { blankDriver, findDriver, loadDrivers, saveDriver, type Driver } from '../lib/drivers'
 import { inMaster, loadMaster, type MasterItem, type MasterKind } from '../lib/master'
 import { errorText } from '../lib/supabase'
 import { vnToday } from '../lib/time'
+import type { TransportType } from '../lib/database.types'
 
-interface Row { base?: UnitDraft; container_no: string; driver_name: string; driver_phone: string; truck_plate: string; own: boolean; pack: string | null; del: string | null }
-const blankRow = (): Row => ({ container_no: '', driver_name: '', driver_phone: '', truck_plate: '', own: false, pack: null, del: null })
+// Brotex (Dang 21/12): mỗi cont 2 tài xế, đóng hàng (driver_*) và kéo giao (del_*); mỗi người là một "lần điều xe".
+interface Drv { name: string; phone: string; plate: string }
+interface Row { base?: UnitDraft; container_no: string; driver_name: string; driver_phone: string; truck_plate: string; own: boolean; pack: string | null; del: string | null
+  delDrv: Drv; packTrip?: UnitTrip; delTrip?: UnitTrip }
+const noDrv = (): Drv => ({ name: '', phone: '', plate: '' })
+const blankRow = (): Row => ({ container_no: '', driver_name: '', driver_phone: '', truck_plate: '', own: false, pack: null, del: null, delDrv: noDrv() })
+const tripDrv = (t?: UnitTrip): Drv => ({ name: t?.driver_name ?? '', phone: t?.driver_phone ?? '', plate: t?.truck_plate ?? '' })
+const sameDrv = (a: Drv, b: Drv) => a.name.trim() === b.name.trim() && a.phone.trim() === b.phone.trim() && a.plate.trim().toUpperCase() === b.plate.trim().toUpperCase()
 
 function Pick({ label, value, onChange, list, required, placeholder }: { label: string; value: string; onChange: (v: string) => void; list: string[]; required?: boolean; placeholder?: string }) {
   const id = useId()
@@ -39,7 +46,6 @@ export default function QuickBooking() {
   const { id } = useParams()
   const [base, setBase] = useState<BookingDraft | null>(null)
   const [code, setCode] = useState('')
-  const [packTrips, setPackTrips] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(!!id)
   const org = useOrg()
   const nav = useNavigate()
@@ -51,6 +57,7 @@ export default function QuickBooking() {
   const [sup, setSup] = useState<MasterItem[]>([])
   const [drivers, setDrivers] = useState<Driver[]>([])
   const [customer, setCustomer] = useState('')
+  const [ttype, setTtype] = useState<TransportType>('Domestic')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [area, setArea] = useState('')
@@ -59,7 +66,7 @@ export default function QuickBooking() {
   const [rows, setRows] = useState<Row[]>([blankRow()])
   const [pack, setPack] = useState<string | null>(null)
   const [del, setDel] = useState<string | null>(null)
-  const [newDriver, setNewDriver] = useState<{ i: number; name: string; phone: string; plate: string } | null>(null)
+  const [newDriver, setNewDriver] = useState<{ i: number; del: boolean; name: string; phone: string; plate: string } | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -83,11 +90,11 @@ export default function QuickBooking() {
         internal_notes: str(x.internal_notes), cutoff_at: x.cutoff_at ?? null, empty_return_at: x.empty_return_at ?? null,
         order_expiry_at: x.order_expiry_at ?? null, packing_area: str(x.packing_area),
       })
-      setCustomer(x.customer_name); setFrom(str(x.pickup_location)); setTo(str(x.delivery_location))
+      setCustomer(x.customer_name); setTtype(x.transport_type); setFrom(str(x.pickup_location)); setTo(str(x.delivery_location))
       setArea(str(x.packing_area)); setVtype(str(x.vehicle_type)); setSupplier(str(x.supplier_name))
       const common = { pack: x.transport_at, del: us.find((u) => u.delivery_at)?.delivery_at ?? null }
       setPack(common.pack); setDel(common.del)
-      setPackTrips(new Set(brx.trips.filter((t) => t.purpose === 'pack' && t.state === 'active').map((t) => t.unit_id)))
+      const active = (unit: string, p: 'pack' | 'deliver') => brx.trips.filter((t) => t.unit_id === unit && t.purpose === p && t.state === 'active').at(-1)
       setRows(us.length ? us.map((u) => {
         const d: UnitDraft = {
           id: u.id, version: u.version, vehicle_type: str(u.vehicle_type), driver_name: str(u.driver_name), driver_phone: str(u.driver_phone),
@@ -96,8 +103,9 @@ export default function QuickBooking() {
           inspection: u.inspection ?? false,
         }
         const own = (u.pickup_at ?? null) !== (common.pack ?? null) || (u.delivery_at ?? null) !== (common.del ?? null)
+        const packTrip = active(u.id, 'pack'), delTrip = active(u.id, 'deliver')
         return { base: d, container_no: d.container_no, driver_name: d.driver_name, driver_phone: d.driver_phone, truck_plate: d.truck_plate,
-          own, pack: u.pickup_at, del: u.delivery_at }
+          own, pack: u.pickup_at, del: u.delivery_at, delDrv: tripDrv(delTrip), packTrip, delTrip }
       }) : [blankRow()])
     }).catch((e) => live && setError(errorText(e))).finally(() => live && setLoading(false))
     return () => { live = false }
@@ -106,6 +114,9 @@ export default function QuickBooking() {
   if (!org.canEdit) return <EmptyState icon="user" title="Bạn chỉ có quyền xem" />
   if (loading) return <Loading />
   const names = (l: MasterItem[]) => l.filter((i) => i.active).map((i) => i.name)
+  const custRow = cust.find((x) => x.name.trim().toLowerCase() === customer.trim().toLowerCase()) as (MasterItem & { flow?: string }) | undefined
+  const brxCustomer = custRow?.flow === 'brotex_cotton'
+  const brx = brxCustomer && ttype === 'Domestic'
   const setRow = (i: number, p: Partial<Row>) => setRows((r) => r.map((x, n) => (n === i ? { ...x, ...p } : x)))
   const kept = rows.filter((r) => r.base?.id).length
   const setCount = (n: number) => {
@@ -117,10 +128,15 @@ export default function QuickBooking() {
     const d = findDriver(drivers, name)
     setRow(i, d ? { driver_name: d.name, driver_phone: d.phone ?? '', truck_plate: d.truck_plate ?? '' } : { driver_name: name })
   }
-  function checkNewDriver(i: number) {
+  function pickDelDriver(i: number, name: string) {
+    const d = findDriver(drivers, name)
+    setRow(i, { delDrv: d ? { name: d.name, phone: d.phone ?? '', plate: d.truck_plate ?? '' } : { ...rows[i].delDrv, name } })
+  }
+  function checkNewDriver(i: number, del = false) {
     const r = rows[i]
-    if (r.driver_name.trim() && !findDriver(drivers, r.driver_name) && !r.driver_phone)
-      setNewDriver({ i, name: r.driver_name.trim(), phone: '', plate: r.truck_plate })
+    const d = del ? r.delDrv : { name: r.driver_name, phone: r.driver_phone, plate: r.truck_plate }
+    if (d.name.trim() && !findDriver(drivers, d.name) && !d.phone)
+      setNewDriver({ i, del, name: d.name.trim(), phone: '', plate: d.plate })
   }
   async function saveNewDriver() {
     if (!newDriver) return
@@ -129,20 +145,29 @@ export default function QuickBooking() {
       setDrivers(await loadDrivers(org.orgId))
       toast(`Đã lưu tài xế ${newDriver.name}.`)
     } catch (e) { setError(errorText(e)) }
-    setRow(newDriver.i, { driver_phone: newDriver.phone, truck_plate: newDriver.plate.toUpperCase() })
+    const nd = newDriver
+    setRows((rs) => rs.map((x, n) => (n !== nd.i ? x : nd.del
+      ? { ...x, delDrv: { ...x.delDrv, phone: nd.phone, plate: nd.plate.toUpperCase() } }
+      : { ...x, driver_phone: nd.phone, truck_plate: nd.plate.toUpperCase() })))
     setNewDriver(null)
   }
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!customer.trim()) return setError('Cần chọn khách.')
+    if (brx) {
+      const miss = rows.findIndex((r) => r.delDrv.name.trim() && !(r.own ? r.del : del))
+      if (miss >= 0) return setError(`Cont ${miss + 1}: có tài xế giao thì cần ngày giao hàng.`)
+      const missPack = rows.findIndex((r) => r.driver_name.trim() && !(r.own ? r.pack : pack))
+      if (missPack >= 0) return setError(`Cont ${missPack + 1}: có tài xế đóng hàng thì cần ngày đóng hàng.`)
+    }
     setSaving(true); setError('')
     try {
       const b: BookingDraft = base ? {
-        ...base, customer_name: customer.trim(), pickup_location: from.trim(), delivery_location: to.trim(), transport_at: pack,
+        ...base, transport_type: ttype, customer_name: customer.trim(), pickup_location: from.trim(), delivery_location: to.trim(), transport_at: pack,
         vehicle_type: vtype.trim(), unit_count: rows.length, packing_area: area.trim(), supplier_name: supplier.trim(),
       } : {
-        booking_date: vnToday(), transport_type: 'Domestic', customer_name: customer.trim(), pickup_location: from.trim(),
+        booking_date: vnToday(), transport_type: ttype, customer_name: customer.trim(), pickup_location: from.trim(),
         delivery_location: to.trim(), transport_at: pack, vehicle_type: vtype.trim(), unit_count: rows.length, supplier_name: supplier.trim(),
         status: 'New', special_instructions: '', internal_notes: '', cutoff_at: null, empty_return_at: null, order_expiry_at: null,
         packing_area: area.trim(),
@@ -162,15 +187,21 @@ export default function QuickBooking() {
         ...(supplier.trim() && !inMaster(sup, supplier) ? [{ kind: 'supplier' as const, name: supplier.trim() }] : []),
       ]
       const saved = await saveBooking(org.orgId, b, units, fresh)
-      // Brotex: tài xế đóng hàng là "lần điều xe" (unit_trips), như khi điều xe ở trang chi tiết
-      const c = cust.find((x) => x.name.trim().toLowerCase() === customer.trim().toLowerCase()) as (MasterItem & { flow?: string }) | undefined
-      if (c?.flow === 'brotex_cotton') {
+      // Brotex: tài xế đóng hàng / kéo giao là "lần điều xe" (unit_trips), như khi điều xe ở trang chi tiết.
+      // Chưa có lần điều xe -> thêm; đã có và đổi tài xế / SĐT / biển số -> "Đổi tài xế/xe" (dòng cũ thành Đã thay).
+      if (brx) {
         const { units: su } = await getBooking(saved.id)
+        const sync = async (unitId: string, purpose: 'pack' | 'deliver', d: Drv, at: string | null, old?: UnitTrip) => {
+          if (!d.name.trim() || !at) return
+          const draft = { purpose, trip_at: at, supplier_name: supplier.trim(), driver_name: d.name.trim(), driver_phone: d.phone.trim(), truck_plate: d.plate.trim().toUpperCase(), notes: '' }
+          if (!old) await addTrip(unitId, draft)
+          else if (!sameDrv(d, tripDrv(old))) await replaceTrip(old, { ...draft, trip_at: old.trip_at })
+        }
         for (const [i, r] of rows.entries()) {
           const u = su.find((x) => x.seq === i + 1)
-          const at = r.own ? r.pack : pack
-          if (u && r.driver_name.trim() && at && !packTrips.has(u.id))
-            await addTrip(u.id, { purpose: 'pack', trip_at: at, supplier_name: supplier.trim(), driver_name: r.driver_name, driver_phone: r.driver_phone, truck_plate: r.truck_plate, notes: '' })
+          if (!u) continue
+          await sync(u.id, 'pack', { name: r.driver_name, phone: r.driver_phone, plate: r.truck_plate }, r.own ? r.pack : pack, r.packTrip)
+          await sync(u.id, 'deliver', r.delDrv, r.own ? r.del : del, r.delTrip)
         }
       }
       toast(base ? `Đã lưu ${saved.booking_code}.` : `Đã tạo booking ${saved.booking_code}.`)
@@ -188,7 +219,15 @@ export default function QuickBooking() {
         actions={<Link to={base ? `/bookings/${base.id}` : '/bookings'} className="btn btn-ghost only-desktop"><Icon name="back" size={16} /> Quay lại</Link>} />
       <ErrorBox>{error}</ErrorBox>
       <fieldset disabled={saving} className="qb-body">
-        <Pick label="1. Tên khách" required value={customer} onChange={setCustomer} list={names(cust)} />
+        <div className="qb-2">
+          <Pick label="1. Tên khách" required value={customer} onChange={setCustomer} list={names(cust)} />
+          <Field label="Loại hình">
+            <select value={ttype} onChange={(e) => setTtype(e.target.value as TransportType)}>
+              {TRANSPORT_TYPES.slice().reverse().map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
+            </select>
+          </Field>
+        </div>
+        {brxCustomer && ttype !== 'Domestic' && <p className="qb-warn" role="alert">Khách Brotex: chọn Nội địa thì mới có điều xe đóng hàng / kéo giao cho từng cont.</p>}
         <div className="qb-2">
           <Pick label="2. Từ (điểm lấy hàng)" value={from} onChange={setFrom} list={names(loc)} />
           <Pick label="Đến (điểm giao)" value={to} onChange={setTo} list={names(loc)} />
@@ -207,17 +246,24 @@ export default function QuickBooking() {
           </Field>
           <Pick label="Loại cont" value={vtype} onChange={setVtype} list={names(vt)} placeholder="VD: 40HC" />
         </div>
-        <p className="muted small" style={{ margin: 0 }}>Số cont, tài xế: điền được sau.</p>
+        <p className="muted small" style={{ margin: 0 }}>{brx ? 'Số cont, tài xế đóng hàng / kéo giao: điền được sau.' : 'Số cont, tài xế: điền được sau.'}</p>
         <datalist id={driverList}>{drivers.filter((d) => d.active).map((d) => <option key={d.id} value={d.name} />)}</datalist>
         {rows.map((r, i) => (
-          <div key={i} className="qb-row" data-testid="qb-row">
+          <div key={i} className={brx ? 'qb-row qb-row-brx' : 'qb-row'} data-testid="qb-row">
             <b className="qb-n">{i + 1}</b>
             <input aria-label={`Số cont ${i + 1}`} placeholder="Số cont" value={r.container_no} onChange={(e) => setRow(i, { container_no: e.target.value })} />
             <span className="qb-drv">
-              <input aria-label={`Tài xế cont ${i + 1}`} placeholder="Tài xế" list={driverList} value={r.driver_name}
+              <input aria-label={brx ? `Tài xế đóng hàng cont ${i + 1}` : `Tài xế cont ${i + 1}`} placeholder={brx ? 'Tài xế đóng hàng' : 'Tài xế'} list={driverList} value={r.driver_name}
                 onChange={(e) => pickDriver(i, e.target.value)} onBlur={() => checkNewDriver(i)} />
               {(r.driver_phone || r.truck_plate) && <span className="qb-sub">{[r.driver_phone, r.truck_plate].filter(Boolean).join(' · ')}</span>}
             </span>
+            {brx && (
+              <span className="qb-drv">
+                <input aria-label={`Tài xế kéo giao cont ${i + 1}`} placeholder="Tài xế kéo giao" list={driverList} value={r.delDrv.name}
+                  onChange={(e) => pickDelDriver(i, e.target.value)} onBlur={() => checkNewDriver(i, true)} />
+                {(r.delDrv.phone || r.delDrv.plate) && <span className="qb-sub">{[r.delDrv.phone, r.delDrv.plate].filter(Boolean).join(' · ')}</span>}
+              </span>
+            )}
             <span className="qb-own">
               <span className="muted small">{r.base && <span className="st3 st3-cg" style={{ marginRight: 6 }}>{STATUS_LABEL[r.base.status]}</span>}{r.own ? 'Dùng ngày riêng' : 'Dùng ngày chung'}</span>
               <button type="button" className="link-btn" aria-expanded={r.own} onClick={() => setRow(i, { own: !r.own, pack: r.pack ?? pack, del: r.del ?? del })}>
