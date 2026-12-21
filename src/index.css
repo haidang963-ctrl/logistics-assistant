@@ -917,7 +917,7 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 /* =========================================================================
    U3 – New Booking gọn (bản 4)
    ========================================================================= */
-.qb { max-width: 720px; }
+.qb { max-width: 1120px; }
 .qb-body { border: 0; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 12px; }
 .qb-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .qb-step { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -1094,18 +1094,40 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .bd-unit.open > .note-line { margin: 0 12px 12px; }
 .unit-sheet > .note-line { margin-top: var(--sp-3); }
 
-/* Form gọn (Dang 21/12): mỗi xe một dòng gọn — Loại xe (trống = loại chung) · Số cont · Tài xế · nút lịch "Ngày riêng" */
-.qb-row { display: grid; gap: 6px 8px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px;
-  grid-template-columns: 24px 104px minmax(0, 1fr) minmax(0, 1.2fr) 44px; grid-template-areas: "n type cont d1 cal" ". x x x x"; }
-.qb-row input { width: 100%; }
-.qb-n { grid-area: n; align-self: center; text-align: center; }
-.qb-type { grid-area: type; } .qb-cont { grid-area: cont; } .qb-d1 { grid-area: d1; } .qb-d2 { grid-area: d2; }
-.qb-cal { grid-area: cal; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--text-2); }
-.qb-cal[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
-.qb-dates { grid-area: x; display: flex; flex-direction: column; gap: 6px; background: var(--blue-50); border-radius: 8px; padding: 6px; }
-.qb-row-brx { grid-template-columns: 24px 104px minmax(0, 1fr) minmax(0, 1fr) 44px; grid-template-areas: "n type cont cont cal" ". d1 d1 d2 d2" ". x x x x"; }
+/* Form gọn mục 7 (Dang 21/12): bảng xe — Loại xe · Số cont / xe · Tài xế · Ngày đóng · Ngày giao (laptop: bảng; iPhone: mỗi xe một thẻ) */
+.qbt { display: grid; gap: 8px; }
+.qbt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.qbt-title { font-weight: 600; font-size: var(--fs-sm); }
+.qbt-sum { font-size: var(--fs-sm); color: var(--blue); font-weight: 600; }
+.qbt-grid { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); overflow: hidden; }
+.qbt-tr { display: grid; grid-template-columns: 30px 104px minmax(0, 1fr) minmax(0, 1.2fr) 236px 236px 32px; gap: 8px; align-items: start;
+  padding: 8px 10px; border-top: 1px solid var(--line); }
+.qbt-grid.brx .qbt-tr { grid-template-columns: 30px 96px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 224px 224px 32px; }
+.qbt-tr:first-child { border-top: 0; }
+.qbt-th { background: #f3f5f8; font-size: var(--fs-xs); font-weight: 700; color: var(--text-2); text-transform: uppercase; letter-spacing: .02em; padding-top: 9px; padding-bottom: 9px; }
+.qbt-n { font-weight: 700; text-align: center; padding-top: 11px; display: grid; justify-items: center; gap: 4px; }
+.qbt-st { font-size: 10px; padding: 1px 4px; }
+.qbt-c { display: grid; gap: 2px; min-width: 0; margin: 0; }
+.qbt-c input { width: 100%; }
+.qbt-l { display: none; }
+.qbt-x { width: 32px; height: 40px; border: 0; background: none; color: var(--text-3, #9ca3af); cursor: pointer; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; }
+.qbt-x:hover:not(:disabled) { background: #fef2f2; color: #b91c1c; }
+.qbt-x:disabled { opacity: .3; cursor: default; }
+.qbt .dt-input.time::before { display: none; }
+.qbt .dt-input.time input { padding-right: 8px; }
+.qbt .dt-pair { grid-template-columns: minmax(0, 1fr) 72px; gap: 6px; }
+.qbt-add { justify-self: start; color: var(--blue); font-weight: 600; }
 @media (max-width: 760px) {
-  .qb-row { grid-template-columns: 24px 92px minmax(0, 1fr) 44px; grid-template-areas: "n type cont cont" ". d1 d1 cal" ". x x x"; }
-  .qb-row-brx { grid-template-areas: "n type cont cal" ". d1 d1 d1" ". d2 d2 d2" ". x x x"; }
+  .qbt-grid { border: 0; background: none; display: grid; gap: 10px; overflow: visible; }
+  .qbt-tr, .qbt-grid.brx .qbt-tr { position: relative; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 8px 10px; border: 1px solid var(--line);
+    border-radius: 10px; background: var(--surface); padding: 10px 12px 12px;
+    grid-template-areas: "n n" "type id" "d1 d1" "pk pk" "dl dl"; }
+  .qbt-grid.brx .qbt-tr { grid-template-areas: "n n" "type id" "d1 d1" "d2 d2" "pk pk" "dl dl"; }
+  .qbt-n { grid-area: n; text-align: left; padding: 0; display: flex; gap: 8px; align-items: center; justify-items: start; }
+  .qbt-n::before { content: 'Xe'; font-weight: 700; margin-right: -4px; }
+  .qbt-type { grid-area: type; } .qbt-id { grid-area: id; } .qbt-d1 { grid-area: d1; } .qbt-d2 { grid-area: d2; } .qbt-pk { grid-area: pk; } .qbt-dl { grid-area: dl; }
+  .qbt-l { display: block; font-size: var(--fs-xs); font-weight: 600; color: var(--text-2); }
+  .qbt-x { position: absolute; top: 4px; right: 4px; }
+  .qbt-pk, .qbt-dl { grid-template-columns: 76px minmax(0, 1fr); align-items: center; gap: 8px; }
+  .qbt .dt-pair { grid-template-columns: minmax(0, 1fr) 80px; }
 }
-.qb-dl { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-2); font-weight: 600; }
