@@ -1095,9 +1095,6 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   border-radius: 999px; padding: 3px 12px; font: inherit; font-size: var(--fs-xs); font-weight: 600; cursor: pointer; min-height: 28px; }
 .note-add:hover { background: #fffbeb; }
 .bd-note { margin-bottom: var(--sp-3); }
-.bd-l3 { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); font-size: var(--fs-xs); color: #92400e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.bd-unit.open > .note-line, .bd-unit.open > .note-add { margin: 0 12px 12px; }
-.unit-sheet > .note-line, .unit-sheet > .note-add { margin-top: var(--sp-3); }
 
 /* Form gọn mục 7 (Dang 21/12): bảng xe — Loại xe · Số cont / xe · Tài xế · Ngày đóng · Ngày giao (laptop: bảng; iPhone: mỗi xe một thẻ) */
 .qbt { display: grid; gap: 8px; }

@@ -7,8 +7,7 @@ import BrotexPanel, { StageControl } from './BrotexContainer'
 import UnitQuickEdit from './UnitQuickEdit'
 import { useToast } from './toast'
 import { useOrg } from '../lib/auth'
-import NoteLine from './NoteLine'
-import { getBooking, updateUnit, type Booking, type BookingUnit } from '../lib/bookings'
+import { getBooking, type Booking, type BookingUnit } from '../lib/bookings'
 import { loadBookingBrotex, type BrotexContainer, type UnitTrip } from '../lib/brotex'
 import { loadDrivers, type Driver } from '../lib/drivers'
 import { loadMaster, type MasterItem } from '../lib/master'
@@ -78,9 +77,6 @@ export default function UnitSheet({ bookingId, unitId, title, onClose, onChanged
           ? <BrotexPanel c={c} trips={data!.brx.trips.filter((t) => t.unit_id === u.id)} canEdit={org.canEdit}
               bookingSupplier={data!.booking.supplier_name} suppliers={suppliers} drivers={drivers} onChanged={changed} />
           : <NormalUnitPanel u={u} canEdit={org.canEdit} onChanged={changed} onEdit={() => setEdit(true)} />)}
-        {u && u.status !== 'Cancelled' && <NoteLine label={`Ghi chú ${c ? 'cont' : 'xe'} ${u.seq}`} addLabel={`Thêm ghi chú ${c ? 'cont' : 'xe'}`} value={u.notes} canEdit={org.canEdit} testId="unit-note"
-          placeholder="Chi phí phát sinh, kinh nghiệm…"
-          onSave={async (txt) => { await updateUnit(u, { notes: txt.trim() || null }); changed('Đã lưu ghi chú xe.') }} />}
       </div>
       {edit && u && (
         <UnitQuickEdit unit={u} code={data!.booking.booking_code} onClose={() => setEdit(false)}
