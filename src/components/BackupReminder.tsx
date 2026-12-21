@@ -27,7 +27,7 @@ export default function BackupReminder() {
     return () => { live = false }
   }, [org.isAdmin, org.orgId, online, hidden])
 
-  if (!org.isAdmin || hidden || days === null) return null
+  if (!org.isAdmin || !online || hidden || days === null) return null
 
   async function run() {
     setBusy('Đang chuẩn bị…')
