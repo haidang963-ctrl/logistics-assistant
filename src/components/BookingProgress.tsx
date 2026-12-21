@@ -13,7 +13,7 @@ export type ProgressMap = Map<string, Timeline[]>
 const RELOAD = 'la-progress-reload'
 
 /** Loads vehicles / containers and Brotex trips of the listed bookings and builds one timeline per live vehicle. */
-export interface ProgBooking { id: string; unit_count: number; transport_at: string | null }
+export interface ProgBooking { id: string; unit_count: number; transport_at: string | null; transport_type?: string | null }
 
 export async function loadProgress(orgId: string, bookings: ProgBooking[]): Promise<ProgressMap> {
   const map: ProgressMap = new Map()
@@ -31,10 +31,13 @@ export async function loadProgress(orgId: string, bookings: ProgBooking[]): Prom
   const conts = new Map<string, TlCont>(brx.containers.map((c) => [c.unit_id, c]))
   const trips = brx.trips as unknown as TlTrip[]
   const today = vnToday()
+  const imports = new Set(bookings.filter((b) => b.transport_type === 'Import').map((b) => b.id))
+  // Nhập khẩu: cả booking cùng một hàng bước (có kiểm hoá nếu một xe có)
+  const insp = new Set(units.filter((u) => u.status !== 'Cancelled' && (u.inspection || u.cont_stage === 'waiting_inspection')).map((u) => u.booking_id))
   for (const u of units) {
     if (u.status === 'Cancelled') continue
     const list = map.get(u.booking_id) ?? []
-    list.push(unitTimeline(u, conts.get(u.id), trips, today))
+    list.push(unitTimeline(u, conts.get(u.id), trips, today, { importing: imports.has(u.booking_id), insp: insp.has(u.booking_id) }))
     map.set(u.booking_id, list)
   }
   // Booking chưa có dòng xe / cont nào (vd 1 × Xe tải 2T chưa nhập xe): vẫn hiện "Xe 1/1 · Chưa điều xe"
@@ -43,7 +46,7 @@ export async function loadProgress(orgId: string, bookings: ProgBooking[]): Prom
     map.set(b.id, Array.from({ length: Math.max(1, b.unit_count || 1) }, (_, i) => unitTimeline({
       id: `${b.id}-v${i + 1}`, seq: i + 1, status: 'New', truck_plate: null, driver_name: null, driver_phone: null,
       container_no: null, pickup_at: b.transport_at, delivery_at: null,
-    }, undefined, [], today)))
+    }, undefined, [], today, { importing: imports.has(b.id), insp: false })))
   }
   return map
 }
@@ -56,10 +59,10 @@ export function useProgress(orgId: string, bookings: ProgBooking[]): ProgressMap
     window.addEventListener(RELOAD, on)
     return () => window.removeEventListener(RELOAD, on)
   }, [])
-  const key = bookings.map((b) => `${b.id}|${b.unit_count}|${b.transport_at ?? ''}`).join(',')
+  const key = bookings.map((b) => `${b.id}|${b.unit_count}|${b.transport_at ?? ''}|${b.transport_type ?? ''}`).join(',')
   useEffect(() => {
     let live = true
-    const list = key ? key.split(',').map((k) => { const [id, n, t] = k.split('|'); return { id, unit_count: Number(n), transport_at: t || null } }) : []
+    const list = key ? key.split(',').map((k) => { const [id, n, t, ty] = k.split('|'); return { id, unit_count: Number(n), transport_at: t || null, transport_type: ty || null } }) : []
     loadProgress(orgId, list).then((m) => { if (live) setMap(m) }).catch(() => { if (live) setMap(new Map()) })
     return () => { live = false }
   }, [orgId, key, tick])
@@ -120,11 +123,11 @@ export function ProgressDetail({ bookingId, list }: { bookingId: string; list: T
         <div key={t.unit.id} className="pg-unit" data-testid="pg-unit">
           <div className="pg-head"><b>{n + 1} · {contName(t)}</b><span className={TONE[t.tone]}>{t.label}</span></div>
           <Dots t={t} onPick={(i) => setPick({ t, i })} />
-          <div className="pg-bar" aria-label={`Đóng ${dm(t.packAt)}, hôm nay ${dm(vnToday())}, giao ${dm(t.delAt)}`}>
+          <div className="pg-bar" aria-label={`${t.importing ? 'Pickup' : 'Đóng'} ${dm(t.packAt)}, hôm nay ${dm(vnToday())}, giao ${dm(t.delAt)}`}>
             <span className="pg-track"><span className={`pg-fill ${TONE[t.tone]}`} style={{ width: `${t.pos}%` }} />
               {t.tone !== 'done' && <span className="pg-today" style={{ left: `${t.pos}%` }} />}</span>
             <span className="pg-dates">
-              <span>Đóng {dm(t.packAt)}{t.packDone ? ' ✓' : ''}</span>
+              <span>{t.importing ? 'Pickup' : 'Đóng'} {dm(t.packAt)}{t.packDone ? ' ✓' : ''}</span>
               {t.tone !== 'done' && t.pos > 20 && t.pos < 80 && <b style={{ left: `${t.pos}%` }}>Hôm nay {dm(vnToday())}</b>}
               <span>Giao {dm(t.delAt)}{t.delDone ? ' ✓' : ''}</span>
             </span>

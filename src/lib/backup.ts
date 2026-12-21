@@ -127,7 +127,7 @@ export function cellIn(type: ColType, raw: unknown): unknown {
 /** The typed client only knows tables by literal name; backup works on table names given as strings. */
 interface AnyQuery extends PromiseLike<{ data: unknown[] | null; error: { message: string } | null }> {
   select(c: string): AnyQuery; eq(k: string, v: unknown): AnyQuery; order(c: string, o?: { ascending?: boolean }): AnyQuery
-  range(a: number, b: number): AnyQuery; limit(n: number): AnyQuery; insert(v: object): AnyQuery
+  range(a: number, b: number): AnyQuery; limit(n: number): AnyQuery; insert(v: object): AnyQuery; in(k: string, v: unknown[]): AnyQuery
 }
 const from = (t: string) => (supabase as unknown as { from: (t: string) => AnyQuery }).from(t)
 
@@ -298,6 +298,20 @@ export async function loadExportHistory(orgId: string): Promise<ExportHistoryRow
     .eq('org_id', orgId).order('created_at', { ascending: false }).limit(20)
   if (error) throw error
   return (data ?? []) as unknown as ExportHistoryRow[]
+}
+/** Lần sao lưu (file Excel toàn bộ) gần nhất của tổ chức, null nếu chưa có */
+export async function lastBackupAt(orgId: string): Promise<string | null> {
+  const { data, error } = await from('export_history').select('created_at').eq('org_id', orgId).eq('status', 'success')
+    .in('scope', ['full_backup', 'auto_backup_before_restore']).order('created_at', { ascending: false }).limit(1)
+  if (error) throw error
+  return ((data ?? []) as unknown as { created_at: string }[])[0]?.created_at ?? null
+}
+/** Nhắc sao lưu khi quá 7 ngày (Dang 21/12) */
+export const BACKUP_EVERY_DAYS = 7
+export function backupDue(last: string | null, now = Date.now()): number | null {
+  if (!last) return Infinity
+  const days = Math.floor((now - Date.parse(last)) / 864e5)
+  return days >= BACKUP_EVERY_DAYS ? days : null
 }
 export const SCOPE_LABEL: Record<string, string> = {
   full_backup: 'Sao lưu', auto_backup_before_restore: 'Tự sao lưu trước khôi phục', restore_merge: 'Khôi phục (gộp)',

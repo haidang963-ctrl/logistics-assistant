@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs'
 import { describe, expect, it } from 'vitest'
-import { SHEETS, cellIn, cellOut, columnType, readSheet, writeSheet } from './backup'
+import { SHEETS, backupDue, cellIn, cellOut, columnType, readSheet, writeSheet } from './backup'
 
 describe('backup cells (Vietnam time, readable, read back)', () => {
   it('column types', () => {
@@ -73,4 +73,11 @@ describe.skipIf(!API)('backup → Excel → restore preview against PostgREST', 
     expect((data.bookings as unknown[]).length).toBeGreaterThan(0)
     for (const t of r.tables) expect({ t: t.table, ins: t.insert, upd: t.update, off: t.off }).toEqual({ t: t.table, ins: 0, upd: 0, off: 0 })
   })
+})
+
+describe('backupDue (nhắc sao lưu)', () => {
+  const now = Date.parse('2026-12-21T05:00:00Z')
+  it('chưa sao lưu lần nào → nhắc', () => expect(backupDue(null, now)).toBe(Infinity))
+  it('dưới 7 ngày → không nhắc', () => expect(backupDue('2026-12-15T06:00:00Z', now)).toBeNull())
+  it('từ 7 ngày → số ngày', () => expect(backupDue('2026-12-14T04:00:00Z', now)).toBe(7))
 })

@@ -16,6 +16,18 @@ export const STAGE_LABEL: Record<ContStage, string> = {
   waiting_delivery: 'Đang giao hàng',
   delivered: 'Đã giao hàng',
 }
+/** Nhập khẩu (Dang 21/12): Chờ lấy hàng → (Chờ kiểm hoá, nếu tick) → Đang giao hàng → Đã giao hàng.
+ *  Giờ lấy hàng lưu ở packed_at (cùng cột với giờ đóng hàng), nên không đổi database. */
+export function stagesFor(importing: boolean, insp: boolean, current?: ContStage): ContStage[] {
+  if (!importing) return STAGES
+  const list: ContStage[] = insp ? ['waiting_pack', 'waiting_inspection', 'waiting_delivery', 'delivered'] : ['waiting_pack', 'waiting_delivery', 'delivered']
+  // xe cũ lỡ ở giai đoạn không dùng cho nhập khẩu: vẫn hiện để không mất chọn
+  return current && !list.includes(current) ? STAGES.filter((x) => list.includes(x) || x === current) : list
+}
+export function stageLabel(s: ContStage, importing = false): string {
+  return importing && s === 'waiting_pack' ? 'Chờ lấy hàng' : STAGE_LABEL[s]
+}
+export const packWord = (importing = false) => (importing ? 'pickup' : 'đóng hàng')
 export const PURPOSE_LABEL: Record<TripPurpose, string> = { pack: 'Đóng hàng', deliver: 'Giao hàng' }
 export const TRIP_STATE_LABEL: Record<TripState, string> = { active: 'Đang thực hiện', replaced: 'Đã thay', cancelled: 'Đã huỷ' }
 
