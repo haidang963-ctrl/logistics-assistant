@@ -200,7 +200,7 @@ export default function BookingDetail() {
           { label: 'Cập nhật lần cuối', value: fmtDateTime(b.updated_at) },
           { label: 'Tạo lúc', value: fmtDateTime(b.created_at) },
           ...DEADLINE_FIELDS.filter((d) => b[d.key]).map((d) => ({ label: d.label, value: fmtDateTime(b[d.key]) })),
-          { label: 'Yêu cầu đặc biệt', value: b.special_instructions && <span className="pre">{b.special_instructions}</span>, wide: true },
+          { label: 'Ghi chú', value: b.special_instructions && <span className="pre">{b.special_instructions}</span>, wide: true },
           { label: 'Ghi chú nội bộ', value: b.internal_notes && <span className="pre">{b.internal_notes}</span>, wide: true },
           { label: 'Nhà vận tải', value: b.supplier_name },
           { label: 'Khu vực đóng hàng', value: b.packing_area },
@@ -209,9 +209,9 @@ export default function BookingDetail() {
 
       {tab === 'units' && <Card title={`Xe / Container (${units.length})`}
         actions={org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn btn-ghost"><Icon name="plus" size={16} /> Thêm / sửa</Link>}>
-        <div className="bd-note"><NoteLine label="Ghi chú booking" addLabel="Thêm ghi chú booking" value={b.special_instructions} canEdit={org.canEdit} testId="booking-note"
+        <div className="bd-note"><NoteLine label="Ghi chú" addLabel="Thêm ghi chú" value={b.special_instructions} canEdit={org.canEdit} testId="booking-note"
           placeholder="Ghi chung cho cả lô hàng; riêng xe nào thì ghi rõ, VD: Xe 2 neo 1 đêm, phí 500k, thu lại khách"
-          onSave={async (t) => { await setBookingNote(b, t); toast('Đã lưu ghi chú booking.'); void load() }} /></div>
+          onSave={async (t) => { await setBookingNote(b, t); toast('Đã lưu ghi chú.'); void load() }} /></div>
         {units.length === 0 ? (
           <EmptyState icon="truck" title="Chưa có xe/container" />
         ) : (

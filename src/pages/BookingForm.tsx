@@ -366,7 +366,7 @@ export default function BookingForm() {
         <Section number={5} title="Ghi chú" defaultOpen={!isPhoneWidth()}
           summary={b.special_instructions || b.internal_notes ? 'Có ghi chú' : 'Không có'}>
           <div className="form-grid">
-            <Field label="Yêu cầu đặc biệt" hint="Có thể gửi cho nhà vận tải / khách hàng">
+            <Field label="Ghi chú" hint="Ghi chung cho cả lô; riêng xe nào thì ghi rõ. Có trong Excel booking">
               <textarea rows={3} value={b.special_instructions} onChange={(e) => setField('special_instructions', e.target.value)} />
             </Field>
             <Field label="Ghi chú nội bộ" hint="Chỉ nội bộ xem, không xuất cho khách hàng">
