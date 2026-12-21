@@ -9,6 +9,7 @@ import Icon, { type IconName } from './Icon'
 import { BellButton, NotifySwitch } from './NotificationBell'
 import { Dialog } from './ui'
 import PasswordDialog from './PasswordDialog'
+import BackupReminder from './BackupReminder'
 
 interface NavItem { to: string; label: string; short: string; icon: IconName }
 
@@ -105,6 +106,7 @@ function Shell({ children }: { children: ReactNode }) {
 
       <main className="content">
         {!online && <div className="offline">Mất kết nối mạng. Thay đổi chưa lưu sẽ KHÔNG được lưu cho đến khi có mạng trở lại.</div>}
+        <BackupReminder />
         {children}
       </main>
 
