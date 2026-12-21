@@ -5,7 +5,7 @@ import StatusBadge from '../components/StatusBadge'
 import { useToast } from '../components/toast'
 import { Card, Dialog, EmptyState, ErrorBox, InfoGrid, Loading } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { DEADLINE_FIELDS, getBooking, getHistory, route, setBookingStatus, type Booking, type BookingUnit } from '../lib/bookings'
+import { DEADLINE_FIELDS, getBooking, getHistory, route, setBookingNote, setBookingStatus, updateUnit, vehicleMix, type Booking, type BookingUnit } from '../lib/bookings'
 import type { AuditLogRow, BookingStatus } from '../lib/database.types'
 import { FIELD_LABEL, STATUSES, STATUS_LABEL, TRANSPORT_LABEL } from '../lib/labels'
 import { errorText } from '../lib/supabase'
@@ -25,6 +25,7 @@ import { STAGE_LABEL, loadBookingBrotex, type BrotexContainer, type UnitTrip } f
 import type { ContStage } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
 import { loadDrivers, type Driver } from '../lib/drivers'
+import NoteLine from '../components/NoteLine'
 
 // Link columns are derived from names; showing them in history would only add noise.
 const HIDDEN_FIELDS = new Set(['customer_id', 'supplier_id', 'pickup_location_id', 'delivery_location_id', 'vehicle_type_id', 'seq'])
@@ -172,13 +173,13 @@ export default function BookingDetail() {
         <div className="summary-top">
           <div>
             {/* Dang 21/12: "Tên khách - Khu vực" nổi bật (xanh, đậm), mã booking màu chữ thường */}
-            <h1 className="summary-code bd-cust"><span>{b.customer_name}{b.packing_area && <span data-testid="booking-packing-area"> - {b.packing_area}</span>}</span> <Status3 status={b.status} /></h1>
-            <div className="summary-customer bd-code">{b.booking_code}</div>
+            <h1 className="summary-code bd-cust"><span>{b.customer_name}{b.packing_area && <span data-testid="booking-packing-area"> - {b.packing_area}</span>}</span></h1>
+            <div className="summary-customer bd-code">{b.booking_code} <Status3 status={b.status} /></div>
           </div>
           {org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn-icon bd-edit" aria-label="Sửa booking"><Icon name="edit" size={18} /></Link>}
         </div>
         <div className="bd-facts">
-          <span>{[route(b), `${b.unit_count} × ${b.vehicle_type || 'xe'}`, TRANSPORT_LABEL[b.transport_type]].filter(Boolean).join(' · ')}</span>
+          <span>{[route(b), vehicleMix(b, units), TRANSPORT_LABEL[b.transport_type]].filter(Boolean).join(' · ')}</span>
           {(b.transport_at || units.some((u) => u.delivery_at)) && (
             <span className="muted">{[b.transport_at && `Đóng / lấy ${fmtDateTime(b.transport_at)}`,
               units.find((u) => u.delivery_at)?.delivery_at && `Giao ${fmtDateTime(units.find((u) => u.delivery_at)!.delivery_at)}`].filter(Boolean).join(' · ')}</span>
@@ -220,6 +221,9 @@ export default function BookingDetail() {
 
       {tab === 'units' && <Card title={`Xe / Container (${units.length})`}
         actions={org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn btn-ghost"><Icon name="plus" size={16} /> Thêm / sửa</Link>}>
+        <div className="bd-note"><NoteLine label="Ghi chú booking" value={b.special_instructions} canEdit={org.canEdit} testId="booking-note"
+          placeholder="Yêu cầu đặc biệt, chi phí phát sinh, kinh nghiệm…"
+          onSave={async (t) => { await setBookingNote(b, t); toast('Đã lưu ghi chú booking.'); void load() }} /></div>
         {units.length === 0 ? (
           <EmptyState icon="truck" title="Chưa có xe/container" />
         ) : (
@@ -241,6 +245,7 @@ export default function BookingDetail() {
                   <span className="bd-l2">{drv ? <span>{drv}{plate && ` · ${plate}`}</span> : <span className="muted">Chưa có tài xế</span>}</span>
                   {t && <span className="ov-mini bd-mini">{t.steps.map((s0, i) => <i key={s0} className={i < t.step ? 'on' : ''} />)}</span>}
                   {t && (t.packAt || t.delAt) && <span className="bd-dates"><span>Đóng {t.packAt ? fmtDate(t.packAt).slice(0, 5) : '—'}{t.packDone ? ' ✓' : ''}</span><span>Giao {t.delAt ? fmtDate(t.delAt).slice(0, 5) : '—'}{t.delDone ? ' ✓' : ''}</span></span>}
+                  {u.notes && !open && <span className="bd-l3"><Icon name="note" size={12} /> {u.notes}</span>}
                 </button>
                 {phone && !open && <a className="bd-call" href={`tel:${phone.replace(/[^\d+]/g, '')}`} aria-label={`Gọi ${phone}`}><Icon name="phone" size={16} /></a>}
                 {open && c && (
@@ -252,6 +257,9 @@ export default function BookingDetail() {
                   // Xe thường (0016): cùng 6 giai đoạn như cont Brotex, 1 dòng tài xế
                   <NormalUnitPanel u={u} canEdit={org.canEdit} onChanged={(msg) => { toast(msg); void load() }} onEdit={() => setEditUnit(u)} />
                 )}
+                {open && <NoteLine label={`Ghi chú ${c ? 'cont' : 'xe'} ${u.seq}`} value={u.notes} canEdit={org.canEdit} testId="unit-note"
+                  placeholder="Chi phí phát sinh, kinh nghiệm…"
+                  onSave={async (txt) => { await updateUnit(u, { notes: txt.trim() || null }); toast('Đã lưu ghi chú xe.'); void load() }} />}
               </div>
               )
             })}

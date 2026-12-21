@@ -21,10 +21,10 @@ import type { TransportType } from '../lib/database.types'
 
 // Brotex (Dang 21/12): mỗi cont 2 tài xế, đóng hàng (driver_*) và kéo giao (del_*); mỗi người là một "lần điều xe".
 interface Drv { name: string; phone: string; plate: string }
-interface Row { base?: UnitDraft; container_no: string; driver_name: string; driver_phone: string; truck_plate: string; own: boolean; pack: string | null; del: string | null
+interface Row { base?: UnitDraft; container_no: string; driver_name: string; driver_phone: string; truck_plate: string; own: boolean; vt: string; ownVt: boolean; pack: string | null; del: string | null
   delDrv: Drv; packTrip?: UnitTrip; delTrip?: UnitTrip }
 const noDrv = (): Drv => ({ name: '', phone: '', plate: '' })
-const blankRow = (): Row => ({ container_no: '', driver_name: '', driver_phone: '', truck_plate: '', own: false, pack: null, del: null, delDrv: noDrv() })
+const blankRow = (): Row => ({ container_no: '', driver_name: '', driver_phone: '', truck_plate: '', own: false, vt: '', ownVt: false, pack: null, del: null, delDrv: noDrv() })
 const tripDrv = (t?: UnitTrip): Drv => ({ name: t?.driver_name ?? '', phone: t?.driver_phone ?? '', plate: t?.truck_plate ?? '' })
 const sameDrv = (a: Drv, b: Drv) => a.name.trim() === b.name.trim() && a.phone.trim() === b.phone.trim() && a.plate.trim().toUpperCase() === b.plate.trim().toUpperCase()
 
@@ -51,6 +51,7 @@ export default function QuickBooking() {
   const nav = useNavigate()
   const toast = useToast()
   const driverList = useId()
+  const vtList = useId()
   const [cust, setCust] = useState<MasterItem[]>([])
   const [loc, setLoc] = useState<MasterItem[]>([])
   const [vt, setVt] = useState<MasterItem[]>([])
@@ -105,7 +106,7 @@ export default function QuickBooking() {
         const own = (u.pickup_at ?? null) !== (common.pack ?? null) || (u.delivery_at ?? null) !== (common.del ?? null)
         const packTrip = active(u.id, 'pack'), delTrip = active(u.id, 'deliver')
         return { base: d, container_no: d.container_no, driver_name: d.driver_name, driver_phone: d.driver_phone, truck_plate: d.truck_plate,
-          own, pack: u.pickup_at, del: u.delivery_at, delDrv: tripDrv(delTrip), packTrip, delTrip }
+          own, vt: d.vehicle_type, ownVt: !!d.vehicle_type && d.vehicle_type !== str(x.vehicle_type), pack: u.pickup_at, del: u.delivery_at, delDrv: tripDrv(delTrip), packTrip, delTrip }
       }) : [blankRow()])
     }).catch((e) => live && setError(errorText(e))).finally(() => live && setLoading(false))
     return () => { live = false }
@@ -174,7 +175,7 @@ export default function QuickBooking() {
       }
       const units: UnitDraft[] = rows.map((r) => ({
         ...(r.base ?? {}),
-        vehicle_type: r.base?.vehicle_type || vtype.trim(), driver_name: r.driver_name.trim(), driver_phone: r.driver_phone.trim(),
+        vehicle_type: (r.ownVt && r.vt.trim()) || vtype.trim(), driver_name: r.driver_name.trim(), driver_phone: r.driver_phone.trim(),
         truck_plate: r.truck_plate.trim().toUpperCase(), container_no: r.container_no.trim().toUpperCase(),
         pickup_at: r.own ? r.pack : pack, delivery_at: r.own ? r.del : del, status: r.base?.status ?? 'New', notes: r.base?.notes ?? '',
         packing_area: r.base?.packing_area ?? '', inspection: r.base?.inspection ?? false,
@@ -183,7 +184,8 @@ export default function QuickBooking() {
       const fresh = [
         ...(customer.trim() && !inMaster(cust, customer) ? [{ kind: 'customer' as const, name: customer.trim() }] : []),
         ...[from, to].filter((n) => n.trim() && !inMaster(loc, n)).map((n) => ({ kind: 'location' as const, name: n.trim() })),
-        ...(vtype.trim() && !inMaster(vt, vtype) ? [{ kind: 'vehicle_type' as const, name: vtype.trim() }] : []),
+        ...[...new Set([vtype, ...rows.filter((r) => r.ownVt).map((r) => r.vt)].map((n) => n.trim()).filter((n) => n && !inMaster(vt, n)))]
+          .map((n) => ({ kind: 'vehicle_type' as const, name: n })),
         ...(supplier.trim() && !inMaster(sup, supplier) ? [{ kind: 'supplier' as const, name: supplier.trim() }] : []),
       ]
       const saved = await saveBooking(org.orgId, b, units, fresh)
@@ -237,16 +239,17 @@ export default function QuickBooking() {
           <Pick label="6. Nhà vận tải" value={supplier} onChange={setSupplier} list={names(sup)} />
         </div>
         <div className="qb-2">
-          <Field label="7. Số lượng container">
+          <Field label="7. Số lượng xe">
             <span className="qb-step">
               <button type="button" className="btn" aria-label="Bớt 1" onClick={() => setCount(rows.length - 1)}>−</button>
               <b aria-live="polite">{rows.length}</b>
               <button type="button" className="btn" aria-label="Thêm 1" onClick={() => setCount(rows.length + 1)}>+</button>
             </span>
           </Field>
-          <Pick label="8. Loại cont" value={vtype} onChange={setVtype} list={names(vt)} placeholder="VD: 40HC" />
+          <Pick label="8. Loại xe" value={vtype} onChange={setVtype} list={names(vt)} placeholder="VD: 40HC, Tải 5T" />
         </div>
         <p className="muted small" style={{ margin: 0 }}>{brx ? 'Số cont, tài xế đóng hàng / kéo giao: điền được sau.' : 'Số cont, tài xế: điền được sau.'}</p>
+        <datalist id={vtList}>{names(vt).map((n) => <option key={n} value={n} />)}</datalist>
         <datalist id={driverList}>{drivers.filter((d) => d.active).map((d) => <option key={d.id} value={d.name} />)}</datalist>
         {rows.map((r, i) => (
           <div key={i} className={brx ? 'qb-row qb-row-brx' : 'qb-row'} data-testid="qb-row">
@@ -265,14 +268,21 @@ export default function QuickBooking() {
               </span>
             )}
             <span className="qb-own">
-              <span className="muted small">{r.base && <span className="st3 st3-cg" style={{ marginRight: 6 }}>{STATUS_LABEL[r.base.status]}</span>}{r.own ? 'Dùng ngày riêng' : 'Dùng ngày chung'}</span>
-              <button type="button" className="link-btn" aria-expanded={r.own} onClick={() => setRow(i, { own: !r.own, pack: r.pack ?? pack, del: r.del ?? del })}>
-                {r.own ? 'Dùng ngày chung' : 'Ngày riêng'}</button>
+              <span className="muted small">{r.base && <span className="st3 st3-cg" style={{ marginRight: 6 }}>{STATUS_LABEL[r.base.status]}</span>}
+                {(r.ownVt && r.vt.trim()) || vtype.trim() || 'Loại chung'}{r.own ? ' · ngày riêng' : ''}</span>
+              <span className="qb-opts">
+                <button type="button" className="qb-pill" aria-pressed={r.ownVt} onClick={() => setRow(i, { ownVt: !r.ownVt, vt: r.ownVt ? '' : r.vt })}>Loại riêng</button>
+                <button type="button" className="qb-pill" aria-pressed={r.own} onClick={() => setRow(i, { own: !r.own, pack: r.pack ?? pack, del: r.del ?? del })}>Ngày riêng</button>
+              </span>
             </span>
-            {r.own && (
+            {(r.own || r.ownVt) && (
               <span className="qb-dates">
+                {r.ownVt && <span className="qb-vt"><input aria-label={`Loại xe ${i + 1}`} list={vtList} value={r.vt} placeholder="Loại xe riêng, VD: Tải 5T"
+                  onChange={(e) => setRow(i, { vt: e.target.value })} /></span>}
+                {r.own && <>
                 <DateTimeInput label={`Đóng hàng cont ${i + 1}`} value={r.pack} onChange={(v) => setRow(i, { pack: v })} />
                 <DateTimeInput label={`Giao hàng cont ${i + 1}`} value={r.del} onChange={(v) => setRow(i, { del: v })} />
+                </>}
               </span>
             )}
           </div>

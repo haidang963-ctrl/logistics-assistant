@@ -4,7 +4,7 @@ import Icon from '../components/Icon'
 import { DateInput } from '../components/DateTimeInputs'
 import { EmptyState, ErrorBox, Loading, PageHeader, Dialog } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { listBookings, route, type BookingFilter, type BookingListRow } from '../lib/bookings'
+import { listBookings, route, vehicleMix, type BookingFilter, type BookingListRow } from '../lib/bookings'
 import { progressText, statusMismatch, unitProgress } from '../lib/status'
 import type { TransportType } from '../lib/database.types'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
@@ -250,7 +250,7 @@ export default function BookingList() {
                         {b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</Link>
                         <span className="sub">{route(b) || '—'}</span>
                         <span className="sub">Đóng {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}</span></td>
-                      <td className="cell-2 tight">{b.unit_count} × {b.vehicle_type || 'xe'}<UnitProgressLine b={b} /></td>
+                      <td className="cell-2 tight">{vehicleMix(b, b.booking_units ?? [])}<UnitProgressLine b={b} /></td>
                       <td className="pg-sumcell">{prog.get(b.id)?.length ? <ContLines list={prog.get(b.id)} /> : <span className="muted">—</span>}
                         {hasBrx && anchorCell(anchors.get(b.id)) && <span className="sub" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</span>}</td>
                       <td><ProgressCell list={prog.get(b.id)} /></td>
@@ -272,7 +272,7 @@ export default function BookingList() {
                   <Link to={`/bookings/${b.id}`} className="list-item">
                     <div className="li-top"><span className="li-title bk-cust-name">{b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</span><Status3 status={b.status} /></div>
                     <div className="li-line bk-code">{b.booking_code}</div>
-                    <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'} · <b>{b.unit_count} × {b.vehicle_type || 'xe'}</b></span></div>
+                    <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'} · <b>{vehicleMix(b, b.booking_units ?? [])}</b></span></div>
                     <div className="li-line"><Icon name="clock" size={14} />
                       <span>Đóng {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
                     <ContLines list={prog.get(b.id)} />
