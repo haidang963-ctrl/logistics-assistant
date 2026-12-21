@@ -1039,3 +1039,11 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .dt-native { width: 38px; height: 36px; right: 0; top: 50%; bottom: auto; transform: translateY(-50%); pointer-events: auto; z-index: 2;
     font-size: 16px; -webkit-appearance: none; appearance: none; background: transparent; color: transparent; cursor: pointer; }
 }
+
+/* Dang 21/12: Brotex: Số cont cả dòng, dưới là Tài xế đóng hàng | Tài xế kéo giao */
+.qb-row-brx { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr); }
+.qb-row-brx > input { grid-column: 2 / 4; }
+.qb-row-brx > .qb-n { grid-row: 1; }
+.qb-row-brx > :nth-child(3) { grid-column: 2; }
+.qb-row-brx > :nth-child(4) { grid-column: 3; }
+.qb-warn { margin: 0; color: #b45309; background: #fff7ed; border-radius: 8px; padding: 8px 10px; font-size: var(--fs-sm); }
