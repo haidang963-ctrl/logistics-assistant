@@ -270,11 +270,11 @@ export default function BookingList() {
               {rows.map((b) => (
                 <li key={b.id} className={`pg-card ${b.status === 'Cancelled' ? 'k-hc' : b.status === 'Delivered' || b.status === 'Completed' ? 'k-dg' : 'k-cg'}`}>
                   <Link to={`/bookings/${b.id}`} className="list-item">
-                    <div className="li-top"><span className="li-title">{b.booking_code}</span><Status3 status={b.status} /></div>
-                    <div className="li-line"><Icon name="user" size={14} /><span>{b.customer_name}</span></div>
+                    <div className="li-top"><span className="li-title bk-cust-name">{b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</span><Status3 status={b.status} /></div>
+                    <div className="li-line bk-code">{b.booking_code}</div>
                     <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'} · <b>{b.unit_count} × {b.vehicle_type || 'xe'}</b></span></div>
                     <div className="li-line"><Icon name="clock" size={14} />
-                      <span>{fmtDateTime(b.transport_at) || 'Chưa có giờ'}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
+                      <span>Đóng {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
                     <ContLines list={prog.get(b.id)} />
                     {anchorCell(anchors.get(b.id)) && <div className="li-line small" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</div>}
                   </Link>
