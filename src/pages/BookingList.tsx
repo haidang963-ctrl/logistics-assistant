@@ -244,9 +244,12 @@ export default function BookingList() {
                 <tbody>
                   {rows.map((b) => (<Fragment key={b.id}>
                     <tr className="clickable" onClick={() => nav(`/bookings/${b.id}`)}>
-                      <td className="cell-2"><Link to={`/bookings/${b.id}`} className="id" onClick={(e) => e.stopPropagation()}>{b.booking_code}</Link>
+                      <td className="cell-2"><span className="id bk-code">{b.booking_code}</span>
                         <span className="sub"><Status3 status={b.status} /></span></td>
-                      <td className="cell-2">{b.customer_name}<span className="sub">{route(b) || '—'} · {fmtDateTime(b.transport_at) || 'chưa có giờ'}</span></td>
+                      <td className="cell-2 bk-cust"><Link to={`/bookings/${b.id}`} className="bk-cust-name" onClick={(e) => e.stopPropagation()}>
+                        {b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</Link>
+                        <span className="sub">{route(b) || '—'}</span>
+                        <span className="sub">Đóng {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}</span></td>
                       <td className="cell-2 tight">{b.unit_count} × {b.vehicle_type || 'xe'}<UnitProgressLine b={b} /></td>
                       <td className="pg-sumcell">{prog.get(b.id)?.length ? <ContLines list={prog.get(b.id)} /> : <span className="muted">—</span>}
                         {hasBrx && anchorCell(anchors.get(b.id)) && <span className="sub" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</span>}</td>
@@ -326,6 +329,16 @@ export default function BookingList() {
       )}
     </section>
   )
+}
+
+/** "23/12 10:00" (giờ VN) hoặc "—" */
+function shortDT(iso: string | null | undefined): string {
+  const t = fmtDateTime(iso)
+  return t ? `${t.slice(0, 5)} ${t.slice(11)}` : '—'
+}
+/** Ngày giao chung của booking = ngày giao sớm nhất của các xe chưa huỷ */
+function deliverAt(b: BookingListRow): string | null {
+  return b.booking_units.filter((u) => u.status !== 'Cancelled' && u.delivery_at).map((u) => u.delivery_at as string).sort()[0] ?? null
 }
 
 /** Largest anchor days among the booking's Brotex containers (computed by the database) */
