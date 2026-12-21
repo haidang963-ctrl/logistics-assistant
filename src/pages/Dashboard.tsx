@@ -9,7 +9,7 @@ import { useNotifications } from '../lib/notifications'
 import { KIND_SHORT, MAIN_KINDS, isOverdue, linkText, tabOf, type ReminderItem } from '../lib/reminders'
 import { type Booking, type BookingListRow } from '../lib/bookings'
 import { loadBrotexForBookings, orgHasBrotex } from '../lib/brotex'
-import { exportBrotexGateExcel } from '../lib/bookingExcel'
+import BrotexGatePicker from '../components/BrotexGatePicker'
 import { downloadBackup } from '../lib/backup'
 import { bookingProgress, type BookingProgress, type ProgUnit } from '../lib/progress'
 import { CLOSED_STATUSES } from '../lib/labels'
@@ -32,7 +32,7 @@ async function load(orgId: string, me: string): Promise<Data> {
   const closed = `(${CLOSED_STATUSES.map((s) => `"${s}"`).join(',')})`
 
   const [active, tasks, created, quotes] = await Promise.all([
-    supabase.from('bookings').select('*, booking_units(id, status, truck_plate, driver_name)').eq('org_id', orgId).not('status', 'in', closed).limit(2000),
+    supabase.from('bookings').select('*, booking_units(id, status, truck_plate, driver_name, cont_stage)').eq('org_id', orgId).not('status', 'in', closed).limit(2000),
     supabase.from('reminders').select('*, bookings(booking_code, customer_name), booking_units(seq, container_no, truck_plate), customers(name)')
       .eq('org_id', orgId).eq('status', 'open').order('remind_at').limit(2000),
     supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('org_id', orgId).gte('created_at', vnDayStart(vnToday())),
@@ -89,6 +89,7 @@ export default function Dashboard() {
     load(org.orgId, me).then(setData).catch((e) => setError(errorText(e)))
   }, [org.orgId, me])
   useEffect(() => { reload() }, [reload, tick])
+  const [gate, setGate] = useState<'pack' | 'deliver' | null>(null)
   useEffect(() => { orgHasBrotex(org.orgId).then(setHasBrx).catch(() => setHasBrx(false)) }, [org.orgId])
   const complete = useComplete(reload)
   const canAct = useCanAct()
@@ -101,14 +102,7 @@ export default function Dashboard() {
     .sort((a, b) => Number(isOverdue(b, now)) - Number(isOverdue(a, now)))
   const shown = urgent.slice(0, TODAY_MAX)
 
-  async function exportGate(purpose: 'pack' | 'deliver') {
-    const what = purpose === 'pack' ? 'đóng hàng' : 'kéo giao'
-    setBusy(what); setError('')
-    try {
-      const r = await exportBrotexGateExcel(org.orgId, { status: 'open' }, purpose)
-      toast(r.rows ? `Đã xuất Brotex ${what}: ${r.rows} cont` : `Chưa có cont Brotex nào đã điều xe ${what}`)
-    } catch (e) { setError(errorText(e)) } finally { setBusy('') }
-  }
+  function exportGate(purpose: 'pack' | 'deliver') { setError(''); setGate(purpose) }
   async function exportAll() {
     setBusy('toàn bộ'); setError('')
     try {
@@ -120,12 +114,14 @@ export default function Dashboard() {
   const exports = (hasBrx || isOwner) && (
     <div className="ov-export">
       {hasBrx && <button className="btn" disabled={!!busy} onClick={() => exportGate('pack')} data-testid="xls-pack"
-        title="Excel gửi khách: tài xế / xe / cont đóng hàng Brotex của các booking chưa hoàn thành"><Icon name="download" size={16} /> Brotex đóng hàng</button>}
+        title="Excel gửi khách theo từng booking: tài xế / xe / cont đóng hàng Brotex"><Icon name="download" size={16} /> Brotex đóng hàng</button>}
       {hasBrx && <button className="btn" disabled={!!busy} onClick={() => exportGate('deliver')} data-testid="xls-deliver"
-        title="Excel gửi khách: tài xế / xe / cont kéo giao Brotex của các booking chưa hoàn thành"><Icon name="download" size={16} /> Brotex kéo giao</button>}
+        title="Excel gửi khách theo từng booking: tài xế / xe / cont kéo giao Brotex"><Icon name="download" size={16} /> Brotex kéo giao</button>}
       {isOwner && <button className="btn btn-danger" disabled={!!busy} onClick={exportAll} data-testid="xls-all"
         title="File sao lưu Excel toàn bộ dữ liệu (nội bộ, không gửi khách)"><Icon name="download" size={16} /> Xuất toàn bộ</button>}
       {busy && <span className="muted small">Đang xuất {busy}…</span>}
+      {gate && <BrotexGatePicker orgId={org.orgId} filter={{ status: 'open' }} purpose={gate} onClose={() => setGate(null)}
+        onDone={(msg) => { setGate(null); toast(msg) }} />}
     </div>
   )
 

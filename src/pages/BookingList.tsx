@@ -11,7 +11,8 @@ import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib
 import { errorText } from '../lib/supabase'
 import { fmtDateTime } from '../lib/time'
 import { loadAnchors, orgHasBrotex, type BookingAnchor } from '../lib/brotex'
-import { exportBookingExcel, exportBrotexGateExcel } from '../lib/bookingExcel'
+import { exportBookingExcel } from '../lib/bookingExcel'
+import BrotexGatePicker from '../components/BrotexGatePicker'
 import Status3 from '../components/Status3'
 import { ContLines, ProgressCell, ProgressDetail, useProgress } from '../components/BookingProgress'
 import { loadAllMaster, type MasterLists } from '../lib/master'
@@ -133,24 +134,16 @@ export default function BookingList() {
     }
   }
 
-  async function exportGate(purpose: 'pack' | 'deliver') {
-    setXlsBusy(true); setXlsNote(''); setError('')
-    const what = purpose === 'pack' ? 'lấy hàng' : 'giao hàng'
-    try {
-      const r = await exportBrotexGateExcel(org.orgId, filter, purpose)
-      setXlsNote(r.rows ? `Đã xuất danh sách Brotex ${what}: ${r.rows} cont, ${r.tables} nhà vận tải`
-        : `Không có cont Brotex nào đã điều xe ${what} trong danh sách đang lọc`)
-    } catch (e) {
-      setError(errorText(e))
-    } finally {
-      setXlsBusy(false)
-    }
-  }
+  const [gate, setGate] = useState<'pack' | 'deliver' | null>(null)
+  function exportGate(purpose: 'pack' | 'deliver') { setXlsNote(''); setError(''); setGate(purpose) }
 
   return (
     <section className="bk-page">
+      {gate && <BrotexGatePicker orgId={org.orgId} filter={filter} purpose={gate} onClose={() => setGate(null)}
+        onDone={(msg) => { setGate(null); setXlsNote(msg) }} />}
       <PageHeader title="Booking" subtitle={<span className="only-desktop">Tạo, tìm và cập nhật booking</span>}
-        actions={<><button type="button" className="btn btn-sm only-mobile m-xls" disabled={xlsBusy} onClick={exportExcel} data-testid="m-xls"
+        actions={<>{org.canEdit && <Link to="/bookings/new" className="btn btn-sm btn-primary only-mobile m-xls" data-testid="m-new"><Icon name="plus" size={14} /> New Booking</Link>}
+          <button type="button" className="btn btn-sm only-mobile m-xls" disabled={xlsBusy} onClick={exportExcel} data-testid="m-xls"
           title="Xuất danh sách booking đang lọc ra Excel (nội bộ, không có giá)"><Icon name="download" size={14} /> {xlsBusy ? 'Đang xuất…' : 'Xuất Excel'}</button>
           <span className="only-desktop page-actions-inline">
           <button className="btn" disabled={xlsBusy} onClick={exportExcel} title="Xuất danh sách booking đang lọc ra Excel (nội bộ, không có giá)">
@@ -159,11 +152,11 @@ export default function BookingList() {
           {hasBrx && (
             <>
               <button className="btn" disabled={xlsBusy} onClick={() => exportGate('pack')}
-                title="Danh sách tài xế / xe / cont lấy hàng (Đóng hàng) Brotex theo nhà vận tải, để làm giấy vào cổng">
+                title="Chọn booking Brotex: danh sách tài xế / xe / cont đóng hàng, để làm giấy vào cổng">
                 <Icon name="download" size={16} /> Excel Brotex lấy hàng
               </button>
               <button className="btn" disabled={xlsBusy} onClick={() => exportGate('deliver')}
-                title="Danh sách tài xế / xe / cont giao hàng Brotex theo nhà vận tải, để làm giấy ra cổng">
+                title="Chọn booking Brotex: danh sách tài xế / xe / cont giao hàng, để làm giấy ra cổng">
                 <Icon name="download" size={16} /> Excel Brotex giao hàng
               </button>
             </>

@@ -14,12 +14,12 @@ describe('bookingProgress', () => {
     expect(p.summary).toBe('1 neo chờ CO · 1 chờ đóng hàng · 1 đã giao · 1 chưa điều xe')
     expect(p).toMatchObject({ tone: 'late', label: 'Trễ 1 ngày: chưa điều xe', late: 1 })
   })
-  it('normal booking: 5 steps, days left, done', () => {
+  it('normal booking: same 7 steps, days left, done', () => {
     const p = bookingProgress(at('2026-12-22'), [u('a', 'Confirmed', '51C', 'A')], [], new Set(), '2026-12-20')
-    expect(p).toMatchObject({ step: 2, label: 'Còn 2 ngày', tone: 'ok' })
-    expect(p.steps.length).toBe(5)
+    expect(p).toMatchObject({ step: 1, label: 'Còn 2 ngày', tone: 'ok', summary: '1 chờ đóng hàng' })
+    expect(p.steps.length).toBe(7)
     expect(bookingProgress(at('2026-12-18'), [u('a', 'Delivered'), u('b', 'Cancelled')], [], new Set(), '2026-12-20'))
-      .toMatchObject({ step: 5, label: 'Đã giao', tone: 'done' })
+      .toMatchObject({ step: 7, label: 'Đã giao', tone: 'done' })
     expect(bookingProgress(at('2026-12-20'), [u('a', 'New')], [], new Set(), '2026-12-20').label).toBe('Làm hàng hôm nay')
   })
 })
@@ -31,10 +31,18 @@ describe('unitTimeline', () => {
     const t = unitTimeline(unit, { unit_id: 'a', stage: 'waiting_co', packed_at: at('2026-12-19'), delivered_at: null, anchor_days: 1 },
       [{ unit_id: 'a', purpose: 'pack', trip_at: at('2026-12-19'), driver_name: 'A', driver_phone: '09', truck_plate: '51C', supplier_name: 'X' },
         { unit_id: 'a', purpose: 'deliver', trip_at: at('2026-12-22'), driver_name: 'B', driver_phone: null, truck_plate: null, supplier_name: null }], '2026-12-20')
-    expect(t).toMatchObject({ step: 3, text: 'Neo chờ CO 1 ngày', packDone: true, label: 'Còn 2 ngày giao', tone: 'ok', pos: 33 })
+    expect(t).toMatchObject({ step: 4, text: 'Neo chờ CO 1 ngày', packDone: true, label: 'Còn 2 ngày giao', tone: 'ok', pos: 33 })
   })
   it('late when pack date passed without truck', () => {
     const t = unitTimeline({ ...unit, pickup_at: at('2026-12-19'), delivery_at: at('2026-12-22') }, undefined, [], '2026-12-20')
     expect(t).toMatchObject({ step: 0, tone: 'late', label: 'Trễ 1 ngày: chưa điều xe', late: 1 })
+  })
+  it('normal vehicle with a stage (0016): inspection, anchor days counted from packing, old vehicles derived from status', () => {
+    const insp = unitTimeline({ ...unit, cont_stage: 'waiting_inspection', packed_at: at('2026-12-18') } as never, undefined, [], '2026-12-20')
+    expect(insp).toMatchObject({ step: 3, text: 'Chờ kiểm hoá', packDone: true })
+    const co = unitTimeline({ ...unit, cont_stage: 'waiting_co', packed_at: at('2026-12-18') } as never, undefined, [], '2026-12-20')
+    expect(co.text).toBe('Neo chờ CO 2 ngày')
+    expect(unitTimeline({ ...unit, status: 'In Transit' }, undefined, [], '2026-12-20')).toMatchObject({ step: 5, text: 'Đang giao hàng' })
+    expect(unitTimeline({ ...unit, status: 'Dispatched' }, undefined, [], '2026-12-20')).toMatchObject({ step: 1, text: 'Chờ đóng hàng' })
   })
 })

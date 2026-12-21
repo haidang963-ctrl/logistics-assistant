@@ -23,10 +23,12 @@ export interface MasterItem {
   address?: string | null
   tax_code?: string | null
   notes?: string | null
-  /** customers, migration 0010 */
+  /** customers (0010), suppliers (0016); contact_* also locations (0016) */
   company_name?: string | null
   contact_name?: string | null
   contact_phone?: string | null
+  /** locations, migration 0016: link bản đồ */
+  map_url?: string | null
   version: number
 }
 
@@ -52,13 +54,16 @@ export async function saveMaster(orgId: string, kind: MasterKind, item: Partial<
     Object.assign(fields, { phone: item.phone || null, email: item.email || null, address: item.address || null, tax_code: item.tax_code || null })
   }
   if (kind === 'location') fields.address = item.address || null
-  if (kind === 'customer') {
-    // migration 0010: sent only when filled in or already present, so customers still save before 0010 is run
-    for (const k of ['company_name', 'contact_name', 'contact_phone'] as const) {
-      const v = item[k]?.trim() || null
-      if (v !== null || k in item) fields[k] = v
-    }
+  // customers: migration 0010; suppliers + locations: migration 0016. Sent only when filled in or already present,
+  // so a row still saves on a database without the column.
+  const extra = kind === 'customer' || kind === 'supplier' ? ['company_name', 'contact_name', 'contact_phone'] as const
+    : kind === 'location' ? ['contact_name', 'contact_phone', 'map_url'] as const : [] as const
+  for (const k of extra) {
+    const v = item[k]?.trim() || null
+    if (v !== null || k in item) fields[k] = v
   }
+  if (typeof fields.map_url === 'string' && !isMapUrl(fields.map_url))
+    throw new Error('Vị trí phải là link bắt đầu bằng https:// (ví dụ link chia sẻ từ Google Maps), không có khoảng trắng.')
 
   if (item.id) {
     const { data, error } = await supabase
@@ -73,6 +78,11 @@ export async function saveMaster(orgId: string, kind: MasterKind, item: Partial<
     const { error } = await supabase.from(table).insert({ ...fields, org_id: orgId, name: String(fields.name) } as never)
     if (error) throw error
   }
+}
+
+/** A map link the database accepts (0016: http/https, no spaces, ≤ 500 characters) */
+export function isMapUrl(v: string): boolean {
+  return v.length <= 500 && /^https?:\/\/\S+$/i.test(v)
 }
 
 /** Case-insensitive match against master data */

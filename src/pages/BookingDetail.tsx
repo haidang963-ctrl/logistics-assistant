@@ -19,7 +19,9 @@ import ReminderDetail, { ReminderBadges } from '../components/ReminderDetail'
 import ReminderForm, { type ReminderPreset } from '../components/ReminderForm'
 import { KIND_SHORT, isOverdue, loadBookingReminders, type ReminderItem } from '../lib/reminders'
 import { useNotifications } from '../lib/notifications'
-import BrotexPanel from '../components/BrotexContainer'
+import BrotexPanel, { StageControl } from '../components/BrotexContainer'
+import { buildBrotexBookingGate, downloadBookingGate, type UnitLite } from '../lib/bookingExcel'
+import type { BookingListRow } from '../lib/bookings'
 import { STAGE_LABEL, loadBookingBrotex, type BrotexContainer, type UnitTrip } from '../lib/brotex'
 import type { ContStage } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
@@ -114,6 +116,14 @@ export default function BookingDetail() {
       navigate(location.pathname, { replace: true, state: null })
     }
   }, [location, navigate, toast])
+
+  /** Excel Brotex của booking này (Dang 21/12): DS ĐÓNG / DS GIAO …, chỉ các cont đã điều xe */
+  async function gateExcel(purpose: 'pack' | 'deliver') {
+    if (!booking) return
+    const g = buildBrotexBookingGate(booking as unknown as BookingListRow, units as unknown as UnitLite[], brx.containers, brx.trips, purpose)
+    if (!g) return toast(`Chưa có cont nào đã điều xe ${purpose === 'pack' ? 'đóng hàng' : 'kéo giao'}.`)
+    try { await downloadBookingGate(g); toast(`Đã tải ${g.fileName}`) } catch (e) { setError(errorText(e)) }
+  }
 
   async function changeStatus(status: BookingStatus) {
     if (!booking || busy) return
@@ -219,6 +229,13 @@ export default function BookingDetail() {
 
       {tab === 'units' && <Card title={`Xe / Container (${units.length})`}
         actions={org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn btn-ghost"><Icon name="plus" size={16} /> Thêm / sửa</Link>}>
+        {isBrotex && <div className="bd-xls">
+          {(['pack', 'deliver'] as const).map((p) => (
+            <button key={p} type="button" className="btn btn-sm" data-testid={`bd-xls-${p}`} onClick={() => gateExcel(p)}
+              title={`Excel gửi khách: tài xế / xe / cont ${p === 'pack' ? 'đóng hàng' : 'kéo giao'} của booking này`}>
+              <Icon name="download" size={14} /> {p === 'pack' ? 'Excel Brotex đóng hàng' : 'Excel Brotex kéo giao'}</button>
+          ))}
+        </div>}
         {units.length === 0 ? (
           <EmptyState icon="truck" title="Chưa có xe/container" />
         ) : (
@@ -233,8 +250,8 @@ export default function BookingDetail() {
               const plate = t?.pack?.truck_plate ?? u.truck_plate
               return (
               <div key={u.id} className={`unit-card bd-unit ${open ? 'open' : ''}`} data-testid={c ? 'brx-card' : undefined}>
-                <button type="button" className="bd-unit-head" aria-expanded={c ? open : undefined} disabled={!c}
-                  title={c ? 'Bấm để đổi giai đoạn cont' : undefined} onClick={() => c && setOpenUnit(open ? null : u.id)}>
+                <button type="button" className="bd-unit-head" aria-expanded={t ? open : undefined} disabled={!t}
+                  title={t ? `Bấm để đổi giai đoạn ${c ? 'cont' : 'xe'}` : undefined} onClick={() => t && setOpenUnit(open ? null : u.id)}>
                   <span className="bd-l1"><span><b>{c ? 'Cont' : 'Xe'} {u.seq}/{units.length}</b> · <span className="muted">{u.container_no || (c ? 'chưa có số' : u.vehicle_type || 'xe')}</span></span>
                     <b className={t ? `pg-${t.tone}` : 'muted'}>{t ? (t.tone === 'late' ? t.label : t.text) : 'Huỷ'}</b></span>
                   <span className="bd-l2">{drv ? <span>{drv}{plate && ` · ${plate}`}</span> : <span className="muted">Chưa có tài xế</span>}</span>
@@ -242,13 +259,28 @@ export default function BookingDetail() {
                   {t && (t.packAt || t.delAt) && <span className="bd-dates"><span>Đóng {t.packAt ? fmtDate(t.packAt).slice(0, 5) : '—'}{t.packDone ? ' ✓' : ''}</span><span>Giao {t.delAt ? fmtDate(t.delAt).slice(0, 5) : '—'}{t.delDone ? ' ✓' : ''}</span></span>}
                 </button>
                 {phone && !open && <a className="bd-call" href={`tel:${phone.replace(/[^\d+]/g, '')}`} aria-label={`Gọi ${phone}`}><Icon name="phone" size={16} /></a>}
-                {open && c && <>
-                {c && (
+                {open && c && (
                   <BrotexPanel c={c} trips={brx.trips.filter((t2) => t2.unit_id === u.id)} canEdit={org.canEdit}
                     bookingSupplier={b.supplier_name} suppliers={suppliers} drivers={drivers}
                     onChanged={(msg) => { toast(msg); void load() }} />
                 )}
-                </>}
+                {open && !c && t && (
+                  // Xe thường (0016): cùng 6 giai đoạn như cont Brotex, 1 dòng tài xế
+                  <div className="brx" data-testid="unit-stage-panel">
+                    <StageControl what="xe" canEdit={org.canEdit} onChanged={(msg) => { toast(msg); void load() }}
+                      c={{ unit_id: u.id, version: u.version, container_no: u.container_no, stage: t.stage, packed_at: u.packed_at, delivered_at: u.delivered_at }}
+                      packDefault={u.pickup_at ?? new Date().toISOString()} deliverDefault={u.delivery_at ?? new Date().toISOString()} />
+                    <div className="brx-box unit-driver">
+                      <span>{u.driver_name ? <><b>{u.driver_name}</b>{u.truck_plate && ` · ${u.truck_plate}`}{u.driver_phone && ` · ${u.driver_phone}`}</>
+                        : <span className="muted">Chưa có tài xế</span>}</span>
+                      <span className="pg-actions">
+                        {org.canEdit && <button type="button" className="btn btn-sm" onClick={() => setEditUnit(u)}>
+                          <Icon name="truck" size={14} /> {u.driver_name ? 'Đổi tài xế' : 'Điều xe'}</button>}
+                        {u.driver_phone && <a className="btn btn-sm" href={`tel:${u.driver_phone.replace(/[^\d+]/g, '')}`}><Icon name="phone" size={14} /> Gọi</a>}
+                      </span>
+                    </div>
+                  </div>
+                )}
               </div>
               )
             })}

@@ -1,5 +1,16 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## ĐANG CHẠY THẬT – PRODUCTION (cập nhật 21/12/2026) – đọc mục này trước
+
+- App: https://logistics-assistant.pages.dev (Cloudflare Pages, tự deploy nhánh **main**). Supabase Production: project logistics-assistant-prod, Ref **clpbuplertylnlvkmgim**. DEV (fzpkpozzdpblzjasgrlk) đã sao lưu và tạm dừng.
+- Production đã chạy 0001–0015 (all_migrations_0001_0015 + prod_check_all PASS), tắt đăng ký, tổ chức "HAI DANG 108 CO., LTD", khách GLORY (BROTEX), XLMT TÂY NINH (BROTEX) có flow='brotex_cotton'.
+- PR đã merge: #2 (brotex-wip→main), #3 logo, #4 Nhà vận tải trong form gọn, #5 booking mới nhất lên trên, #6 Loại hình + tài xế kéo giao Brotex.
+- **Migration 0016** (20261221000016_contacts_stages.sql): nhà vận tải thêm Tên công ty / Người liên hệ / SĐT; địa điểm thêm Người liên hệ / SĐT / link bản đồ; giai đoạn cho MỌI xe (6 bước: Chờ đóng hàng · Đã đóng hàng · Chờ kiểm hoá · Đang neo chờ CO · Đang giao hàng · Đã giao hàng; kiểm hoá và neo CO bỏ qua được). Thứ tự: sao lưu pg_dump → chạy 0016 trên Production → supabase/acceptance/0016_check.sql PASS → mới merge PR giao diện. Rollback: supabase/rollback/20261221000016_contacts_stages_down.sql. Database mới: supabase/production/all_migrations_0001_0016.sql.
+- Excel Brotex giờ **theo từng booking**: tên file "DS ĐÓNG 1x40 (BROTEX-KHU B) 22.12.2026.xlsx" / "DS GIAO …", tiêu đề "BROTEX - KHU B", cột NGÀY ĐÓNG HÀNG + LOẠI CONT. Nút ở chi tiết booking Brotex; nút ở Tổng quan và trang Booking (laptop) mở danh sách chọn booking.
+- Xe cũ chưa có giai đoạn: giao diện tự suy từ trạng thái xe (chưa/đã điều xe → Chờ đóng hàng, Đang giao → Đang giao hàng, Đã giao → Đã giao hàng).
+- Kiểm tra trên máy chạy file tải về tiếng Việt: Chromium headless cần LC_ALL=C.UTF-8.
+
+
 Cập nhật 20/12/2026 07:45 giờ VN. Repo haidang963-ctrl/logistics-assistant, **nhánh brotex-wip là bản mới nhất** (main dừng ở PR #1, chưa có Phase 3).
 
 ## BÀN GIAO CHO PHIÊN PRO (20/12/2026 19:20 VN) – đọc mục này trước

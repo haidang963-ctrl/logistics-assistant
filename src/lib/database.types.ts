@@ -38,6 +38,8 @@ export type CustomerRow = PartyRow & { flow: CustomerFlow
   company_name?: string | null; contact_name?: string | null; contact_phone?: string | null }
 export type LocationRow = MasterRow & {
   address: string | null
+  /** migration 0016 */
+  contact_name?: string | null; contact_phone?: string | null; map_url?: string | null
 }
 
 export type BookingRow = Audit & {
@@ -115,7 +117,7 @@ export type DriverRow = Audit & {
   license_expires_on?: string | null
 }
 
-export type ContStage = 'waiting_pack' | 'packed' | 'waiting_co' | 'waiting_delivery' | 'delivered'
+export type ContStage = 'waiting_pack' | 'packed' | 'waiting_inspection' | 'waiting_co' | 'waiting_delivery' | 'delivered'
 export type TripPurpose = 'pack' | 'deliver'
 export type TripState = 'active' | 'replaced' | 'cancelled'
 

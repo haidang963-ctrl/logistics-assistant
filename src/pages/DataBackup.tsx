@@ -4,7 +4,7 @@ import Icon from '../components/Icon'
 import { useToast } from '../components/toast'
 import { Dialog, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { loadMaster, MASTER_LABEL, saveMaster, type MasterItem, type MasterKind } from '../lib/master'
+import { isMapUrl, loadMaster, MASTER_LABEL, saveMaster, type MasterItem, type MasterKind } from '../lib/master'
 import { errorText } from '../lib/supabase'
 import MasterInput from '../components/MasterInput'
 import BackupPanel from '../components/BackupPanel'
@@ -70,7 +70,8 @@ function MasterList({ kind }: { kind: MasterKind }) {
       {shown.length > 0 && (
         <ul className="list">
           {shown.map((i) => (
-            <li key={i.id}>
+            <li key={i.id} className={i.map_url ? 'li-has-map' : undefined}>
+              {i.map_url && <a className="btn btn-sm li-map" href={i.map_url} target="_blank" rel="noopener noreferrer"><Icon name="pin" size={14} /> Bản đồ</a>}
               <button className="list-item" onClick={() => org.canEdit && setEditing(i)} disabled={!org.canEdit}>
                 <div className="li-top"><span className="li-title">{i.name}</span>{!i.active && <span className="tag">Ngưng dùng</span>}</div>
                 {[i.company_name, i.contact_name, i.contact_phone, i.phone, i.email, i.address, i.notes].some(Boolean) && (
@@ -98,6 +99,7 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (k: keyof MasterItem) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
+  const mapOk = !!f.map_url?.trim() && isMapUrl(f.map_url.trim())
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -123,20 +125,28 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
       <form id="master-edit" onSubmit={save}>
         <fieldset disabled={busy}>
           <div className="form-grid">
-            <Field label={kind === 'customer' ? 'Tên gọi (dùng trong booking)' : 'Tên'} required className="span-all"><input value={f.name ?? ''} onChange={set('name')} required autoFocus /></Field>
-            {kind === 'customer' && <>
+            <Field label={party ? 'Tên gọi (dùng trong booking)' : 'Tên'} required className="span-all"><input value={f.name ?? ''} onChange={set('name')} required autoFocus /></Field>
+            {party && <>
               <Field label="Tên công ty" className="span-all"><input value={f.company_name ?? ''} onChange={set('company_name')} maxLength={200} placeholder="Tên đầy đủ trên hoá đơn" /></Field>
               <Field label="Người liên hệ"><input value={f.contact_name ?? ''} onChange={set('contact_name')} maxLength={100} /></Field>
               <Field label="SĐT người liên hệ"><input type="tel" inputMode="tel" value={f.contact_phone ?? ''} onChange={set('contact_phone')} maxLength={30} /></Field>
             </>}
             {party && <>
-              <Field label={kind === 'customer' ? 'Điện thoại công ty' : 'Điện thoại'}><input type="tel" inputMode="tel" value={f.phone ?? ''} onChange={set('phone')} /></Field>
+              <Field label="Điện thoại công ty"><input type="tel" inputMode="tel" value={f.phone ?? ''} onChange={set('phone')} /></Field>
               <Field label="Email"><input type="email" inputMode="email" value={f.email ?? ''} onChange={set('email')} /></Field>
               <Field label="Mã số thuế"><input inputMode="numeric" value={f.tax_code ?? ''} onChange={set('tax_code')} /></Field>
             </>}
             {(party || kind === 'location') && (
               <Field label="Địa chỉ" className="span-all"><input value={f.address ?? ''} onChange={set('address')} /></Field>
             )}
+            {kind === 'location' && <>
+              <Field label="Người liên hệ"><input value={f.contact_name ?? ''} onChange={set('contact_name')} maxLength={100} /></Field>
+              <Field label="SĐT người liên hệ"><input type="tel" inputMode="tel" value={f.contact_phone ?? ''} onChange={set('contact_phone')} maxLength={30} /></Field>
+              <Field label="Vị trí (link bản đồ)" className="span-all"
+                hint={<>Google Maps: chọn điểm → Chia sẻ → Sao chép đường liên kết, rồi dán vào đây.{mapOk && <> <a href={f.map_url!.trim()} target="_blank" rel="noopener noreferrer">Mở bản đồ</a></>}</>}>
+                <input type="url" inputMode="url" value={f.map_url ?? ''} onChange={set('map_url')} maxLength={500} placeholder="https://maps.app.goo.gl/…" />
+              </Field>
+            </>}
             <Field label="Ghi chú" className="span-all"><input value={f.notes ?? ''} onChange={set('notes')} /></Field>
             {item.id && (
               <label className="check span-all">
