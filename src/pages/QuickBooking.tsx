@@ -249,7 +249,7 @@ export default function QuickBooking() {
           </div>
           <datalist id={vtList}>{names(vt).map((n) => <option key={n} value={n} />)}</datalist>
           <datalist id={driverList}>{drivers.filter((d) => d.active).map((d) => <option key={d.id} value={d.name} />)}</datalist>
-          <div className={`qbt-grid${brx ? ' brx' : ''}`}>
+          <div className={`qbt-grid${brx ? ' qbt-brx' : ''}`}>
             <div className="qbt-tr qbt-th only-desktop" aria-hidden="true">
               <span>#</span><span>Loại xe</span><span>{brx ? 'Số cont' : 'Số cont / xe'}</span><span>{brx ? 'Tài xế đóng' : 'Tài xế'}</span>
               {brx && <span>Tài xế giao</span>}<span>Ngày đóng</span><span>Ngày giao</span><span />
