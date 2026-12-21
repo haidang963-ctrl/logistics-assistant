@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { GATE_HEADER, NO_SUPPLIER, SUMMARY_HEADER, buildBrotexGateTables, buildSummaryRows, fmtShortDate, gateHeader, type ContLite, type TripLite, type UnitLite } from './bookingExcel'
+import { SUMMARY_HEADER, bookingGateHeader, buildBrotexBookingGate, buildSummaryRows, contMix, contSize, fmtShortDate, type ContLite, type TripLite, type UnitLite } from './bookingExcel'
 import type { BookingListRow } from './bookings'
 
 const b = (id: string, code: string, extra: Partial<BookingListRow> = {}) => ({
@@ -104,49 +104,47 @@ describe('buildSummaryRows', () => {
   })
 })
 
-describe('buildBrotexGateTables (Xuất Excel Brotex)', () => {
-  it('one table per carrier, current Đóng hàng trip only, by date, cancelled left out', () => {
-    const conts: ContLite[] = ['c1', 'c2', 'c3', 'c4', 'c5'].map((id) => ({ unit_id: id, anchor_days: null,
-      anchor_provisional: false, packed_at: null, delivered_at: null }))
-    const t = (unit: string, no: number, purpose: 'pack' | 'deliver', state: TripLite['state'], driver: string, sup: string | null,
-      at: string): TripLite => ({ unit_id: unit, trip_no: no, purpose, state, trip_at: at, supplier_name: sup,
-      driver_name: driver, driver_phone: '0911222333', truck_plate: `P-${driver}` })
-    const trips: TripLite[] = [
-      t('c1', 1, 'pack', 'replaced', 'Cũ', 'HỒNG GIA', '2026-12-20T01:00:00Z'),
-      t('c1', 2, 'pack', 'active', 'Mới', 'HỒNG GIA', '2026-12-21T01:00:00Z'),
-      t('c1', 3, 'deliver', 'active', 'Giao', 'HỒNG GIA', '2026-12-22T01:00:00Z'),
-      t('c2', 1, 'pack', 'active', 'Sớm', 'HỒNG GIA', '2026-12-20T18:00:00Z'), // 21/12 in Vietnam
-      t('c3', 1, 'pack', 'active', 'Khác', 'An Phát', '2026-12-21T02:00:00Z'),
-      t('c4', 1, 'pack', 'active', 'Huỷ', 'An Phát', '2026-12-21T02:00:00Z'),
-      t('c5', 1, 'pack', 'active', 'Không NVT', null, '2026-12-21T02:00:00Z'),
-      t('n1', 1, 'pack', 'active', 'Không phải Brotex', 'X', '2026-12-21T02:00:00Z'),
-    ]
-    const tables = buildBrotexGateTables([b('B', 'BK-B', { supplier_name: null }), b('N', 'BK-N')], [
-      u('c1', 'B', 1, { container_no: 'TGHU1' }), u('c2', 'B', 2, { container_no: 'TGHU2' }), u('c3', 'B', 3),
-      u('c4', 'B', 4, { status: 'Cancelled' }), u('c5', 'B', 5), u('n1', 'N', 1),
-    ], conts, trips)
-    expect(GATE_HEADER).toEqual(['STT', 'NGÀY LẤY HÀNG', 'TÊN TÀI XẾ', 'SĐT', 'SỐ XE', 'SỐ CONT'])
-    expect(tables.map((x) => x.supplier)).toEqual(['An Phát', NO_SUPPLIER, 'HỒNG GIA'])
-    expect(tables[0].rows).toEqual([[1, '21/12/26', 'Khác', '0911222333', 'P-Khác', 'C3']])
-    expect(tables[2].rows).toEqual([
-      [1, '21/12/26', 'Sớm', '0911222333', 'P-Sớm', 'TGHU2'],
-      [2, '21/12/26', 'Mới', '0911222333', 'P-Mới', 'TGHU1'],
-    ])
-    expect(JSON.stringify(tables)).not.toMatch(/Cũ|Giao|Huỷ|Không phải Brotex/)
-    // Giao hàng list: the delivery trip, header "NGÀY GIAO HÀNG"
-    const del = buildBrotexGateTables([b('B', 'BK-B', { supplier_name: null })], [u('c1', 'B', 1, { container_no: 'TGHU1' })], conts, trips, 'deliver')
-    expect(del).toEqual([{ supplier: 'HỒNG GIA', rows: [[1, '22/12/26', 'Giao', '0911222333', 'P-Giao', 'TGHU1']] }])
-    expect(gateHeader('deliver')[1]).toBe('NGÀY GIAO HÀNG')
-    expect(gateHeader('pack')[1]).toBe('NGÀY LẤY HÀNG')
-  })
+describe('buildBrotexBookingGate (Excel Brotex theo booking)', () => {
+  const conts: ContLite[] = ['c1', 'c2', 'c3', 'c4'].map((id) => ({ unit_id: id, anchor_days: null,
+    anchor_provisional: false, packed_at: null, delivered_at: null }))
+  const t = (unit: string, no: number, purpose: 'pack' | 'deliver', state: TripLite['state'], driver: string, at: string): TripLite => ({
+    unit_id: unit, trip_no: no, purpose, state, trip_at: at, supplier_name: 'HỒNG GIA',
+    driver_name: driver, driver_phone: '0911222333', truck_plate: `P-${driver}` })
+  const trips: TripLite[] = [
+    t('c1', 1, 'pack', 'replaced', 'Cũ', '2026-12-20T01:00:00Z'),
+    t('c1', 2, 'pack', 'active', 'Mới', '2026-12-22T01:00:00Z'),
+    t('c1', 3, 'deliver', 'active', 'Giao', '2026-12-23T01:00:00Z'),
+    t('c2', 1, 'pack', 'active', 'Sớm', '2026-12-21T18:00:00Z'), // 22/12 in Vietnam
+    t('c3', 1, 'pack', 'active', 'Huỷ', '2026-12-22T02:00:00Z'),
+  ]
+  const bk = b('B', 'BK-2612-0001', { transport_type: 'Domestic', transport_at: '2026-12-22T01:00:00Z', packing_area: 'Khu B' } as Partial<BookingListRow>)
+  const units = [u('c1', 'B', 1, { container_no: 'TGHU1', delivery_at: '2026-12-23T03:00:00Z' }), u('c2', 'B', 2, { container_no: 'TGHU2', vehicle_type: '20DC' }),
+    u('c3', 'B', 3, { status: 'Cancelled' }), u('c4', 'B', 4, { container_no: 'TGHU4' })]
 
-  it('cancelled booking gives no rows; short date format', () => {
+  it('one booking, one table: title from packing area, file name with count × type and booking date', () => {
+    const g = buildBrotexBookingGate(bk, units, conts, trips, 'pack')!
+    expect(bookingGateHeader('pack')).toEqual(['STT', 'NGÀY ĐÓNG HÀNG', 'TÊN TÀI XẾ', 'SĐT', 'SỐ XE', 'SỐ CONT', 'LOẠI CONT'])
+    expect(g.title).toBe('BROTEX - KHU B')
+    expect(g.fileName).toBe('DS ĐÓNG 2x40+1x20 (BROTEX-KHU B) 22.12.2026.xlsx')
+    expect(g.label).toBe('BK-2612-0001 · 2x40+1x20 · Khu B · 22/12')
+    expect(g.rows).toEqual([
+      [1, '22/12/26', 'Sớm', '0911222333', 'P-Sớm', 'TGHU2', '20'],
+      [2, '22/12/26', 'Mới', '0911222333', 'P-Mới', 'TGHU1', '40'],
+    ])
+    expect(JSON.stringify(g.rows)).not.toMatch(/Cũ|Giao|Huỷ/)
+  })
+  it('kéo giao: delivery trips, delivery date of the booking; nothing dispatched → null; cancelled booking → null', () => {
+    const d = buildBrotexBookingGate(bk, units, conts, trips, 'deliver')!
+    expect(bookingGateHeader('deliver')[1]).toBe('NGÀY GIAO HÀNG')
+    expect(d.fileName).toBe('DS GIAO 2x40+1x20 (BROTEX-KHU B) 23.12.2026.xlsx')
+    expect(d.rows).toEqual([[1, '23/12/26', 'Giao', '0911222333', 'P-Giao', 'TGHU1', '40']])
+    expect(buildBrotexBookingGate(bk, units, conts, [], 'pack')).toBeNull()
+    expect(buildBrotexBookingGate({ ...bk, status: 'Cancelled' } as BookingListRow, units, conts, trips, 'pack')).toBeNull()
+  })
+  it('sizes, mix and short date', () => {
+    expect([contSize("40'"), contSize('40HC'), contSize('Cont 20'), contSize('Xe tải 2T')]).toEqual(['40', '40', '20', 'Xe tải 2T'])
+    expect(contMix({ unit_count: 3, vehicle_type: "40'" }, [])).toBe('3x40')
     expect(fmtShortDate('2026-12-20T18:00:00Z')).toBe('21/12/26')
     expect(fmtShortDate(null)).toBe('')
-    const tables = buildBrotexGateTables([b('B', 'BK', { status: 'Cancelled' })], [u('c1', 'B', 1)],
-      [{ unit_id: 'c1', anchor_days: null, anchor_provisional: false, packed_at: null, delivered_at: null }],
-      [{ unit_id: 'c1', trip_no: 1, purpose: 'pack', state: 'active', trip_at: '2026-12-21T01:00:00Z', supplier_name: 'A',
-        driver_name: 'X', driver_phone: null, truck_plate: null }])
-    expect(tables).toEqual([])
   })
 })

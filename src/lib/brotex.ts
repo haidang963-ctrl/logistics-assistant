@@ -7,12 +7,13 @@ import type { BrotexContainerRow, ContStage, TripPurpose, TripState, UnitTripRow
 export type BrotexContainer = BrotexContainerRow
 export type UnitTrip = UnitTripRow
 
-export const STAGES: ContStage[] = ['waiting_pack', 'packed', 'waiting_co', 'waiting_delivery', 'delivered']
+export const STAGES: ContStage[] = ['waiting_pack', 'packed', 'waiting_inspection', 'waiting_co', 'waiting_delivery', 'delivered']
 export const STAGE_LABEL: Record<ContStage, string> = {
   waiting_pack: 'Chờ đóng hàng',
   packed: 'Đã đóng hàng',
+  waiting_inspection: 'Chờ kiểm hoá',
   waiting_co: 'Đang neo chờ CO',
-  waiting_delivery: 'Chờ giao hàng',
+  waiting_delivery: 'Đang giao hàng',
   delivered: 'Đã giao hàng',
 }
 export const PURPOSE_LABEL: Record<TripPurpose, string> = { pack: 'Đóng hàng', deliver: 'Giao hàng' }
@@ -89,6 +90,7 @@ export async function anchoredBookingIds(orgId: string): Promise<string[]> {
   return [...new Set((data ?? []).map((r) => r.booking_id))]
 }
 
+/** Since 0016: every vehicle / container (normal ones too). Optional stages (Chờ kiểm hoá, Neo chờ CO) can be skipped. */
 export async function setStage(c: Pick<BrotexContainer, 'unit_id' | 'version'>, stage: ContStage,
   packedAt: string | null, deliveredAt: string | null): Promise<void> {
   const { error } = await supabase.rpc('set_unit_stage', {

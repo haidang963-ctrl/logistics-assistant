@@ -1,35 +1,47 @@
 // Tiến độ từng booking (docs/TIEN-DO-BOOKING-DE-XUAT.md), bản gọn dùng ở Tổng quan (U1).
 // Chỉ đọc dữ liệu có sẵn: trạng thái xe, tài xế / biển số, giai đoạn cont Brotex, lần điều xe đóng hàng.
-import type { BrotexContainerRow } from './database.types'
+import type { BrotexContainerRow, ContStage } from './database.types'
 import { addDays, vnToday } from './time'
 
-/** 7 bước Brotex; booking thường bỏ "Chờ đóng hàng", "Đóng hàng xong" (5 bước) */
-export const STEPS_BROTEX = ['Chưa điều xe', 'Đã điều xe', 'Chờ đóng hàng', 'Đóng hàng xong', 'Chờ giao', 'Đang giao', 'Đã giao']
-export const STEPS_NORMAL = ['Chưa điều xe', 'Đã điều xe', 'Chờ giao', 'Đang giao', 'Đã giao']
+/** 7 bước chung cho xe thường và cont Brotex (Dang chốt 21/12, migration 0016).
+ *  "Chờ kiểm hoá" và "Neo chờ CO" là bước tuỳ chọn: không có thì xe nhảy qua. */
+export const STEPS = ['Chưa điều xe', 'Chờ đóng hàng', 'Đã đóng hàng', 'Chờ kiểm hoá', 'Neo chờ CO', 'Đang giao hàng', 'Đã giao hàng']
+export const STEPS_BROTEX = STEPS
+export const STEPS_NORMAL = STEPS
+/** Giai đoạn tương ứng mỗi bước (bước 0 = chưa điều xe, không phải giai đoạn) */
+export const STEP_STAGE: (ContStage | null)[] = [null, 'waiting_pack', 'packed', 'waiting_inspection', 'waiting_co', 'waiting_delivery', 'delivered']
 
-export interface ProgUnit { id: string; status: string; truck_plate: string | null; driver_name: string | null }
+export interface ProgUnit { id: string; status: string; truck_plate: string | null; driver_name: string | null; cont_stage?: ContStage | null }
 type Cont = Pick<BrotexContainerRow, 'unit_id' | 'stage'>
 
 const DONE = ['Delivered', 'Completed']
 
-/** Current step of one Brotex container (0-based; 7 = all done) */
-export function contStep(u: ProgUnit, c: Cont, hasPackTrip: boolean): number {
-  if (c.stage === 'delivered' || DONE.includes(u.status)) return 7
-  if (u.status === 'In Transit') return 5
-  if (c.stage === 'waiting_delivery') return 4
-  if (c.stage === 'packed' || c.stage === 'waiting_co') return 3
-  return hasPackTrip ? 2 : 0
-}
-/** Current step of one ordinary vehicle (0-based; 5 = all done) */
-export function unitStep(u: ProgUnit): number {
-  if (DONE.includes(u.status)) return 5
-  if (u.status === 'In Transit') return 3
-  if (u.status === 'Dispatched' || (u.truck_plate && u.driver_name)) return 2
-  return 0
+/** Giai đoạn của xe: cont Brotex / cột cont_stage; xe cũ chưa có thì suy từ trạng thái xe. */
+export function unitStage(u: ProgUnit, c?: Pick<Cont, 'stage'>): ContStage {
+  const s = c?.stage ?? u.cont_stage
+  if (s) return s
+  if (DONE.includes(u.status)) return 'delivered'
+  if (u.status === 'In Transit') return 'waiting_delivery'
+  return 'waiting_pack'
 }
 
-const CONT_TEXT = ['chưa điều xe', '', 'chờ đóng hàng', 'đã đóng', 'chờ giao', 'đang giao', '', 'đã giao']
-const UNIT_TEXT = ['chưa điều xe', '', 'chờ giao', 'đang giao', '', 'đã giao']
+function stepOf(u: ProgUnit, stage: ContStage, dispatched: boolean): number {
+  if (stage === 'delivered' || DONE.includes(u.status)) return 7
+  if (stage === 'waiting_delivery' || u.status === 'In Transit') return 5
+  const i = STEP_STAGE.indexOf(stage)
+  if (i >= 2) return i
+  return dispatched ? 1 : 0
+}
+/** Current step of one Brotex container (0-based; 7 = all done) */
+export function contStep(u: ProgUnit, c: Cont, hasPackTrip: boolean): number {
+  return stepOf(u, unitStage(u, c), hasPackTrip)
+}
+/** Current step of one ordinary vehicle (0-based; 7 = all done) */
+export function unitStep(u: ProgUnit): number {
+  return stepOf(u, unitStage(u), u.status === 'Dispatched' || !!(u.truck_plate && u.driver_name))
+}
+
+const STEP_TEXT = ['chưa điều xe', 'chờ đóng hàng', 'đã đóng hàng', 'chờ kiểm hoá', 'neo chờ CO', 'đang giao hàng', '', 'đã giao']
 
 export interface BookingProgress {
   steps: string[]
@@ -56,17 +68,15 @@ function dayDiff(iso: string, today = vnToday()): number {
 export function bookingProgress(transportAt: string | null, units: ProgUnit[], conts: Cont[], packTrips: Set<string>, today = vnToday()): BookingProgress {
   const live = units.filter((u) => u.status !== 'Cancelled')
   const byUnit = new Map(conts.map((c) => [c.unit_id, c]))
-  const brotex = live.some((u) => byUnit.has(u.id))
-  const steps = brotex ? STEPS_BROTEX : STEPS_NORMAL
+  const steps = STEPS
   const counts = new Map<string, number>()
   let step = live.length ? steps.length : 0
   for (const u of live) {
     const c = byUnit.get(u.id)
     const s = c ? contStep(u, c, packTrips.has(u.id)) : unitStep(u)
     step = Math.min(step, s)
-    const t = c ? (c.stage === 'waiting_co' && s === 3 ? 'neo chờ CO' : CONT_TEXT[s]) : UNIT_TEXT[s]
-    if (t) counts.set(t, (counts.get(t) ?? 0) + 1)
-    else counts.set(steps[s].toLowerCase(), (counts.get(steps[s].toLowerCase()) ?? 0) + 1)
+    const t = STEP_TEXT[s]
+    counts.set(t, (counts.get(t) ?? 0) + 1)
   }
   const summary = live.length ? [...counts].map(([t, n]) => `${n} ${t}`).join(' · ') : 'chưa có xe'
   if (live.length && step >= steps.length) return { steps, step, summary, label: 'Đã giao', tone: 'done', late: 0 }
@@ -90,6 +100,8 @@ export interface TlUnit extends ProgUnit {
   pickup_at: string | null
   delivery_at: string | null
   inspection?: boolean
+  packed_at?: string | null
+  delivered_at?: string | null
 }
 export interface TlCont { unit_id: string; stage: BrotexContainerRow['stage']; packed_at: string | null; delivered_at: string | null; anchor_days: number | null }
 export interface TlTrip { id?: string; version?: number; unit_id: string; purpose: 'pack' | 'deliver'; trip_at: string; driver_name: string | null; driver_phone: string | null; truck_plate: string | null; supplier_name: string | null }
@@ -112,6 +124,10 @@ export interface Timeline {
   late: number
   pack?: TlTrip
   deliver?: TlTrip
+  /** current stage (derived from the status for old vehicles) and the recorded packing / delivery times */
+  stage: ContStage
+  packedAt: string | null
+  deliveredAt: string | null
 }
 
 const vnDate = (iso: string) => new Date(Date.parse(iso) + 7 * 3600e3).toISOString().slice(0, 10)
@@ -120,16 +136,20 @@ export function unitTimeline(u: TlUnit, c: TlCont | undefined, trips: TlTrip[], 
   const pack = trips.find((t) => t.unit_id === u.id && t.purpose === 'pack')
   const deliver = trips.find((t) => t.unit_id === u.id && t.purpose === 'deliver')
   const brotex = !!c
-  const steps = brotex ? STEPS_BROTEX : STEPS_NORMAL
+  const steps = STEPS
   const step = c ? contStep(u, c, !!pack) : unitStep(u)
   const done = step >= steps.length
+  const packedAt = c?.packed_at ?? u.packed_at ?? null
   let text = done ? 'Đã giao' : steps[step]
-  if (c?.stage === 'waiting_co' && step === 3) text = `Neo chờ CO${c.anchor_days ? ` ${c.anchor_days} ngày` : ''}`
-  if (step === 2 && brotex) text = 'Đang đóng hàng'
-  const packDone = brotex ? step >= 3 : step >= 3
+  // Số ngày neo chỉ hiện khi xe đang ở bước Neo chờ CO (Brotex: số từ database; xe thường: từ ngày đóng tới hôm nay)
+  if (step === 4) {
+    const n = c ? c.anchor_days : packedAt ? Math.max(0, Math.round((Date.parse(today) - Date.parse(vnDate(packedAt))) / 864e5)) : null
+    text = `Neo chờ CO${n ? ` ${n} ngày` : ''}`
+  }
+  const packDone = step >= 2
   const delDone = done
-  const packAt = (brotex ? c?.packed_at ?? pack?.trip_at : null) ?? u.pickup_at
-  const delAt = (brotex ? c?.delivered_at ?? deliver?.trip_at : null) ?? u.delivery_at
+  const packAt = packedAt ?? pack?.trip_at ?? u.pickup_at
+  const delAt = (c?.delivered_at ?? u.delivered_at) ?? deliver?.trip_at ?? u.delivery_at
   // position of today between pack and delivery dates
   let pos = done ? 100 : 0
   if (!done && packAt && delAt) {
@@ -145,5 +165,6 @@ export function unitTimeline(u: TlUnit, c: TlCont | undefined, trips: TlTrip[], 
   } else if (delAt && diff(delAt) < 0) { late = -diff(delAt); tone = 'late'; label = `Trễ giao ${late} ngày` }
   else if (delAt) { const d = diff(delAt); label = d === 0 ? 'Giao hôm nay' : `Còn ${d} ngày giao`; tone = d <= 1 ? 'soon' : 'ok' }
   else if (packAt) { const d = diff(packAt); label = d === 0 ? 'Đóng hôm nay' : `Còn ${d} ngày đóng`; tone = d <= 1 ? 'soon' : 'ok' }
-  return { unit: u, brotex, steps, step, text, packAt, packDone, delAt, delDone, pos, label, tone, late, pack, deliver }
+  return { unit: u, brotex, steps, step, text, packAt, packDone, delAt, delDone, pos, label, tone, late, pack, deliver,
+    stage: unitStage(u, c), packedAt, deliveredAt: c?.delivered_at ?? u.delivered_at ?? null }
 }

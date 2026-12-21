@@ -221,7 +221,7 @@ export default function QuickBooking() {
       <fieldset disabled={saving} className="qb-body">
         <div className="qb-2">
           <Pick label="1. Tên khách" required value={customer} onChange={setCustomer} list={names(cust)} />
-          <Field label="Loại hình">
+          <Field label="2. Loại hình">
             <select value={ttype} onChange={(e) => setTtype(e.target.value as TransportType)}>
               {TRANSPORT_TYPES.slice().reverse().map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
             </select>
@@ -229,22 +229,22 @@ export default function QuickBooking() {
         </div>
         {brxCustomer && ttype !== 'Domestic' && <p className="qb-warn" role="alert">Khách Brotex: chọn Nội địa thì mới có điều xe đóng hàng / kéo giao cho từng cont.</p>}
         <div className="qb-2">
-          <Pick label="2. Từ (điểm lấy hàng)" value={from} onChange={setFrom} list={names(loc)} />
-          <Pick label="Đến (điểm giao)" value={to} onChange={setTo} list={names(loc)} />
+          <Pick label="3. Từ (điểm lấy hàng)" value={from} onChange={setFrom} list={names(loc)} />
+          <Pick label="4. Đến (điểm giao)" value={to} onChange={setTo} list={names(loc)} />
         </div>
         <div className="qb-2">
-          <Field label="Khu vực đóng hàng"><input value={area} maxLength={100} onChange={(e) => setArea(e.target.value)} placeholder="VD: Kho B2" /></Field>
-          <Pick label="Nhà vận tải" value={supplier} onChange={setSupplier} list={names(sup)} />
+          <Field label="5. Khu vực đóng hàng"><input value={area} maxLength={100} onChange={(e) => setArea(e.target.value)} placeholder="VD: Kho B2" /></Field>
+          <Pick label="6. Nhà vận tải" value={supplier} onChange={setSupplier} list={names(sup)} />
         </div>
         <div className="qb-2">
-          <Field label="3. Số lượng container">
+          <Field label="7. Số lượng container">
             <span className="qb-step">
               <button type="button" className="btn" aria-label="Bớt 1" onClick={() => setCount(rows.length - 1)}>−</button>
               <b aria-live="polite">{rows.length}</b>
               <button type="button" className="btn" aria-label="Thêm 1" onClick={() => setCount(rows.length + 1)}>+</button>
             </span>
           </Field>
-          <Pick label="Loại cont" value={vtype} onChange={setVtype} list={names(vt)} placeholder="VD: 40HC" />
+          <Pick label="8. Loại cont" value={vtype} onChange={setVtype} list={names(vt)} placeholder="VD: 40HC" />
         </div>
         <p className="muted small" style={{ margin: 0 }}>{brx ? 'Số cont, tài xế đóng hàng / kéo giao: điền được sau.' : 'Số cont, tài xế: điền được sau.'}</p>
         <datalist id={driverList}>{drivers.filter((d) => d.active).map((d) => <option key={d.id} value={d.name} />)}</datalist>
@@ -278,8 +278,8 @@ export default function QuickBooking() {
           </div>
         ))}
         <div className="qb-2">
-          <Field label="4. Ngày đóng hàng (chung)"><DateTimeInput label="Ngày đóng hàng" value={pack} onChange={setPack} /></Field>
-          <Field label="5. Ngày giao hàng (chung)"><DateTimeInput label="Ngày giao hàng" value={del} onChange={setDel} /></Field>
+          <Field label="9. Ngày đóng hàng (chung)"><DateTimeInput label="Ngày đóng hàng" value={pack} onChange={setPack} /></Field>
+          <Field label="10. Ngày giao hàng (chung)"><DateTimeInput label="Ngày giao hàng" value={del} onChange={setDel} /></Field>
         </div>
         <Link to={base ? `/bookings/${base.id}/edit?full=1` : '/bookings/new?full=1'} className="qb-more"><Icon name="plus" size={16} /> Thêm chi tiết (cut-off, ghi chú…): mở form đầy đủ</Link>
       </fieldset>

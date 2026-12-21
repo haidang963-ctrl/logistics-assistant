@@ -1015,7 +1015,8 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .bd-dates { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--text-2); }
 .bd-call { position: absolute; right: 10px; top: 34px; width: 34px; height: 34px; border-radius: 17px; background: #dcfce7; color: #15803d; display: grid; place-items: center; }
 .bd-unit.open { box-shadow: inset 0 0 0 1px var(--blue); }
-.bd-unit.open > .info-grid, .bd-unit.open > .bd-actions, .bd-unit.open > .brx-panel { padding: 0 12px 10px; }
+.bd-unit.open > .info-grid, .bd-unit.open > .bd-actions, .bd-unit.open > .brx-panel, .bd-unit.open > .brx { padding: 0 12px 10px; }
+.bd-unit.open > .brx { margin-top: 0; }
 .bd-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 0 12px 8px; }
 .bd-bar { display: none; }
 @media (max-width: 760px) {
@@ -1029,6 +1030,7 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .bk-page .page-header .page-actions { width: auto; display: flex !important; }
   .bk-page .page-header .page-actions > * { flex: none; }
   .bk-page .m-xls { display: inline-flex !important; align-items: center; gap: 4px; height: 34px; }
+  .bk-page .page-header .page-actions { gap: 6px; }
 }
 .pg-form { display: flex; flex-direction: column; gap: 10px; }
 .pg-form label { display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-sm); font-weight: 600; }
@@ -1047,3 +1049,14 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .qb-row-brx > :nth-child(3) { grid-column: 2; }
 .qb-row-brx > :nth-child(4) { grid-column: 3; }
 .qb-warn { margin: 0; color: #b45309; background: #fff7ed; border-radius: 8px; padding: 8px 10px; font-size: var(--fs-sm); }
+/* 0016: Địa điểm có link bản đồ: nút "Bản đồ" bên phải dòng */
+.li-has-map { position: relative; }
+.li-has-map .list-item { padding-right: 96px; }
+.li-map { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); z-index: 1; display: inline-flex; align-items: center; gap: 4px; }
+/* 0016: xe thường có thẻ giai đoạn, 1 dòng tài xế */
+.unit-driver { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--sp-2); }
+.unit-driver .pg-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.brx-optional { margin: 0; }
+.gate-pick { display: grid; gap: var(--sp-2); }
+.gate-pick-item { justify-content: flex-start; gap: var(--sp-2); text-align: left; }
+.gate-pick-item .small { margin-left: auto; }

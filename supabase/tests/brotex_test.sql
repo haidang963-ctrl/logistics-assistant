@@ -94,9 +94,8 @@ do $$ declare u uuid := current_setting('t.u1')::uuid; v int := (select version 
   assert pg_temp.try(format($q$update booking_units set cont_stage = 'waiting_pack', packed_at = now() where id = %L$q$, u)) = '23514', 'direct: waiting with packing time';
   assert pg_temp.try(format($q$update booking_units set packed_at = now() where id = %L$q$, u)) = '23514', 'direct: time without stage';
   assert pg_temp.try(format($q$update booking_units set cont_stage = 'delivered', packed_at = '2026-12-18 10:00+07', delivered_at = '2026-12-17 10:00+07' where id = %L$q$, u)) = '23514', 'direct: delivery before packing';
-  -- only Brotex Domestic bookings may get a stage
-  assert pg_temp.try(format($q$update booking_units set cont_stage = 'waiting_pack' where id = %L$q$, current_setting('t.u_norm'))) = '23514', 'normal customer cannot get a stage';
-  assert pg_temp.try(format($q$update booking_units set cont_stage = 'waiting_pack' where id = %L$q$, current_setting('t.u_exp'))) = '23514', 'Brotex Export cannot get a stage';
+  -- since 0016 every booking may carry a stage (xe thường); unit_trips stay Brotex-only (section 3)
+  assert pg_temp.try(format($q$update booking_units set cont_stage = 'waiting_inspection' where id = %L$q$, u)) = '23514', 'direct: inspection without packing time';
 end $$;
 -- the 5 stages in order, with times
 select public.set_unit_stage(:'u1', :v1, 'packed', '2026-12-17 10:00+07') is not null as ok \gset
@@ -124,7 +123,7 @@ select public.set_unit_stage(:'u1', :v, 'waiting_delivery') is not null as ok \g
 do $$ begin
   assert (select delivered_at is null and anchor_provisional from brotex_containers_v where container_no = 'TESTBRX0001'), 'reverted: provisional';
 end $$;
-\echo ✓ 2. stages + times: 5 stages in order; missing / reversed times refused by function AND direct update; only Brotex Domestic; edits logged, anchor recalculated
+\echo ✓ 2. stages + times: 5 stages in order; missing / reversed times refused by function AND direct update; edits logged, anchor recalculated
 
 -- ===== 3. Dispatch trips
 select (public.add_trip(:'u2', 'pack', '2026-12-17 08:00+07', '[TEST] NVT 1', 'Tài xế A', '0901', '51c-111.11'))->>'id' as t1 \gset

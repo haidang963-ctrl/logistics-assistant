@@ -17,7 +17,7 @@ import { errorText } from '../lib/supabase'
 import { fmtDateTime } from '../lib/time'
 
 const STAGE_CLASS: Record<ContStage, string> = {
-  waiting_pack: 'st-pending', packed: 'st-confirmed', waiting_co: 'st-dispatched', waiting_delivery: 'st-intransit', delivered: 'st-delivered',
+  waiting_pack: 'st-pending', packed: 'st-confirmed', waiting_inspection: 'st-dispatched', waiting_co: 'st-dispatched', waiting_delivery: 'st-intransit', delivered: 'st-delivered',
 }
 
 export function StageBadge({ stage }: { stage: ContStage }) {
@@ -37,19 +37,17 @@ export function AnchorTag({ c }: { c: BrotexContainer }) {
 
 const nowMinute = () => { const d = new Date(); d.setSeconds(0, 0); return d.toISOString() }
 
-/** Stage buttons, packing / delivery times and the dispatch trips of ONE Brotex container. */
-export default function BrotexPanel({ c, trips, canEdit, bookingSupplier, suppliers, drivers = [], onChanged }: {
-  c: BrotexContainer; trips: UnitTrip[]; canEdit: boolean; bookingSupplier: string | null
-  suppliers: MasterItem[]; drivers?: Driver[]; onChanged: (msg: string) => void
+/** Stage of one vehicle / container: what the stage buttons, the dates and "Sửa ngày" need (Brotex or normal, since 0016). */
+export type StageTarget = Pick<BrotexContainer, 'unit_id' | 'version' | 'container_no' | 'stage' | 'packed_at' | 'delivered_at'>
+
+/** Stage buttons (6 shared stages), packing / delivery times and "Sửa ngày". Optional stages can simply be skipped. */
+export function StageControl({ c, canEdit, what, packDefault, deliverDefault, onChanged }: {
+  c: StageTarget; canEdit: boolean; what: string; packDefault: string; deliverDefault: string; onChanged: (msg: string) => void
 }) {
   const [stageDlg, setStageDlg] = useState<{ stage: ContStage; edit?: boolean } | null>(null)
-  const [cancelDlg, setCancelDlg] = useState<UnitTrip | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  const sorted = [...trips].sort((a, z) => z.trip_no - a.trip_no)
-  const active = sorted.filter((t) => t.state === 'active')
-  const activeOf = (p: TripPurpose) => active.find((t) => t.purpose === p)
+  const name = c.container_no || what
 
   /** Moves that need no time input and clear nothing are applied at once; the others ask first. */
   async function pick(stage: ContStage) {
@@ -60,7 +58,7 @@ export default function BrotexPanel({ c, trips, canEdit, bookingSupplier, suppli
     setError('')
     try {
       await setStage(c, stage, c.packed_at, null)
-      onChanged(`Đã chuyển ${c.container_no || 'container'} sang “${STAGE_LABEL[stage]}”.`)
+      onChanged(`Đã chuyển ${name} sang “${STAGE_LABEL[stage]}”.`)
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -69,18 +67,19 @@ export default function BrotexPanel({ c, trips, canEdit, bookingSupplier, suppli
   }
 
   return (
-    <div className="brx" data-testid="brx-panel">
+    <>
       {canEdit && (
         <>
-          <div className="only-desktop brx-stages" role="group" aria-label="Trạng thái container">
+          <div className="only-desktop brx-stages" role="group" aria-label={`Trạng thái ${what}`}>
             <Segmented options={STAGES.map((s) => ({ value: s, label: STAGE_LABEL[s] }))} value={c.stage} onChange={pick} />
           </div>
           <label className="only-mobile brx-stage-select">
-            <span className="fact-label">Trạng thái container</span>
-            <select value={c.stage} disabled={busy} onChange={(e) => pick(e.target.value as ContStage)} aria-label="Trạng thái container">
+            <span className="fact-label">Trạng thái {what}</span>
+            <select value={c.stage} disabled={busy} onChange={(e) => pick(e.target.value as ContStage)} aria-label={`Trạng thái ${what}`}>
               {STAGES.map((s) => <option key={s} value={s}>{STAGE_LABEL[s]}</option>)}
             </select>
           </label>
+          <p className="muted small brx-optional">Chờ kiểm hoá và Đang neo chờ CO: không có thì bỏ qua.</p>
         </>
       )}
       {error && <ErrorBox>{error}</ErrorBox>}
@@ -93,6 +92,32 @@ export default function BrotexPanel({ c, trips, canEdit, bookingSupplier, suppli
         )}
       </div>
 
+      {stageDlg && (
+        <StageDialog c={c} what={what} stage={stageDlg.stage} edit={stageDlg.edit}
+          packDefault={c.packed_at ?? packDefault} deliverDefault={c.delivered_at ?? deliverDefault}
+          onClose={() => setStageDlg(null)}
+          onDone={(msg) => { setStageDlg(null); onChanged(msg) }} />
+      )}
+    </>
+  )
+}
+
+/** Stage buttons, packing / delivery times and the dispatch trips of ONE Brotex container. */
+export default function BrotexPanel({ c, trips, canEdit, bookingSupplier, suppliers, drivers = [], onChanged }: {
+  c: BrotexContainer; trips: UnitTrip[]; canEdit: boolean; bookingSupplier: string | null
+  suppliers: MasterItem[]; drivers?: Driver[]; onChanged: (msg: string) => void
+}) {
+  const [cancelDlg, setCancelDlg] = useState<UnitTrip | null>(null)
+
+  const sorted = [...trips].sort((a, z) => z.trip_no - a.trip_no)
+  const active = sorted.filter((t) => t.state === 'active')
+  const activeOf = (p: TripPurpose) => active.find((t) => t.purpose === p)
+
+  return (
+    <div className="brx" data-testid="brx-panel">
+      <StageControl c={c} canEdit={canEdit} what="container" onChanged={onChanged}
+        packDefault={activeOf('pack')?.trip_at ?? nowMinute()} deliverDefault={activeOf('deliver')?.trip_at ?? nowMinute()} />
+
       <div className="brx-boxes">
         {(['pack', 'deliver'] as const).map((p) => (
           <TripBox key={p} c={c} purpose={p} trips={sorted.filter((t) => t.purpose === p)} canEdit={canEdit} suppliers={suppliers} drivers={drivers}
@@ -102,21 +127,14 @@ export default function BrotexPanel({ c, trips, canEdit, bookingSupplier, suppli
         ))}
       </div>
 
-      {stageDlg && (
-        <StageDialog c={c} stage={stageDlg.stage} edit={stageDlg.edit}
-          packDefault={c.packed_at ?? activeOf('pack')?.trip_at ?? nowMinute()}
-          deliverDefault={c.delivered_at ?? activeOf('deliver')?.trip_at ?? nowMinute()}
-          onClose={() => setStageDlg(null)}
-          onDone={(msg) => { setStageDlg(null); onChanged(msg) }} />
-      )}
       {cancelDlg && <CancelTripDialog t={cancelDlg} onClose={() => setCancelDlg(null)}
         onDone={(msg) => { setCancelDlg(null); onChanged(msg) }} />}
     </div>
   )
 }
 
-function StageDialog({ c, stage, edit, packDefault, deliverDefault, onClose, onDone }: {
-  c: BrotexContainer; stage: ContStage; edit?: boolean; packDefault: string; deliverDefault: string
+function StageDialog({ c, what, stage, edit, packDefault, deliverDefault, onClose, onDone }: {
+  c: StageTarget; what: string; stage: ContStage; edit?: boolean; packDefault: string; deliverDefault: string
   onClose: () => void; onDone: (msg: string) => void
 }) {
   const online = useOnline()
@@ -136,7 +154,7 @@ function StageDialog({ c, stage, edit, packDefault, deliverDefault, onClose, onD
     setError('')
     try {
       await setStage(c, stage, packed, delivered)
-      onDone(edit ? 'Đã lưu ngày giờ. Số ngày neo được tính lại.' : `Đã chuyển ${c.container_no || 'container'} sang “${STAGE_LABEL[stage]}”.`)
+      onDone(edit ? 'Đã lưu ngày giờ.' : `Đã chuyển ${c.container_no || what} sang “${STAGE_LABEL[stage]}”.`)
     } catch (err) {
       setError(errorText(err))
       setBusy(false)
@@ -144,7 +162,7 @@ function StageDialog({ c, stage, edit, packDefault, deliverDefault, onClose, onD
   }
 
   return (
-    <Dialog title={edit ? `Sửa ngày · ${c.container_no || 'Container'}` : `${STAGE_LABEL[stage]} · ${c.container_no || 'Container'}`}
+    <Dialog title={edit ? `Sửa ngày · ${c.container_no || what}` : `${STAGE_LABEL[stage]} · ${c.container_no || what}`}
       onClose={() => !busy && onClose()}
       footer={<>
         <button type="button" className="btn" onClick={onClose} disabled={busy}>Huỷ</button>

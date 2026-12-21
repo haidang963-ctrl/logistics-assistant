@@ -5,14 +5,15 @@ import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import Icon from './Icon'
 import { Dialog } from './ui'
-import { addTrip, loadBrotexForBookings, replaceTrip } from '../lib/brotex'
+import { STAGE_LABEL, addTrip, loadBrotexForBookings, replaceTrip, setStage } from '../lib/brotex'
 import { updateUnit, type BookingUnit } from '../lib/bookings'
 import { blankDriver, findDriver, loadDrivers, saveDriver, type Driver } from '../lib/drivers'
 import { useOrg } from '../lib/auth'
+import type { ContStage } from '../lib/database.types'
 import { errorText } from '../lib/supabase'
 import { DateTimeInput } from './DateTimeInputs'
 import { useToast } from './toast'
-import { unitTimeline, type Timeline, type TlCont, type TlTrip, type TlUnit } from '../lib/progress'
+import { STEP_STAGE, unitTimeline, type Timeline, type TlCont, type TlTrip, type TlUnit } from '../lib/progress'
 import { supabase } from '../lib/supabase'
 import { fmtDate, fmtDateTime, vnToday } from '../lib/time'
 
@@ -30,7 +31,7 @@ export async function loadProgress(orgId: string, bookings: ProgBooking[]): Prom
   const units: (TlUnit & { booking_id: string })[] = []
   for (let i = 0; i < bookingIds.length; i += 100) {
     const { data, error } = await supabase.from('booking_units')
-      .select('id, booking_id, version, seq, status, truck_plate, driver_name, driver_phone, container_no, pickup_at, delivery_at, inspection')
+      .select('id, booking_id, version, seq, status, truck_plate, driver_name, driver_phone, container_no, pickup_at, delivery_at, inspection, cont_stage, packed_at, delivered_at')
       .eq('org_id', orgId).in('booking_id', bookingIds.slice(i, i + 100)).order('seq').limit(5000)
     if (error) throw error
     units.push(...((data ?? []) as unknown as (TlUnit & { booking_id: string })[]))
@@ -122,7 +123,7 @@ export function ProgressDetail({ bookingId, list, canEdit }: { bookingId: string
   return (
     <div className="pg-detail" data-testid="progress-detail">
       <div className="pg-head"><b>Tiến độ từng {unitWord}</b>
-        <span className={late ? 'pg-late' : 'muted small'}>{late ? `${late} ${unitWord} trễ` : 'bấm vòng tròn để xem / cập nhật'}</span></div>
+        <span className={late ? 'pg-late' : 'muted small'}>{late ? `${late} ${unitWord} trễ` : 'bấm vòng tròn để xem / cập nhật giai đoạn'}</span></div>
       <div className="pg-labels" aria-hidden="true">{list[0].steps.map((s) => <span key={s}>{s}</span>)}</div>
       {list.map((t, n) => (
         <div key={t.unit.id} className="pg-unit" data-testid="pg-unit">
@@ -147,13 +148,15 @@ export function ProgressDetail({ bookingId, list, canEdit }: { bookingId: string
 /** Bấm vòng: thông tin bước + nút dẫn tới đúng chỗ đang có trong app */
 function StepSheet({ bookingId, t, i, canEdit, onClose }: { bookingId: string; t: Timeline; i: number; canEdit: boolean; onClose: () => void }) {
   const s = t.steps[i]
-  const deliverStep = t.brotex ? i >= 4 : i >= 2
+  const deliverStep = i >= 5
   const trip = deliverStep ? t.deliver : t.pack
   const driver = trip?.driver_name ?? t.unit.driver_name
   const phone = trip?.driver_phone ?? t.unit.driver_phone
   const plate = trip?.truck_plate ?? t.unit.truck_plate
   const when = deliverStep ? t.delAt : t.packAt
-  const [form, setForm] = useState(false)
+  const [form, setForm] = useState<'dispatch' | 'stage' | null>(null)
+  const target = STEP_STAGE[i]
+  const canStage = canEdit && target && target !== t.stage && t.unit.version !== undefined
   return (
     <Dialog title={`${contName(t)} · ${s}`} onClose={onClose}>
       <div className="pg-sheet">
@@ -163,9 +166,12 @@ function StepSheet({ bookingId, t, i, canEdit, onClose }: { bookingId: string; t
           {trip?.supplier_name && <><br />Nhà vận tải: {trip.supplier_name}</>}
           {when && <><br />{deliverStep ? 'Giao' : 'Đóng hàng'}: {fmtDateTime(when)}</>}
         </p>
-        {form ? <DispatchForm t={t} deliverStep={deliverStep} trip={trip} onDone={onClose} onCancel={() => setForm(false)} /> : (
+        {form === 'dispatch' ? <DispatchForm t={t} deliverStep={deliverStep} trip={trip} onDone={onClose} onCancel={() => setForm(null)} />
+          : form === 'stage' && target ? <StageForm t={t} stage={target} back={i < t.step} onDone={onClose} onCancel={() => setForm(null)} /> : (
         <div className="pg-actions">
-          {canEdit && <button type="button" className="btn btn-primary" onClick={() => setForm(true)} data-testid="pg-dispatch">
+          {canStage && <button type="button" className="btn btn-primary" onClick={() => setForm('stage')} data-testid="pg-stage">
+            Cập nhật: {STAGE_LABEL[target]}</button>}
+          {canEdit && <button type="button" className={`btn ${canStage ? '' : 'btn-primary'}`} onClick={() => setForm('dispatch')} data-testid="pg-dispatch">
             <Icon name="truck" size={16} /> {driver ? 'Đổi tài xế / xe' : 'Điều xe'}</button>}
           {phone && <a className="btn" href={`tel:${phone.replace(/[^\d+]/g, '')}`}><Icon name="phone" size={16} /> Gọi {phone}</a>}
           {canEdit && <Link className="btn" to={`/bookings/${bookingId}`}>Mở chi tiết</Link>}
@@ -173,6 +179,45 @@ function StepSheet({ bookingId, t, i, canEdit, onClose }: { bookingId: string; t
         </div>)}
       </div>
     </Dialog>
+  )
+}
+
+/** Bấm vòng → "Cập nhật: <giai đoạn>" (set_unit_stage, cùng quy tắc với thẻ trong trang chi tiết).
+ *  Hỏi ngày giờ đóng / giao khi cần; lùi bước thì báo trước những ngày sẽ bị xoá. */
+function StageForm({ t, stage, back, onDone, onCancel }: { t: Timeline; stage: ContStage; back: boolean; onDone: () => void; onCancel: () => void }) {
+  const toast = useToast()
+  const nowIso = () => { const d = new Date(); d.setSeconds(0, 0); return d.toISOString() }
+  const needPack = stage !== 'waiting_pack' && !t.packedAt
+  const needDel = stage === 'delivered'
+  const [packed, setPacked] = useState<string | null>(needPack ? t.packAt ?? nowIso() : t.packedAt)
+  const [delivered, setDelivered] = useState<string | null>(needDel ? t.deliveredAt ?? t.delAt ?? nowIso() : null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const clears = stage === 'waiting_pack' ? (t.packedAt ? 'Ngày giờ đóng hàng' + (t.deliveredAt ? ' và giao hàng' : '') : '')
+    : stage !== 'delivered' && t.deliveredAt ? 'Ngày giờ giao hàng' : ''
+  async function save() {
+    if (stage !== 'waiting_pack' && !packed) return setError('Cần nhập ngày giờ đóng hàng.')
+    if (needDel && !delivered) return setError('Cần nhập ngày giờ giao hàng.')
+    setBusy(true); setError('')
+    try {
+      await setStage({ unit_id: t.unit.id, version: t.unit.version as number }, stage, stage === 'waiting_pack' ? null : packed, needDel ? delivered : null)
+      toast(`Đã chuyển ${contName(t)} sang “${STAGE_LABEL[stage]}”.`)
+      window.dispatchEvent(new Event(RELOAD))
+      onDone()
+    } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
+  }
+  return (
+    <div className="pg-form" data-testid="pg-stage-form">
+      <b>Chuyển sang “{STAGE_LABEL[stage]}”</b>
+      {needPack && <label>Ngày giờ đóng hàng<DateTimeInput label="Ngày giờ đóng hàng" value={packed} onChange={setPacked} /></label>}
+      {needDel && <label>Ngày giờ giao hàng<DateTimeInput label="Ngày giờ giao hàng" value={delivered} onChange={setDelivered} /></label>}
+      {back && <p className="small warn-text" style={{ margin: 0 }}>Lùi về bước trước.{clears && ` ${clears} sẽ được xoá.`} Thay đổi vẫn ghi trong lịch sử.</p>}
+      {error && <p className="danger-text small" style={{ margin: 0 }}>{error}</p>}
+      <div className="pg-actions">
+        <button type="button" className="btn" onClick={onCancel} disabled={busy}>Huỷ</button>
+        <button type="button" className="btn btn-primary" onClick={save} disabled={busy}>{busy ? 'Đang lưu…' : 'Lưu'}</button>
+      </div>
+    </div>
   )
 }
 

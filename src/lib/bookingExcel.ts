@@ -150,121 +150,129 @@ export async function exportBookingExcel(orgId: string, f: BookingFilter): Promi
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// "Xuất Excel Brotex" (Dang 19/12): list sent to the person who registers gate papers at Brotex.
-// One table per carrier (NVT): title "BROTEX / <NVT>", columns STT | NGÀY LẤY HÀNG | TÊN TÀI XẾ | SĐT | SỐ XE | SỐ CONT.
-// Two lists (Dang 19/12): lấy hàng = Đóng hàng trips (giấy vào cổng), giao hàng = Giao hàng trips (giấy ra cổng).
-// Source: the current (active) trip of that purpose of every Brotex container in the filtered list; cancelled
-// bookings / containers are left out. Date = trip date in Vietnam time, DD/MM/YY like Dang's sample.
-export const GATE_HEADER = ['STT', 'NGÀY LẤY HÀNG', 'TÊN TÀI XẾ', 'SĐT', 'SỐ XE', 'SỐ CONT']
-/** Header for a purpose: lấy hàng (Đóng hàng trip, giấy vào cổng) or giao hàng (Giao hàng trip, giấy ra cổng) */
-export function gateHeader(purpose: TripPurpose): string[] {
-  return purpose === 'pack' ? GATE_HEADER : GATE_HEADER.map((h, i) => (i === 1 ? 'NGÀY GIAO HÀNG' : h))
-}
-export const GATE_WIDTHS = [6, 16, 26, 14, 14, 16]
-export const NO_SUPPLIER = 'CHƯA CÓ NHÀ VẬN TẢI'
-
-export interface GateTable { supplier: string; rows: Cell[][] }
-
+// Excel Brotex (giấy vào / ra cổng Brotex): date DD/MM/YY like Dang's sample.
 /** "21/12/26" (Vietnam date, 2-digit year) */
 export function fmtShortDate(iso: string | null | undefined): string {
   const d = fmtDate(iso)
   return d ? `${d.slice(0, 6)}${d.slice(8)}` : ''
 }
 
-/** Pure: tables by carrier (A→Z), rows by pickup date then container number. */
-export function buildBrotexGateTables(bookings: BookingListRow[], units: UnitLite[], containers: ContLite[], trips: TripLite[],
-  purpose: TripPurpose = 'pack'): GateTable[] {
-  const bookingOf = new Map(bookings.map((b) => [b.id, b]))
-  const unitOf = new Map(units.map((u) => [u.id, u]))
-  const isBrotex = new Set(containers.map((c) => c.unit_id))
+// ---------------------------------------------------------------------------------------------------------------
+// Excel Brotex THEO BOOKING (Dang 21/12): mỗi file = 1 booking.
+//   Tên file: "DS ĐÓNG 1x40 (BROTEX-KHU B) 22.12.2026.xlsx" / "DS GIAO 1x40 (BROTEX-KHU B) 23.12.2026.xlsx"
+//   (số cont × loại, khu vực đóng hàng, ngày đóng / ngày giao lấy từ booking; nhiều loại: "2x40+1x20").
+//   Tiêu đề bảng "BROTEX - KHU B"; cột NGÀY ĐÓNG HÀNG (file giao: NGÀY GIAO HÀNG) và thêm cột LOẠI CONT.
+export const BOOKING_GATE_HEADER = ['STT', 'NGÀY ĐÓNG HÀNG', 'TÊN TÀI XẾ', 'SĐT', 'SỐ XE', 'SỐ CONT', 'LOẠI CONT']
+export const BOOKING_GATE_WIDTHS = [6, 16, 26, 14, 14, 16, 12]
+export function bookingGateHeader(purpose: TripPurpose): string[] {
+  return purpose === 'pack' ? BOOKING_GATE_HEADER : BOOKING_GATE_HEADER.map((h, i) => (i === 1 ? 'NGÀY GIAO HÀNG' : h))
+}
+
+/** "40'" / "40HC" / "Cont 40" → "40"; other types stay as written */
+export function contSize(t: string | null | undefined): string {
+  const m = (t ?? '').match(/(20|40|45)/)
+  return m ? m[1] : (t ?? '').trim() || 'cont'
+}
+
+/** "1x40", "2x40+1x20" from the live vehicles of the booking (or the booking's own count × type when it has none) */
+export function contMix(b: Pick<BookingListRow, 'unit_count' | 'vehicle_type'>, units: Pick<UnitLite, 'vehicle_type' | 'status'>[]): string {
+  const live = units.filter((u) => u.status !== 'Cancelled')
+  if (!live.length) return `${b.unit_count || 1}x${contSize(b.vehicle_type)}`
+  const n = new Map<string, number>()
+  for (const u of live) { const k = contSize(u.vehicle_type ?? b.vehicle_type); n.set(k, (n.get(k) ?? 0) + 1) }
+  return [...n].map(([k, c]) => `${c}x${k}`).join('+')
+}
+
+export interface BookingGate { booking: BookingListRow; purpose: TripPurpose; title: string; fileName: string; label: string; rows: Cell[][] }
+
+/** Pure: the gate list of ONE Brotex booking (active trips of that purpose), or null when no container has one. */
+export function buildBrotexBookingGate(b: BookingListRow, units: UnitLite[], containers: ContLite[], trips: TripLite[],
+  purpose: TripPurpose): BookingGate | null {
+  if (b.status === 'Cancelled') return null
+  const own = units.filter((u) => u.booking_id === b.id)
+  const brotex = new Set(containers.map((c) => c.unit_id))
   const current = new Map<string, TripLite>()
   for (const t of trips) {
-    if (t.state !== 'active' || t.purpose !== purpose || !isBrotex.has(t.unit_id)) continue
+    if (t.state !== 'active' || t.purpose !== purpose || !brotex.has(t.unit_id)) continue
     const cur = current.get(t.unit_id)
     if (!cur || t.trip_no > cur.trip_no) current.set(t.unit_id, t)
   }
-  type Item = { supplier: string; at: string; t: TripLite; u: UnitLite }
-  const items: Item[] = []
-  for (const [unitId, t] of current) {
-    const u = unitOf.get(unitId)
-    const b = u && bookingOf.get(u.booking_id)
-    if (!u || !b || b.status === 'Cancelled' || u.status === 'Cancelled') continue
-    const supplier = (t.supplier_name || b.supplier_name || '').trim() || NO_SUPPLIER
-    items.push({ supplier, at: t.trip_at ?? '', t, u })
-  }
-  const groups = new Map<string, Item[]>()
-  for (const i of items) groups.set(i.supplier, [...(groups.get(i.supplier) ?? []), i])
-  return [...groups.keys()].sort((a, z) => a.localeCompare(z, 'vi')).map((supplier) => ({
-    supplier,
-    rows: groups.get(supplier)!
-      .sort((a, z) => a.at.localeCompare(z.at) || (a.u.container_no ?? '').localeCompare(z.u.container_no ?? ''))
-      .map((i, n) => [n + 1, fmtShortDate(i.t.trip_at), i.t.driver_name ?? '', i.t.driver_phone ?? '', i.t.truck_plate ?? '',
-        i.u.container_no ?? '']),
-  }))
+  // all containers of the booking in ONE table, by date then container number
+  const rows = own.filter((u) => u.status !== 'Cancelled' && current.has(u.id))
+    .map((u) => ({ u, t: current.get(u.id)! }))
+    .sort((x, y) => (x.t.trip_at ?? '').localeCompare(y.t.trip_at ?? '') || (x.u.container_no ?? '').localeCompare(y.u.container_no ?? '') || x.u.seq - y.u.seq)
+    .map(({ u, t }, n): Cell[] => [n + 1, fmtShortDate(t.trip_at), t.driver_name ?? '', t.driver_phone ?? '', t.truck_plate ?? '',
+      u.container_no ?? '', contSize(u.vehicle_type ?? b.vehicle_type)])
+  if (!rows.length) return null
+  const rawArea = (b.packing_area || own.find((u) => u.packing_area)?.packing_area || '').trim()
+  const area = rawArea.toUpperCase()
+  const title = area ? `BROTEX - ${area}` : 'BROTEX'
+  const firstTrip = trips.filter((t) => t.state === 'active' && t.purpose === purpose && own.some((u) => u.id === t.unit_id))
+    .map((t) => t.trip_at).sort()[0] ?? null
+  const day = purpose === 'pack' ? b.transport_at ?? firstTrip
+    : own.find((u) => u.delivery_at && u.status !== 'Cancelled')?.delivery_at ?? firstTrip
+  const mix = contMix(b, own)
+  const date = fmtDate(day).replace(/\//g, '.')
+  const safe = (x: string) => x.replace(/[\\/:*?"<>|]/g, '-')
+  const fileName = safe(`DS ${purpose === 'pack' ? 'ĐÓNG' : 'GIAO'} ${mix} (${area ? `BROTEX-${area}` : 'BROTEX'})${date ? ` ${date}` : ''}`) + '.xlsx'
+  const label = [b.booking_code, mix, rawArea, date.slice(0, 5).replace('.', '/')].filter(Boolean).join(' · ')
+  return { booking: b, purpose, title, fileName, label, rows }
 }
 
-export function brotexGateFileName(purpose: TripPurpose = 'pack'): string {
-  return `BROTEX_${purpose === 'pack' ? 'LAY-HANG' : 'GIAO-HANG'}_xuat-${fmtDate(vnToday()).replace(/\//g, '-')}.xlsx`
-}
-
-/** Builds the gate list workbook and starts the download. Returns the counts for the message. */
-export async function exportBrotexGateExcel(orgId: string, f: BookingFilter, purpose: TripPurpose = 'pack'): Promise<{ tables: number; rows: number }> {
+/** Brotex bookings in the list that have containers dispatched for this purpose (for the picker). */
+export async function loadBrotexBookingGates(orgId: string, f: BookingFilter, purpose: TripPurpose): Promise<BookingGate[]> {
   const bookings = await loadAll(orgId, f)
   const ids = bookings.map((b) => b.id)
-  const [units, brx] = await Promise.all([loadUnits(ids), loadBrotexForBookings(ids)])
-  const tables = buildBrotexGateTables(bookings, units, brx.containers, brx.trips, purpose)
-  const header = gateHeader(purpose)
-  const count = tables.reduce((s, t) => s + t.rows.length, 0)
-  if (!count) return { tables: 0, rows: 0 }
+  const brx = await loadBrotexForBookings(ids)
+  const brotex = new Set(brx.containers.map((c) => c.booking_id))
+  const list = bookings.filter((b) => brotex.has(b.id))
+  const units = await loadUnits(list.map((b) => b.id))
+  return list.map((b) => buildBrotexBookingGate(b, units, brx.containers, brx.trips, purpose)).filter((g): g is BookingGate => !!g)
+}
+
+/** Writes the workbook of one booking and starts the download. */
+export async function downloadBookingGate(g: BookingGate): Promise<void> {
+  const header = bookingGateHeader(g.purpose)
   const ExcelJS = (await import('exceljs')).default
   const wb = new ExcelJS.Workbook()
   wb.creator = 'Logistics Assistant'
-  const ws = wb.addWorksheet(purpose === 'pack' ? 'Lấy hàng' : 'Giao hàng', { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
-  GATE_WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w })
+  const ws = wb.addWorksheet(g.purpose === 'pack' ? 'Đóng hàng' : 'Giao hàng', { pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 } })
+  BOOKING_GATE_WIDTHS.forEach((w, i) => { ws.getColumn(i + 1).width = w })
   const thin = { style: 'thin' as const }
   const border = { top: thin, left: thin, bottom: thin, right: thin }
   const font = { name: 'Times New Roman', size: 12 }
-  let r = 1
-  for (const t of tables) {
-    ws.mergeCells(r, 1, r, GATE_HEADER.length)
-    const title = ws.getCell(r, 1)
-    title.value = `BROTEX / ${t.supplier.toUpperCase()}`
-    title.font = { ...font, bold: true, size: 13 }
-    title.alignment = { horizontal: 'center', vertical: 'middle' }
-    for (let c = 1; c <= GATE_HEADER.length; c++) ws.getCell(r, c).border = border
-    ws.getRow(r).height = 22
-    r++
-    const head = ws.getRow(r)
-    header.forEach((h, i) => {
-      const cell = head.getCell(i + 1)
-      cell.value = h
-      cell.font = { ...font, bold: true }
-      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+  ws.mergeCells(1, 1, 1, header.length)
+  const title = ws.getCell(1, 1)
+  title.value = g.title
+  title.font = { ...font, bold: true, size: 13 }
+  title.alignment = { horizontal: 'center', vertical: 'middle' }
+  for (let c = 1; c <= header.length; c++) ws.getCell(1, c).border = border
+  ws.getRow(1).height = 22
+  header.forEach((h, i) => {
+    const cell = ws.getRow(2).getCell(i + 1)
+    cell.value = h
+    cell.font = { ...font, bold: true }
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true }
+    cell.border = border
+  })
+  g.rows.forEach((row, n) => {
+    const line = ws.getRow(n + 3)
+    row.forEach((v, i) => {
+      const cell = line.getCell(i + 1)
+      cell.value = v
+      cell.font = font
       cell.border = border
+      cell.alignment = { horizontal: i === 2 ? 'left' : 'center', vertical: 'middle' }
+      if (i === 3) cell.numFmt = '@'
     })
-    r++
-    for (const row of t.rows) {
-      const line = ws.getRow(r)
-      row.forEach((v, i) => {
-        const cell = line.getCell(i + 1)
-        cell.value = v
-        cell.font = font
-        cell.border = border
-        cell.alignment = { horizontal: i === 2 ? 'left' : 'center', vertical: 'middle' }
-        if (i === 3) cell.numFmt = '@' // phone numbers keep their leading 0
-      })
-      r++
-    }
-    r++ // one empty row between carriers
-  }
+  })
   const buf = await wb.xlsx.writeBuffer()
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = brotexGateFileName(purpose)
+  a.download = g.fileName
   document.body.appendChild(a)
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
-  return { tables: tables.length, rows: count }
 }

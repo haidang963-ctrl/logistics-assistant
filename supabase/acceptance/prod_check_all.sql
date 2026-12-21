@@ -1,4 +1,4 @@
--- KIỂM TRA TỔNG sau khi chạy all_migrations_0001_0015.sql trên PRODUCTION (database mới). Chỉ ĐỌC.
+-- KIỂM TRA TỔNG sau khi chạy all_migrations_0001_0016.sql trên PRODUCTION (database mới). Chỉ ĐỌC.
 select '0. Project đang mở' as "Mục kiểm tra", 'INFO' as "Kết quả", current_database() || ' · ' || (select count(*) from public.organizations)::text || ' tổ chức' as "Chi tiết"
 union all
 select '1. Đủ bảng chính (booking, xe, nhắc việc, Brotex, tài xế, giá NVT, báo giá, giá mua)',
@@ -28,6 +28,14 @@ union all
 select '6. Không có dữ liệu thử [TEST]',
        case when not exists (select 1 from public.organizations where name like '%[TEST]%' or name like 'Công ty Test%')
              and not exists (select 1 from public.bookings where customer_name like '%[TEST]%') then 'PASS' else 'FAIL' end, ''
+union all
+select '6b. Migration 0016 (liên hệ nhà vận tải / địa điểm, giai đoạn Chờ kiểm hoá cho mọi xe)',
+       case when (select count(*) from information_schema.columns where table_schema = 'public' and (table_name, column_name) in (
+               ('suppliers','company_name'),('suppliers','contact_name'),('suppliers','contact_phone'),
+               ('locations','contact_name'),('locations','contact_phone'),('locations','map_url'),('customers','map_url'))) = 7
+             and exists (select 1 from pg_constraint where conname = 'booking_units_cont_stage_check' and pg_get_constraintdef(oid) like '%waiting_inspection%')
+             and not exists (select 1 from pg_trigger where tgname = 'booking_units_brotex_check')
+            then 'PASS' else 'FAIL' end, ''
 union all
 select '7. Chủ tổ chức (sau bước tạo tổ chức)', 'INFO',
        coalesce((select string_agg(p.email || ' @ ' || o.name, ', ') from public.organization_members m join public.profiles p on p.id = m.user_id

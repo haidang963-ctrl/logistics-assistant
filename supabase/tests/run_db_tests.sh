@@ -56,6 +56,11 @@ echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
 echo "$OUT" | grep -q "ALL PHASE 4 DATABASE TESTS PASSED" || { echo "Phase 4 database test FAILED"; exit 1; }
 
 fresh la_dbtest
+OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/phase6_test.sql | $PSQL -d la_dbtest 2>&1 || true)
+echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
+echo "$OUT" | grep -q "ALL PHASE 6 DATABASE TESTS PASSED" || { echo "Phase 6 (0016) database test FAILED"; exit 1; }
+
+fresh la_dbtest
 OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/phase3c_test.sql | $PSQL -d la_dbtest 2>&1 || true)
 echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
 echo "$OUT" | grep -q "ALL PHASE 3C DATABASE TESTS PASSED" || { echo "Phase 3C database test FAILED"; exit 1; }
@@ -356,12 +361,31 @@ $PSQL -d la_dbtest -f rollback/20261220000015_members_logo_down.sql >/dev/null
 $PSQL -d la_dbtest -f migrations/20261220000015_members_logo.sql >/dev/null
 echo "✓ 0015 on existing data: Phase 5 test passes, rollback restores members, policy + grants; re-apply OK"
 
+# ===== migration 0016: supplier / location contacts, stages for every vehicle =====
+snap16() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
+  select (to_jsonb(s) - 'company_name' - 'contact_name' - 'contact_phone')::text t from suppliers s
+  union all select (to_jsonb(l) - 'contact_name' - 'contact_phone' - 'map_url')::text from locations l
+  union all select (to_jsonb(c) - 'map_url')::text from customers c
+  union all select to_jsonb(b)::text from bookings b union all select to_jsonb(u)::text from booking_units u
+  union all select to_jsonb(a)::text from audit_logs a
+  union all select conname || pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.booking_units'::regclass
+  union all select tgname || tgenabled::text from pg_trigger where not tgisinternal
+  union all select p.oid::regprocedure::text || md5(p.prosrc) from pg_proc p where p.proname in ('set_unit_stage', 'booking_units_brotex_check')) x"; }
+D16=$(snap16); ACL16=$(acl)
+$PSQL -d la_dbtest -f migrations/20261221000016_contacts_stages.sql >/dev/null
+$PSQL -d la_dbtest -f tests/phase6_test.sql | grep -q "ALL PHASE 6 DATABASE TESTS PASSED" || { echo "Phase 6 test failed on existing data"; exit 1; }
+$PSQL -d la_dbtest -f tests/brotex_test.sql | grep -q "ALL BROTEX DATABASE TESTS PASSED" || { echo "Brotex test failed after 0016 on existing data"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261221000016_contacts_stages_down.sql >/dev/null
+[ "$(snap16)" = "$D16" ] && [ "$(acl)" = "$ACL16" ] || { echo "0016 rollback changed data, stage rules or grants"; exit 1; }
+$PSQL -d la_dbtest -f migrations/20261221000016_contacts_stages.sql >/dev/null
+echo "✓ 0016 on existing data: data untouched, Phase 6 + Brotex tests pass, rollback restores 0005 stage rules + grants; re-apply OK"
+
 # ===== Production one-file install: same as the migrations, applies on an empty database, final check has no FAIL =====
-EXPECT=$({ echo "-- TẤT CẢ migration 0001 → 0015 trong MỘT file, chỉ dùng cho database MỚI (Production)."; echo "-- Tạo tự động từ supabase/migrations (kiểm tra trong supabase/tests/run_db_tests.sh). Không sửa tay."; echo "-- Không chạy trên DEV (DEV đã có) và không chạy trên HUESA SMART FARM."; for f in migrations/*.sql; do echo; echo "-- ===== $(basename $f) ====="; cat "$f"; done; } | md5sum)
-[ "$(md5sum < production/all_migrations_0001_0015.sql)" = "$EXPECT" ] || { echo "production/all_migrations_0001_0015.sql is out of date"; exit 1; }
+EXPECT=$({ echo "-- TẤT CẢ migration 0001 → 0016 trong MỘT file, chỉ dùng cho database MỚI (Production)."; echo "-- Tạo tự động từ supabase/migrations (kiểm tra trong supabase/tests/run_db_tests.sh). Không sửa tay."; echo "-- Không chạy trên DEV (DEV đã có) và không chạy trên HUESA SMART FARM."; for f in migrations/*.sql; do echo; echo "-- ===== $(basename $f) ====="; cat "$f"; done; } | md5sum)
+[ "$(md5sum < production/all_migrations_0001_0016.sql)" = "$EXPECT" ] || { echo "production/all_migrations_0001_0016.sql is out of date"; exit 1; }
 sudo -u postgres dropdb --if-exists la_prodtest >/dev/null 2>&1; sudo -u postgres createdb la_prodtest
 $PSQL -d la_prodtest -f tests/supabase_stub.sql >/dev/null 2>&1
-$PSQL -d la_prodtest -f production/all_migrations_0001_0015.sql >/dev/null
+$PSQL -d la_prodtest -f production/all_migrations_0001_0016.sql >/dev/null
 $PSQL -At -d la_prodtest -f acceptance/prod_check_all.sql | grep -q '|FAIL|' && { echo "prod_check_all has FAIL"; exit 1; }
 sudo -u postgres dropdb la_prodtest
 echo "✓ Production one-file install up to date, applies on an empty database, final check passes"

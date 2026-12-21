@@ -46,7 +46,7 @@ export const hiddenColumn = (key: string) => key === 'id' || key.endsWith('_id')
 
 const LABEL: Record<string, string> = {
   name: 'Tên', phone: 'Điện thoại', email: 'Email', address: 'Địa chỉ', tax_code: 'Mã số thuế', notes: 'Ghi chú', active: 'Đang dùng',
-  company_name: 'Tên công ty', contact_name: 'Người liên hệ', contact_phone: 'SĐT liên hệ', flow: 'Luồng',
+  company_name: 'Tên công ty', contact_name: 'Người liên hệ', contact_phone: 'SĐT liên hệ', map_url: 'Vị trí (link bản đồ)', flow: 'Luồng',
   booking_code: 'Mã booking', booking_date: 'Ngày booking', transport_type: 'Loại V/C', customer_name: 'Khách hàng',
   pickup_location: 'Nơi lấy hàng', delivery_location: 'Nơi giao hàng', transport_at: 'Giờ vận chuyển', vehicle_type: 'Loại xe',
   unit_count: 'Số xe', supplier_name: 'Nhà vận tải', status: 'Trạng thái', special_instructions: 'Yêu cầu đặc biệt',
