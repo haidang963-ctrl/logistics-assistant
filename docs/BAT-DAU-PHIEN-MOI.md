@@ -1,11 +1,30 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## BÀN GIAO 22/12/2026 – VIỆC ĐANG LÀM: TRANG KIỂM DỊCH (đọc mục này trước)
+
+**Đã merge vào main (đã chạy thật):** PR #10 (Tên khách - Khu), #11 (bảng xe mục 7, Ghi chú booking, trạng thái booking tự đồng bộ), #12 (Nhập khẩu: Ngày pickup, tiến độ Chờ lấy hàng → (Chờ kiểm hoá nếu tick) → Đang giao → Đã giao; nhắc sao lưu > 7 ngày; xem khi mất mạng – service worker cache 'la-data', danh sách bảng ở src/lib/offline.ts OFFLINE_TABLES phải khớp regex trong vite.config.ts, có test). Production DB vẫn ở 0016.
+
+**Nhánh `kiem-dich` (đã push, CHƯA có PR):** trang theo dõi nộp hồ sơ kiểm dịch cho khách Beauty, Dang đã duyệt thiết kế: docs/mock/kiem-dich.html (laptop: dòng SUM đậm nền xanh trên đầu bảng; điện thoại: ô lớn Tổng số lô + Tổng tiền, 3 ô phí nhỏ, bảng vuốt ngang, cột ngày đứng yên).
+- ĐÃ XONG: migration supabase/migrations/20261222000017_quarantine_lots.sql (bảng quarantine_lots: customer_name, filed_on date, lot_code, lot_count, fee_kd, fee_ops, fee_advance, total = tổng 3 phí do DB tự tính, notes; RLS đọc = thành viên, thêm/sửa/xoá = can_edit; audit; version), rollback, supabase/tests/phase7_test.sql (đã thêm vào run_db_tests.sh, toàn bộ suite PASS), acceptance/0017_check.sql, prod_check_all mục 6c, production/all_migrations_0001_0017.sql (tạo lại tự động, đã kiểm). Kiểu QuarantineLotRow + bảng trong src/lib/database.types.ts.
+- CÒN LÀM (giao diện, theo mock):
+  1. src/lib/quarantine.ts: load theo org + khách + tháng (filed_on), insert (filed_on = hôm nay), update có kiểm version (`.eq('version', v)`, 0 dòng → "vừa được người khác sửa, tải lại"), delete; tính tổng (số lô, 3 phí, tổng tiền) phía app; bảng chưa có (PGRST205 / 42P01) → trả [] và hiện "Cần chạy migration 0017".
+  2. src/pages/Quarantine.tsx route `/kiem-dich` (App.tsx), mục "Kiểm dịch" trong SIDEBAR + MORE (Layout.tsx). Chọn khách (loadMaster 'customer', mặc định khách có chữ "beauty", nhớ localStorage), chọn tháng, "+ Thêm dòng" (dòng mới trên cùng). Ô gõ thẳng như Excel, lưu khi rời ô; ngày dùng DateInput (src/components/DateTimeInputs.tsx); tiền hiện 4.500.000 (moneyDigits trong src/lib/rates.ts, toLocaleString('de-DE')); "chỉ xem" thì readOnly; mất mạng thì khoá sửa. Nút × xoá có hỏi lại. Nút Xuất Excel theo tháng (exceljs, dòng SUM).
+  3. Sao lưu: thêm sheet { table: 'quarantine_lots', label: 'Kiểm dịch', restore: false } vào SHEETS (src/lib/backup.ts), nhãn cột (filed_on 'Ngày nộp KD', lot_code 'Mã số lô KD', lot_count 'Số lô', fee_kd 'Phí KD (HĐ)', fee_ops 'Phí DV OPS', fee_advance 'Phí chi hộ', total 'Tổng'), 'filed_on' vào DATE_KEYS; loadTable của sheet này bỏ qua lỗi bảng chưa có, nếu không sao lưu hỏng trước khi chạy 0017.
+  4. Xem khi mất mạng: thêm 'quarantine_lots' vào OFFLINE_TABLES và regex vite.config.ts.
+  5. Test vitest (tính tổng), `npx tsc -b`, `npm test`, `npm run build`, `bash supabase/tests/run_db_tests.sh` (cần `sudo service postgresql start`), chụp hình mô phỏng laptop + iPhone gửi Dang, rồi mở PR.
+- Thứ tự lên Production (hướng dẫn Dang từng bước, ghi `<mật-khẩu>`): pg_dump sao lưu về C:\Users\LENOVO → dán 0017 vào Supabase SQL Editor → chạy acceptance/0017_check.sql (mọi dòng PASS) → mới merge PR → Ctrl+Shift+R.
+
+**Việc chờ sau đó:** (a) hướng dẫn Dang cài pg_dump tự động hằng tuần bằng Task Scheduler (pgpass.conf, thư mục C:\Users\LENOVO\SaoLuu, giữ 8 bản); (b) Dang còn ý "phát triển thêm" chưa nói; (c) nhắc Dang Reset mật khẩu DB Production (từng lộ trong ảnh); (d) Excel Brotex theo booking đã xong ở PR trước.
+
+**Tiết kiệm credit:** đọc file này + docs/mock/kiem-dich.html + 2–3 file nêu trên là đủ; không đọc lại cả repo. Trả lời Dang tiếng Việt, ngắn.
+
+
 ## ĐANG CHẠY THẬT – PRODUCTION (cập nhật 21/12/2026) – đọc mục này trước
 
 - App: https://logistics-assistant.pages.dev (Cloudflare Pages, tự deploy nhánh **main**). Supabase Production: project logistics-assistant-prod, Ref **clpbuplertylnlvkmgim**. DEV (fzpkpozzdpblzjasgrlk) đã sao lưu và tạm dừng.
 - Production đã chạy 0001–0015 (all_migrations_0001_0015 + prod_check_all PASS), tắt đăng ký, tổ chức "HAI DANG 108 CO., LTD", khách GLORY (BROTEX), XLMT TÂY NINH (BROTEX) có flow='brotex_cotton'.
 - PR đã merge: #2 (brotex-wip→main), #3 logo, #4 Nhà vận tải trong form gọn, #5 booking mới nhất lên trên, #6 Loại hình + tài xế kéo giao Brotex.
-- **Migration 0016** (20261221000016_contacts_stages.sql): nhà vận tải thêm Tên công ty / Người liên hệ / SĐT; khách hàng thêm link bản đồ; địa điểm thêm Người liên hệ / SĐT / link bản đồ; giai đoạn cho MỌI xe (6 bước: Chờ đóng hàng · Đã đóng hàng · Chờ kiểm hoá · Đang neo chờ CO · Đang giao hàng · Đã giao hàng; kiểm hoá và neo CO bỏ qua được). Thứ tự: sao lưu pg_dump → chạy 0016 trên Production → supabase/acceptance/0016_check.sql PASS → mới merge PR giao diện. Rollback: supabase/rollback/20261221000016_contacts_stages_down.sql. Database mới: supabase/production/all_migrations_0001_0016.sql.
+- **Migration 0016** (20261221000016_contacts_stages.sql): nhà vận tải thêm Tên công ty / Người liên hệ / SĐT; khách hàng thêm link bản đồ; địa điểm thêm Người liên hệ / SĐT / link bản đồ; giai đoạn cho MỌI xe (6 bước: Chờ đóng hàng · Đã đóng hàng · Chờ kiểm hoá · Đang neo chờ CO · Đang giao hàng · Đã giao hàng; kiểm hoá và neo CO bỏ qua được). Thứ tự: sao lưu pg_dump → chạy 0016 trên Production → supabase/acceptance/0016_check.sql PASS → mới merge PR giao diện. Rollback: supabase/rollback/20261221000016_contacts_stages_down.sql. Database mới: supabase/production/all_migrations_0001_0017.sql.
 - Excel Brotex giờ **theo từng booking**: tên file "DS ĐÓNG 1x40 (BROTEX-KHU B) 22.12.2026.xlsx" / "DS GIAO …", tiêu đề "BROTEX - KHU B", cột NGÀY ĐÓNG HÀNG + LOẠI CONT. Nút ở Tổng quan, trang Booking laptop (Excel Brotex lấy/giao hàng) và điện thoại (nút "Brotex" trên đầu trang Booking: chọn Đóng hàng / Kéo giao → chọn booking). Trang chi tiết booking không có nút Excel (Dang 21/12).
 - Xe cũ chưa có giai đoạn: giao diện tự suy từ trạng thái xe (chưa/đã điều xe → Chờ đóng hàng, Đang giao → Đang giao hàng, Đã giao → Đã giao hàng).
 - Kiểm tra trên máy chạy file tải về tiếng Việt: Chromium headless cần LC_ALL=C.UTF-8.
