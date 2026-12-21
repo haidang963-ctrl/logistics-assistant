@@ -5,7 +5,7 @@ import { DateInput } from '../components/DateTimeInputs'
 import { EmptyState, ErrorBox, Loading, PageHeader, Dialog } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import { listBookings, route, vehicleMix, type BookingFilter, type BookingListRow } from '../lib/bookings'
-import { progressText, statusMismatch, unitProgress } from '../lib/status'
+import { progressText, unitProgress } from '../lib/status'
 import type { TransportType } from '../lib/database.types'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
 import { errorText } from '../lib/supabase'
@@ -347,14 +347,11 @@ function anchorCell(a: BookingAnchor | undefined): string {
   return `${a.days} ngày${a.provisional ? ' (tạm tính)' : ''}`
 }
 
-/** "2/3 xe đã giao", highlighted when the booking status does not match its units */
+/** "2/3 xe đã giao" */
 function UnitProgressLine({ b, mobile }: { b: BookingListRow; mobile?: boolean }) {
-  const units = b.booking_units ?? []
-  const text = progressText(unitProgress(units))
+  const text = progressText(unitProgress(b.booking_units ?? []))
   if (!text) return null
-  const note = statusMismatch(b.status, units)
-  const cls = note?.level === 'warn' ? 'warn-text' : ''
   return mobile
-    ? <div className={`li-line small ${cls}`}><Icon name="truck" size={14} /><span title={note?.text}>{text}{note?.level === 'warn' && ' · cần kiểm tra'}</span></div>
-    : <span className={`sub ${cls}`} title={note?.text}>{text}{note?.level === 'warn' && ' · cần kiểm tra'}</span>
+    ? <div className="li-line small"><Icon name="truck" size={14} /><span>{text}</span></div>
+    : <span className="sub">{text}</span>
 }

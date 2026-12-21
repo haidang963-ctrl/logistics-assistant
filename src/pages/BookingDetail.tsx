@@ -5,11 +5,11 @@ import StatusBadge from '../components/StatusBadge'
 import { useToast } from '../components/toast'
 import { Card, Dialog, EmptyState, ErrorBox, InfoGrid, Loading } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { DEADLINE_FIELDS, getBooking, getHistory, route, setBookingNote, setBookingStatus, vehicleMix, type Booking, type BookingUnit } from '../lib/bookings'
+import { DEADLINE_FIELDS, getBooking, getHistory, route, setBookingNote, setBookingStatus, syncBookingStatus, vehicleMix, type Booking, type BookingUnit } from '../lib/bookings'
 import type { AuditLogRow, BookingStatus } from '../lib/database.types'
 import { FIELD_LABEL, STATUSES, STATUS_LABEL, TRANSPORT_LABEL } from '../lib/labels'
 import { errorText } from '../lib/supabase'
-import { statusMismatch, unitProgress, progressText } from '../lib/status'
+import { unitProgress, progressText } from '../lib/status'
 import { fmtDate, fmtDateTime } from '../lib/time'
 import UnitQuickEdit from '../components/UnitQuickEdit'
 import Status3 from '../components/Status3'
@@ -81,7 +81,7 @@ export default function BookingDetail() {
       const [d, h, r, x, bp] = await Promise.all([getBooking(id), getHistory(id), loadBookingReminders(id), loadBookingBrotex(id),
         loadUnitBuyPrices(id).catch(() => [])])
       setBuyPrices(bp)
-      setBooking(d.booking)
+      setBooking(org.canEdit ? await syncBookingStatus(d.booking, d.units) : d.booking)
       setUnits(d.units)
       setHistory(h)
       setReminders(r)
@@ -89,7 +89,7 @@ export default function BookingDetail() {
     } catch (e) {
       setError(errorText(e))
     }
-  }, [id])
+  }, [id, org.canEdit])
 
   useEffect(() => {
     void load()
@@ -136,7 +136,6 @@ export default function BookingDetail() {
   if (!booking) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />
   const b = booking
   const progress = unitProgress(units)
-  const mismatch = statusMismatch(b.status, units)
 
   const brxByUnit = new Map(brx.containers.map((c) => [c.unit_id, c]))
   const unitLabel = new Map(units.map((u) => [u.id, `Xe/Cont #${u.seq}${u.container_no ? ` (${u.container_no})` : ''}`]))
@@ -186,17 +185,6 @@ export default function BookingDetail() {
           )}
           {b.supplier_name && <span className="muted">Nhà vận tải: {b.supplier_name}</span>}
         </div>
-        {mismatch && (
-          <div className={`status-note ${mismatch.level}`} role="status" data-testid="status-note">
-            <Icon name="alert" size={16} />
-            <span>{mismatch.text} <span className="muted">Trạng thái booking không tự đổi theo xe.</span></span>
-            {org.canEdit && mismatch.suggest && (
-              <button className="btn btn-sm" disabled={busy} onClick={() => changeStatus(mismatch.suggest!)}>
-                Đặt booking: {STATUS_LABEL[mismatch.suggest]}
-              </button>
-            )}
-          </div>
-        )}
       </div>
 
       <div className="bd-tabs" role="tablist">

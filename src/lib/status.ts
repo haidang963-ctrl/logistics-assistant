@@ -6,14 +6,12 @@ import { STATUS_LABEL } from './labels'
  *
  * - Unit status: the real operating state of ONE vehicle/container. Each unit is updated on its own
  *   (dispatch quick update or the booking form). Updating one unit never changes another unit.
- * - Booking status: the overall state of the order, set by staff (status dialog or booking form).
- *   It is never changed automatically when a unit changes.
+ * - Booking status (Dang 21/12): follows its units automatically for what the user sees
+ *   (Chưa giao / Đã giao / Huỷ chuyến) — see autoBookingStatus. Staff can still set it by hand.
  * - Unit progress (derived, read-only, never stored): computed from the units so the UI can show
  *   "2/3 xe đã giao" and warn when the booking status does not match its units.
  *   Cancelled units are ignored; the progress stage is the stage of the LEAST advanced active unit
  *   (a booking is only "delivered" when every active unit is delivered).
- * - When the booking status and unit progress disagree, the UI shows an explanation and an explicit
- *   button to apply the unit progress to the booking. Nothing is applied without the user pressing it.
  */
 
 /** Operating order, Cancelled is outside the flow */
@@ -85,4 +83,19 @@ export function statusMismatch(booking: BookingStatus, units: { status: string }
     return { level: 'info', text: `Mọi xe đã ít nhất ở bước “${label(p.stage)}”, booking vẫn là “${label(booking)}”.`, suggest: p.stage }
   }
   return null
+}
+
+/**
+ * Dang 21/12: trạng thái booking tự chạy theo xe (chỉ phần người dùng nhìn thấy: Chưa giao / Đã giao / Huỷ chuyến).
+ * - Mọi xe huỷ → Cancelled. Mọi xe còn chạy đã giao → Delivered.
+ * - Booking đang "Đã giao" mà còn xe chưa giao → về giai đoạn của xe chậm nhất.
+ * - Booking huỷ tay thì giữ nguyên. Trả về null khi không cần đổi.
+ */
+export function autoBookingStatus(booking: BookingStatus, units: { status: string }[]): BookingStatus | null {
+  const p = unitProgress(units)
+  if (!p.stage || booking === 'Cancelled') return null
+  if (p.stage === 'Cancelled') return 'Cancelled'
+  const done = rank(booking) >= DELIVERED_RANK
+  if (p.delivered === p.active) return done ? null : 'Delivered'
+  return done ? p.stage : null
 }

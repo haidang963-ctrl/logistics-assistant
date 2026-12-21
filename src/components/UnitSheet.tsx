@@ -7,7 +7,7 @@ import BrotexPanel, { StageControl } from './BrotexContainer'
 import UnitQuickEdit from './UnitQuickEdit'
 import { useToast } from './toast'
 import { useOrg } from '../lib/auth'
-import { getBooking, type Booking, type BookingUnit } from '../lib/bookings'
+import { getBooking, syncBookingStatus, type Booking, type BookingUnit } from '../lib/bookings'
 import { loadBookingBrotex, type BrotexContainer, type UnitTrip } from '../lib/brotex'
 import { loadDrivers, type Driver } from '../lib/drivers'
 import { loadMaster, type MasterItem } from '../lib/master'
@@ -51,9 +51,10 @@ export default function UnitSheet({ bookingId, unitId, title, onClose, onChanged
   const load = useCallback(async () => {
     try {
       const [d, brx] = await Promise.all([getBooking(bookingId), loadBookingBrotex(bookingId)])
-      setData({ booking: d.booking, unit: d.units.find((x) => x.id === unitId), brx })
+      const booking = org.canEdit ? await syncBookingStatus(d.booking, d.units) : d.booking
+      setData({ booking, unit: d.units.find((x) => x.id === unitId), brx })
     } catch (e) { setError(errorText(e)) }
-  }, [bookingId, unitId])
+  }, [bookingId, unitId, org.canEdit])
   useEffect(() => { void load() }, [load])
   const c = data?.brx.containers.find((x) => x.unit_id === unitId)
   useEffect(() => {

@@ -1,3 +1,4 @@
+import { autoBookingStatus } from './status'
 import { supabase } from './supabase'
 import type { AuditLogRow, BookingRow, BookingStatus, BookingUnitRow, Json, TransportType } from './database.types'
 import { CLOSED_STATUSES } from './labels'
@@ -236,6 +237,13 @@ export async function setBookingNote(b: Booking, note: string): Promise<Booking>
   if (error) throw error
   if (!data?.length) throw new Error('Booking vừa được người khác cập nhật. Hãy tải lại trang.')
   return data[0]
+}
+
+/** Dang 21/12: booking tự chạy theo xe — đổi trạng thái khi các xe đã giao hết / huỷ hết (hoặc có xe quay lại chưa giao) */
+export async function syncBookingStatus(b: Booking, units: { status: string }[]): Promise<Booking> {
+  const t = autoBookingStatus(b.status, units)
+  if (!t) return b
+  try { return await setBookingStatus(b, t) } catch { return b }
 }
 
 /** Quick status change with optimistic locking */
