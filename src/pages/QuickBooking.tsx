@@ -254,7 +254,10 @@ export default function QuickBooking() {
         {rows.map((r, i) => (
           <div key={i} className={brx ? 'qb-row qb-row-brx' : 'qb-row'} data-testid="qb-row">
             <b className="qb-n">{i + 1}</b>
-            <input aria-label={`Số cont ${i + 1}`} placeholder="Số cont" value={r.container_no} onChange={(e) => setRow(i, { container_no: e.target.value })} />
+            {r.ownVt
+              ? <input aria-label={`Loại xe ${i + 1}`} list={vtList} value={r.vt} placeholder="Loại xe, VD: Tải 5T" autoFocus={!r.vt}
+                  onChange={(e) => setRow(i, { vt: e.target.value })} />
+              : <input aria-label={`Số cont ${i + 1}`} placeholder="Số cont" value={r.container_no} onChange={(e) => setRow(i, { container_no: e.target.value })} />}
             <span className="qb-drv">
               <input aria-label={brx ? `Tài xế đóng hàng cont ${i + 1}` : `Tài xế cont ${i + 1}`} placeholder={brx ? 'Tài xế đóng hàng' : 'Tài xế'} list={driverList} value={r.driver_name}
                 onChange={(e) => pickDriver(i, e.target.value)} onBlur={() => checkNewDriver(i)} />
@@ -269,20 +272,18 @@ export default function QuickBooking() {
             )}
             <span className="qb-own">
               <span className="muted small">{r.base && <span className="st3 st3-cg" style={{ marginRight: 6 }}>{STATUS_LABEL[r.base.status]}</span>}
-                {(r.ownVt && r.vt.trim()) || vtype.trim() || 'Loại chung'}{r.own ? ' · ngày riêng' : ''}</span>
+                {r.ownVt ? '' : `Loại chung${vtype.trim() ? `: ${vtype.trim()}` : ''}`}</span>
               <span className="qb-opts">
                 <button type="button" className="qb-pill" aria-pressed={r.ownVt} onClick={() => setRow(i, { ownVt: !r.ownVt, vt: r.ownVt ? '' : r.vt })}>Loại riêng</button>
                 <button type="button" className="qb-pill" aria-pressed={r.own} onClick={() => setRow(i, { own: !r.own, pack: r.pack ?? pack, del: r.del ?? del })}>Ngày riêng</button>
               </span>
             </span>
-            {(r.own || r.ownVt) && (
+            {r.own && (
               <span className="qb-dates">
-                {r.ownVt && <span className="qb-vt"><input aria-label={`Loại xe ${i + 1}`} list={vtList} value={r.vt} placeholder="Loại xe riêng, VD: Tải 5T"
-                  onChange={(e) => setRow(i, { vt: e.target.value })} /></span>}
-                {r.own && <>
+                <>
                 <DateTimeInput label={`Đóng hàng cont ${i + 1}`} value={r.pack} onChange={(v) => setRow(i, { pack: v })} />
                 <DateTimeInput label={`Giao hàng cont ${i + 1}`} value={r.del} onChange={(v) => setRow(i, { del: v })} />
-                </>}
+                </>
               </span>
             )}
           </div>

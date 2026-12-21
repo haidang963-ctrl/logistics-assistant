@@ -1106,7 +1106,5 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .qb-pill { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: var(--fs-xs);
   font-weight: 600; color: var(--blue); cursor: pointer; min-height: 28px; }
 .qb-pill[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
-.qb-vt { display: flex; flex-direction: column; gap: 2px; }
-.qb-vt input { width: 100%; }
 .bd-unit.open > .note-line { margin: 0 12px 12px; }
 .unit-sheet > .note-line { margin-top: var(--sp-3); }
