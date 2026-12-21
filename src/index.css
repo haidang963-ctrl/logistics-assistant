@@ -922,15 +922,10 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .qb-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .qb-step { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .qb-step .btn { width: 48px; height: 44px; font-size: 20px; color: var(--blue); }
-.qb-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1.15fr); gap: 6px 8px; align-items: start;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
 .qb-n { align-self: center; text-align: center; }
 .qb-row input { width: 100%; }
 .qb-drv { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .qb-sub { font-size: var(--fs-xs); color: var(--text-2); padding-left: 2px; }
-.qb-own { grid-column: 2 / 4; display: flex; justify-content: space-between; align-items: center; }
-.qb-own .link-btn { font-size: var(--fs-sm); font-weight: 600; text-decoration: none; min-height: 32px; }
-.qb-dates { grid-column: 2 / 4; display: flex; flex-direction: column; gap: 6px; background: var(--blue-50); border-radius: 8px; padding: 6px; }
 .qb-more { color: var(--blue); font-weight: 600; text-decoration: none; display: inline-flex; gap: 6px; align-items: center; min-height: 44px; }
 .qb-save { position: sticky; bottom: 0; background: var(--bg, #f5f7fa); padding: 10px 0; margin-top: 8px; }
 @media (max-width: 760px) { .qb-save { bottom: calc(64px + env(safe-area-inset-bottom)); } }
@@ -1035,12 +1030,6 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
     font-size: 16px; -webkit-appearance: none; appearance: none; background: transparent; color: transparent; cursor: pointer; }
 }
 
-/* Dang 21/12: Brotex: Số cont cả dòng, dưới là Tài xế đóng hàng | Tài xế kéo giao */
-.qb-row-brx { grid-template-columns: 24px minmax(0, 1fr) minmax(0, 1fr); }
-.qb-row-brx > input { grid-column: 2 / 4; }
-.qb-row-brx > .qb-n { grid-row: 1; }
-.qb-row-brx > :nth-child(3) { grid-column: 2; }
-.qb-row-brx > :nth-child(4) { grid-column: 3; }
 .qb-warn { margin: 0; color: #b45309; background: #fff7ed; border-radius: 8px; padding: 8px 10px; font-size: var(--fs-sm); }
 /* 0016: Địa điểm có link bản đồ: nút "Bản đồ" bên phải dòng */
 .li-has-map { position: relative; }
@@ -1102,9 +1091,21 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .note-err { color: var(--red, #b91c1c); font-size: var(--fs-xs); }
 .bd-note { margin-bottom: var(--sp-3); }
 .bd-l3 { display: block; margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); font-size: var(--fs-xs); color: #92400e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
-.qb-opts { display: flex; gap: 6px; }
-.qb-pill { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 3px 10px; font: inherit; font-size: var(--fs-xs);
-  font-weight: 600; color: var(--blue); cursor: pointer; min-height: 28px; }
-.qb-pill[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
 .bd-unit.open > .note-line { margin: 0 12px 12px; }
 .unit-sheet > .note-line { margin-top: var(--sp-3); }
+
+/* Form gọn (Dang 21/12): mỗi xe một dòng gọn — Loại xe (trống = loại chung) · Số cont · Tài xế · nút lịch "Ngày riêng" */
+.qb-row { display: grid; gap: 6px 8px; align-items: start; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 8px;
+  grid-template-columns: 24px 104px minmax(0, 1fr) minmax(0, 1.2fr) 44px; grid-template-areas: "n type cont d1 cal" ". x x x x"; }
+.qb-row input { width: 100%; }
+.qb-n { grid-area: n; align-self: center; text-align: center; }
+.qb-type { grid-area: type; } .qb-cont { grid-area: cont; } .qb-d1 { grid-area: d1; } .qb-d2 { grid-area: d2; }
+.qb-cal { grid-area: cal; width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; color: var(--text-2); }
+.qb-cal[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+.qb-dates { grid-area: x; display: flex; flex-direction: column; gap: 6px; background: var(--blue-50); border-radius: 8px; padding: 6px; }
+.qb-row-brx { grid-template-columns: 24px 104px minmax(0, 1fr) minmax(0, 1fr) 44px; grid-template-areas: "n type cont cont cal" ". d1 d1 d2 d2" ". x x x x"; }
+@media (max-width: 760px) {
+  .qb-row { grid-template-columns: 24px 92px minmax(0, 1fr) 44px; grid-template-areas: "n type cont cont" ". d1 d1 cal" ". x x x"; }
+  .qb-row-brx { grid-template-areas: "n type cont cal" ". d1 d1 d1" ". d2 d2 d2" ". x x x"; }
+}
+.qb-dl { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--text-2); font-weight: 600; }

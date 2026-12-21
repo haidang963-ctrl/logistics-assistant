@@ -21,10 +21,10 @@ import type { TransportType } from '../lib/database.types'
 
 // Brotex (Dang 21/12): mỗi cont 2 tài xế, đóng hàng (driver_*) và kéo giao (del_*); mỗi người là một "lần điều xe".
 interface Drv { name: string; phone: string; plate: string }
-interface Row { base?: UnitDraft; container_no: string; driver_name: string; driver_phone: string; truck_plate: string; own: boolean; vt: string; ownVt: boolean; pack: string | null; del: string | null
+interface Row { base?: UnitDraft; container_no: string; driver_name: string; driver_phone: string; truck_plate: string; own: boolean; vt: string; pack: string | null; del: string | null
   delDrv: Drv; packTrip?: UnitTrip; delTrip?: UnitTrip }
 const noDrv = (): Drv => ({ name: '', phone: '', plate: '' })
-const blankRow = (): Row => ({ container_no: '', driver_name: '', driver_phone: '', truck_plate: '', own: false, vt: '', ownVt: false, pack: null, del: null, delDrv: noDrv() })
+const blankRow = (): Row => ({ container_no: '', driver_name: '', driver_phone: '', truck_plate: '', own: false, vt: '', pack: null, del: null, delDrv: noDrv() })
 const tripDrv = (t?: UnitTrip): Drv => ({ name: t?.driver_name ?? '', phone: t?.driver_phone ?? '', plate: t?.truck_plate ?? '' })
 const sameDrv = (a: Drv, b: Drv) => a.name.trim() === b.name.trim() && a.phone.trim() === b.phone.trim() && a.plate.trim().toUpperCase() === b.plate.trim().toUpperCase()
 
@@ -106,7 +106,7 @@ export default function QuickBooking() {
         const own = (u.pickup_at ?? null) !== (common.pack ?? null) || (u.delivery_at ?? null) !== (common.del ?? null)
         const packTrip = active(u.id, 'pack'), delTrip = active(u.id, 'deliver')
         return { base: d, container_no: d.container_no, driver_name: d.driver_name, driver_phone: d.driver_phone, truck_plate: d.truck_plate,
-          own, vt: d.vehicle_type, ownVt: !!d.vehicle_type && d.vehicle_type !== str(x.vehicle_type), pack: u.pickup_at, del: u.delivery_at, delDrv: tripDrv(delTrip), packTrip, delTrip }
+          own, vt: d.vehicle_type !== str(x.vehicle_type) ? d.vehicle_type : '', pack: u.pickup_at, del: u.delivery_at, delDrv: tripDrv(delTrip), packTrip, delTrip }
       }) : [blankRow()])
     }).catch((e) => live && setError(errorText(e))).finally(() => live && setLoading(false))
     return () => { live = false }
@@ -175,7 +175,7 @@ export default function QuickBooking() {
       }
       const units: UnitDraft[] = rows.map((r) => ({
         ...(r.base ?? {}),
-        vehicle_type: (r.ownVt && r.vt.trim()) || vtype.trim(), driver_name: r.driver_name.trim(), driver_phone: r.driver_phone.trim(),
+        vehicle_type: r.vt.trim() || vtype.trim(), driver_name: r.driver_name.trim(), driver_phone: r.driver_phone.trim(),
         truck_plate: r.truck_plate.trim().toUpperCase(), container_no: r.container_no.trim().toUpperCase(),
         pickup_at: r.own ? r.pack : pack, delivery_at: r.own ? r.del : del, status: r.base?.status ?? 'New', notes: r.base?.notes ?? '',
         packing_area: r.base?.packing_area ?? '', inspection: r.base?.inspection ?? false,
@@ -184,7 +184,7 @@ export default function QuickBooking() {
       const fresh = [
         ...(customer.trim() && !inMaster(cust, customer) ? [{ kind: 'customer' as const, name: customer.trim() }] : []),
         ...[from, to].filter((n) => n.trim() && !inMaster(loc, n)).map((n) => ({ kind: 'location' as const, name: n.trim() })),
-        ...[...new Set([vtype, ...rows.filter((r) => r.ownVt).map((r) => r.vt)].map((n) => n.trim()).filter((n) => n && !inMaster(vt, n)))]
+        ...[...new Set([vtype, ...rows.map((r) => r.vt)].map((n) => n.trim()).filter((n) => n && !inMaster(vt, n)))]
           .map((n) => ({ kind: 'vehicle_type' as const, name: n })),
         ...(supplier.trim() && !inMaster(sup, supplier) ? [{ kind: 'supplier' as const, name: supplier.trim() }] : []),
       ]
@@ -248,42 +248,37 @@ export default function QuickBooking() {
           </Field>
           <Pick label="8. Loại xe" value={vtype} onChange={setVtype} list={names(vt)} placeholder="VD: 40HC, Tải 5T" />
         </div>
-        <p className="muted small" style={{ margin: 0 }}>{brx ? 'Số cont, tài xế đóng hàng / kéo giao: điền được sau.' : 'Số cont, tài xế: điền được sau.'}</p>
+        <p className="muted small" style={{ margin: 0 }}>Mỗi dòng: Loại xe (để trống = loại chung) · Số cont · {brx ? 'Tài xế đóng hàng / kéo giao' : 'Tài xế'} · <Icon name="calendar" size={12} /> ngày riêng. Điền được sau.</p>
         <datalist id={vtList}>{names(vt).map((n) => <option key={n} value={n} />)}</datalist>
         <datalist id={driverList}>{drivers.filter((d) => d.active).map((d) => <option key={d.id} value={d.name} />)}</datalist>
         {rows.map((r, i) => (
           <div key={i} className={brx ? 'qb-row qb-row-brx' : 'qb-row'} data-testid="qb-row">
             <b className="qb-n">{i + 1}</b>
-            {r.ownVt
-              ? <input aria-label={`Loại xe ${i + 1}`} list={vtList} value={r.vt} placeholder="Loại xe, VD: Tải 5T" autoFocus={!r.vt}
-                  onChange={(e) => setRow(i, { vt: e.target.value })} />
-              : <input aria-label={`Số cont ${i + 1}`} placeholder="Số cont" value={r.container_no} onChange={(e) => setRow(i, { container_no: e.target.value })} />}
-            <span className="qb-drv">
+            <input className="qb-type" aria-label={`Loại xe ${i + 1}`} list={vtList} value={r.vt} placeholder={vtype.trim() || 'Loại xe'}
+              title="Để trống = theo loại chung (mục 8)" onChange={(e) => setRow(i, { vt: e.target.value })} />
+            <input className="qb-cont" aria-label={`Số cont ${i + 1}`} placeholder="Số cont" value={r.container_no} onChange={(e) => setRow(i, { container_no: e.target.value })} />
+            <span className="qb-drv qb-d1">
               <input aria-label={brx ? `Tài xế đóng hàng cont ${i + 1}` : `Tài xế cont ${i + 1}`} placeholder={brx ? 'Tài xế đóng hàng' : 'Tài xế'} list={driverList} value={r.driver_name}
                 onChange={(e) => pickDriver(i, e.target.value)} onBlur={() => checkNewDriver(i)} />
               {(r.driver_phone || r.truck_plate) && <span className="qb-sub">{[r.driver_phone, r.truck_plate].filter(Boolean).join(' · ')}</span>}
             </span>
             {brx && (
-              <span className="qb-drv">
+              <span className="qb-drv qb-d2">
                 <input aria-label={`Tài xế kéo giao cont ${i + 1}`} placeholder="Tài xế kéo giao" list={driverList} value={r.delDrv.name}
                   onChange={(e) => pickDelDriver(i, e.target.value)} onBlur={() => checkNewDriver(i, true)} />
                 {(r.delDrv.phone || r.delDrv.plate) && <span className="qb-sub">{[r.delDrv.phone, r.delDrv.plate].filter(Boolean).join(' · ')}</span>}
               </span>
             )}
-            <span className="qb-own">
-              <span className="muted small">{r.base && <span className="st3 st3-cg" style={{ marginRight: 6 }}>{STATUS_LABEL[r.base.status]}</span>}
-                {r.ownVt ? '' : `Loại chung${vtype.trim() ? `: ${vtype.trim()}` : ''}`}</span>
-              <span className="qb-opts">
-                <button type="button" className="qb-pill" aria-pressed={r.ownVt} onClick={() => setRow(i, { ownVt: !r.ownVt, vt: r.ownVt ? '' : r.vt })}>Loại riêng</button>
-                <button type="button" className="qb-pill" aria-pressed={r.own} onClick={() => setRow(i, { own: !r.own, pack: r.pack ?? pack, del: r.del ?? del })}>Ngày riêng</button>
-              </span>
-            </span>
-            {r.own && (
+            <button type="button" className="btn qb-cal" aria-pressed={r.own} aria-label={`Ngày riêng ${brx ? 'cont' : 'xe'} ${i + 1}`}
+              title={r.own ? 'Đang dùng ngày riêng — bấm để dùng ngày chung' : 'Ngày riêng cho xe này'}
+              onClick={() => setRow(i, { own: !r.own, pack: r.pack ?? pack, del: r.del ?? del })}><Icon name="calendar" size={18} /></button>
+            {(r.own || r.base) && (
               <span className="qb-dates">
-                <>
-                <DateTimeInput label={`Đóng hàng cont ${i + 1}`} value={r.pack} onChange={(v) => setRow(i, { pack: v })} />
-                <DateTimeInput label={`Giao hàng cont ${i + 1}`} value={r.del} onChange={(v) => setRow(i, { del: v })} />
-                </>
+                {r.base && <span className="muted small"><span className="st3 st3-cg">{STATUS_LABEL[r.base.status]}</span></span>}
+                {r.own && <>
+                  <span className="qb-dl"><span>Đóng</span><DateTimeInput label={`Đóng hàng cont ${i + 1}`} value={r.pack} onChange={(v) => setRow(i, { pack: v })} /></span>
+                  <span className="qb-dl"><span>Giao</span><DateTimeInput label={`Giao hàng cont ${i + 1}`} value={r.del} onChange={(v) => setRow(i, { del: v })} /></span>
+                </>}
               </span>
             )}
           </div>
