@@ -1060,4 +1060,3 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .gate-pick { display: grid; gap: var(--sp-2); }
 .gate-pick-item { justify-content: flex-start; gap: var(--sp-2); text-align: left; }
 .gate-pick-item .small { margin-left: auto; }
-.bd-xls { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: var(--sp-3); }

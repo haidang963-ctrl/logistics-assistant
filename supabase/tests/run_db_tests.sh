@@ -365,6 +365,7 @@ echo "✓ 0015 on existing data: Phase 5 test passes, rollback restores members,
 snap16() { $PSQL -At -d la_dbtest -c "select md5(string_agg(t, '|' order by t)) from (
   select (to_jsonb(s) - 'company_name' - 'contact_name' - 'contact_phone')::text t from suppliers s
   union all select (to_jsonb(l) - 'contact_name' - 'contact_phone' - 'map_url')::text from locations l
+  union all select (to_jsonb(c) - 'map_url')::text from customers c
   union all select to_jsonb(b)::text from bookings b union all select to_jsonb(u)::text from booking_units u
   union all select to_jsonb(a)::text from audit_logs a
   union all select conname || pg_get_constraintdef(oid) from pg_constraint where conrelid = 'public.booking_units'::regclass

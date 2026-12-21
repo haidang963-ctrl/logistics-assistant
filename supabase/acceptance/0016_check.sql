@@ -12,6 +12,10 @@ select '2. Địa điểm có Người liên hệ, SĐT, Vị trí (link bản �
        case when (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'locations'
                   and column_name in ('contact_name', 'contact_phone', 'map_url')) = 3 then 'PASS' else 'FAIL' end, ''
 union all
+select '2b. Khách hàng có Vị trí (link bản đồ)',
+       case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'customers'
+                  and column_name = 'map_url') then 'PASS' else 'FAIL' end, ''
+union all
 select '3. Có giai đoạn "Chờ kiểm hoá"',
        case when exists (select 1 from pg_constraint where conname = 'booking_units_cont_stage_check'
                          and pg_get_constraintdef(oid) like '%waiting_inspection%') then 'PASS' else 'FAIL' end, ''

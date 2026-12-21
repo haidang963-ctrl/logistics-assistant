@@ -56,7 +56,8 @@ export async function saveMaster(orgId: string, kind: MasterKind, item: Partial<
   if (kind === 'location') fields.address = item.address || null
   // customers: migration 0010; suppliers + locations: migration 0016. Sent only when filled in or already present,
   // so a row still saves on a database without the column.
-  const extra = kind === 'customer' || kind === 'supplier' ? ['company_name', 'contact_name', 'contact_phone'] as const
+  const extra = kind === 'customer' ? ['company_name', 'contact_name', 'contact_phone', 'map_url'] as const
+    : kind === 'supplier' ? ['company_name', 'contact_name', 'contact_phone'] as const
     : kind === 'location' ? ['contact_name', 'contact_phone', 'map_url'] as const : [] as const
   for (const k of extra) {
     const v = item[k]?.trim() || null

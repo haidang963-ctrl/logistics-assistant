@@ -56,6 +56,7 @@ end $$;
 revoke execute on function public.set_unit_stage(uuid, integer, text, timestamptz, timestamptz) from public, anon;
 grant execute on function public.set_unit_stage(uuid, integer, text, timestamptz, timestamptz) to authenticated;
 
+alter table public.customers drop column if exists map_url;
 alter table public.locations drop column if exists map_url, drop column if exists contact_phone, drop column if exists contact_name;
 alter table public.suppliers drop column if exists contact_phone, drop column if exists contact_name, drop column if exists company_name;
 commit;

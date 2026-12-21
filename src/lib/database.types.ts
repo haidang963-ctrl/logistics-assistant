@@ -35,7 +35,9 @@ export type PartyRow = MasterRow & {
 export type CustomerFlow = 'standard' | 'brotex_cotton'
 export type CustomerRow = PartyRow & { flow: CustomerFlow
   /** migration 0010 */
-  company_name?: string | null; contact_name?: string | null; contact_phone?: string | null }
+  company_name?: string | null; contact_name?: string | null; contact_phone?: string | null
+  /** migration 0016 */
+  map_url?: string | null }
 export type LocationRow = MasterRow & {
   address: string | null
   /** migration 0016 */

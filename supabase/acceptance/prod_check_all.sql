@@ -32,7 +32,7 @@ union all
 select '6b. Migration 0016 (liên hệ nhà vận tải / địa điểm, giai đoạn Chờ kiểm hoá cho mọi xe)',
        case when (select count(*) from information_schema.columns where table_schema = 'public' and (table_name, column_name) in (
                ('suppliers','company_name'),('suppliers','contact_name'),('suppliers','contact_phone'),
-               ('locations','contact_name'),('locations','contact_phone'),('locations','map_url'))) = 6
+               ('locations','contact_name'),('locations','contact_phone'),('locations','map_url'),('customers','map_url'))) = 7
              and exists (select 1 from pg_constraint where conname = 'booking_units_cont_stage_check' and pg_get_constraintdef(oid) like '%waiting_inspection%')
              and not exists (select 1 from pg_trigger where tgname = 'booking_units_brotex_check')
             then 'PASS' else 'FAIL' end, ''

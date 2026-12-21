@@ -28,6 +28,9 @@ do $$ declare o uuid := current_setting('t.org')::uuid; begin
   assert pg_temp.try(format($q$insert into locations (org_id, name, map_url) values (%L, '[TEST] y', 'javascript:alert(1)')$q$, o)) = '23514', 'map link must be http(s)';
   assert pg_temp.try(format($q$insert into locations (org_id, name, map_url) values (%L, '[TEST] y', 'https://a b')$q$, o)) = '23514', 'map link without spaces';
   assert pg_temp.try(format($q$insert into locations (org_id, name, map_url) values (%L, '[TEST] y', %L)$q$, o, 'https://' || repeat('a', 500))) = '23514', 'map link too long';
+  insert into customers (org_id, name, map_url) values (o, '[TEST] KH P6', 'https://maps.app.goo.gl/kh123');
+  assert (select map_url from customers where name = '[TEST] KH P6') = 'https://maps.app.goo.gl/kh123', 'customer map saved';
+  assert pg_temp.try(format($q$insert into customers (org_id, name, map_url) values (%L, '[TEST] z', 'ftp://x')$q$, o)) = '23514', 'customer map link must be http(s)';
 end $$;
 \echo ✓ 1. Nhà vận tải: tên công ty, người liên hệ, SĐT; Địa điểm: người liên hệ, SĐT, link bản đồ (chỉ http/https, không khoảng trắng, ≤ 500 ký tự)
 

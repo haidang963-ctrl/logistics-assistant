@@ -20,8 +20,6 @@ import ReminderForm, { type ReminderPreset } from '../components/ReminderForm'
 import { KIND_SHORT, isOverdue, loadBookingReminders, type ReminderItem } from '../lib/reminders'
 import { useNotifications } from '../lib/notifications'
 import BrotexPanel, { StageControl } from '../components/BrotexContainer'
-import { buildBrotexBookingGate, downloadBookingGate, type UnitLite } from '../lib/bookingExcel'
-import type { BookingListRow } from '../lib/bookings'
 import { STAGE_LABEL, loadBookingBrotex, type BrotexContainer, type UnitTrip } from '../lib/brotex'
 import type { ContStage } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
@@ -116,14 +114,6 @@ export default function BookingDetail() {
       navigate(location.pathname, { replace: true, state: null })
     }
   }, [location, navigate, toast])
-
-  /** Excel Brotex của booking này (Dang 21/12): DS ĐÓNG / DS GIAO …, chỉ các cont đã điều xe */
-  async function gateExcel(purpose: 'pack' | 'deliver') {
-    if (!booking) return
-    const g = buildBrotexBookingGate(booking as unknown as BookingListRow, units as unknown as UnitLite[], brx.containers, brx.trips, purpose)
-    if (!g) return toast(`Chưa có cont nào đã điều xe ${purpose === 'pack' ? 'đóng hàng' : 'kéo giao'}.`)
-    try { await downloadBookingGate(g); toast(`Đã tải ${g.fileName}`) } catch (e) { setError(errorText(e)) }
-  }
 
   async function changeStatus(status: BookingStatus) {
     if (!booking || busy) return
@@ -229,13 +219,6 @@ export default function BookingDetail() {
 
       {tab === 'units' && <Card title={`Xe / Container (${units.length})`}
         actions={org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn btn-ghost"><Icon name="plus" size={16} /> Thêm / sửa</Link>}>
-        {isBrotex && <div className="bd-xls">
-          {(['pack', 'deliver'] as const).map((p) => (
-            <button key={p} type="button" className="btn btn-sm" data-testid={`bd-xls-${p}`} onClick={() => gateExcel(p)}
-              title={`Excel gửi khách: tài xế / xe / cont ${p === 'pack' ? 'đóng hàng' : 'kéo giao'} của booking này`}>
-              <Icon name="download" size={14} /> {p === 'pack' ? 'Excel Brotex đóng hàng' : 'Excel Brotex kéo giao'}</button>
-          ))}
-        </div>}
         {units.length === 0 ? (
           <EmptyState icon="truck" title="Chưa có xe/container" />
         ) : (

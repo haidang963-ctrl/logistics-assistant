@@ -100,6 +100,12 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
   const [error, setError] = useState('')
   const set = (k: keyof MasterItem) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
   const mapOk = !!f.map_url?.trim() && isMapUrl(f.map_url.trim())
+  const mapField = (
+  <Field label="Vị trí (link bản đồ)" className="span-all"
+    hint={<>Google Maps: chọn điểm → Chia sẻ → Sao chép đường liên kết, rồi dán vào đây.{mapOk && <> <a href={f.map_url!.trim()} target="_blank" rel="noopener noreferrer">Mở bản đồ</a></>}</>}>
+    <input type="url" inputMode="url" value={f.map_url ?? ''} onChange={set('map_url')} maxLength={500} placeholder="https://maps.app.goo.gl/…" />
+  </Field>
+  )
 
   async function save(e: FormEvent) {
     e.preventDefault()
@@ -139,13 +145,11 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
             {(party || kind === 'location') && (
               <Field label="Địa chỉ" className="span-all"><input value={f.address ?? ''} onChange={set('address')} /></Field>
             )}
+            {kind === 'customer' && mapField}
             {kind === 'location' && <>
               <Field label="Người liên hệ"><input value={f.contact_name ?? ''} onChange={set('contact_name')} maxLength={100} /></Field>
               <Field label="SĐT người liên hệ"><input type="tel" inputMode="tel" value={f.contact_phone ?? ''} onChange={set('contact_phone')} maxLength={30} /></Field>
-              <Field label="Vị trí (link bản đồ)" className="span-all"
-                hint={<>Google Maps: chọn điểm → Chia sẻ → Sao chép đường liên kết, rồi dán vào đây.{mapOk && <> <a href={f.map_url!.trim()} target="_blank" rel="noopener noreferrer">Mở bản đồ</a></>}</>}>
-                <input type="url" inputMode="url" value={f.map_url ?? ''} onChange={set('map_url')} maxLength={500} placeholder="https://maps.app.goo.gl/…" />
-              </Field>
+              {mapField}
             </>}
             <Field label="Ghi chú" className="span-all"><input value={f.notes ?? ''} onChange={set('notes')} /></Field>
             {item.id && (

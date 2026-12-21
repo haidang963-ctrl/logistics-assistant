@@ -8,7 +8,22 @@ import type { BookingFilter } from '../lib/bookings'
 import type { TripPurpose } from '../lib/database.types'
 import { errorText } from '../lib/supabase'
 
-export default function BrotexGatePicker({ orgId, filter, purpose, onClose, onDone }: {
+export default function BrotexGatePicker({ orgId, filter, purpose: initial, onClose, onDone }: {
+  orgId: string; filter: BookingFilter; purpose?: TripPurpose; onClose: () => void; onDone: (msg: string) => void
+}) {
+  const [purpose, setPurpose] = useState<TripPurpose | undefined>(initial)
+  if (!purpose) return (
+    <Dialog title="Excel Brotex" onClose={onClose}>
+      <div className="gate-pick" data-testid="gate-purpose">
+        <button type="button" className="btn gate-pick-item" onClick={() => setPurpose('pack')}><Icon name="download" size={16} /> Đóng hàng</button>
+        <button type="button" className="btn gate-pick-item" onClick={() => setPurpose('deliver')}><Icon name="download" size={16} /> Kéo giao</button>
+      </div>
+    </Dialog>
+  )
+  return <GateList orgId={orgId} filter={filter} purpose={purpose} onClose={onClose} onDone={onDone} />
+}
+
+function GateList({ orgId, filter, purpose, onClose, onDone }: {
   orgId: string; filter: BookingFilter; purpose: TripPurpose; onClose: () => void; onDone: (msg: string) => void
 }) {
   const what = purpose === 'pack' ? 'đóng hàng' : 'kéo giao'

@@ -2446,6 +2446,12 @@ comment on column public.locations.contact_name is 'Người liên hệ tại đ
 comment on column public.locations.contact_phone is 'SĐT người liên hệ tại địa điểm';
 comment on column public.locations.map_url is 'Vị trí: link bản đồ (Google Maps…)';
 
+-- ---------- 2b. Khách hàng: vị trí (link bản đồ) -------------------------------------
+alter table public.customers
+  add column map_url text constraint customers_map_url_ok
+    check (map_url is null or (char_length(map_url) <= 500 and map_url ~* '^https?://[^[:space:]]+$'));
+comment on column public.customers.map_url is 'Vị trí khách hàng: link bản đồ (Google Maps…)';
+
 -- ---------- 3. Giai đoạn cho mọi xe / cont --------------------------------------------
 alter table public.booking_units drop constraint booking_units_cont_stage_check;
 alter table public.booking_units add constraint booking_units_cont_stage_check

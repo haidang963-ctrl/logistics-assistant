@@ -134,17 +134,19 @@ export default function BookingList() {
     }
   }
 
-  const [gate, setGate] = useState<'pack' | 'deliver' | null>(null)
-  function exportGate(purpose: 'pack' | 'deliver') { setXlsNote(''); setError(''); setGate(purpose) }
+  const [gate, setGate] = useState<'pack' | 'deliver' | 'ask' | null>(null)
+  function exportGate(purpose: 'pack' | 'deliver' | 'ask') { setXlsNote(''); setError(''); setGate(purpose) }
 
   return (
     <section className="bk-page">
-      {gate && <BrotexGatePicker orgId={org.orgId} filter={filter} purpose={gate} onClose={() => setGate(null)}
+      {gate && <BrotexGatePicker orgId={org.orgId} filter={filter} purpose={gate === 'ask' ? undefined : gate} onClose={() => setGate(null)}
         onDone={(msg) => { setGate(null); setXlsNote(msg) }} />}
       <PageHeader title="Booking" subtitle={<span className="only-desktop">Tạo, tìm và cập nhật booking</span>}
-        actions={<>{org.canEdit && <Link to="/bookings/new" className="btn btn-sm btn-primary only-mobile m-xls" data-testid="m-new"><Icon name="plus" size={14} /> New Booking</Link>}
+        actions={<>{org.canEdit && <Link to="/bookings/new" className="btn btn-sm btn-primary only-mobile m-xls" data-testid="m-new"><Icon name="plus" size={14} /> Mới</Link>}
           <button type="button" className="btn btn-sm only-mobile m-xls" disabled={xlsBusy} onClick={exportExcel} data-testid="m-xls"
-          title="Xuất danh sách booking đang lọc ra Excel (nội bộ, không có giá)"><Icon name="download" size={14} /> {xlsBusy ? 'Đang xuất…' : 'Xuất Excel'}</button>
+          title="Xuất danh sách booking đang lọc ra Excel (nội bộ, không có giá)"><Icon name="download" size={14} /> {xlsBusy ? 'Đang xuất…' : 'Excel'}</button>
+          {hasBrx && <button type="button" className="btn btn-sm only-mobile m-xls" disabled={xlsBusy} onClick={() => exportGate('ask')} data-testid="m-brx"
+            title="Excel Brotex đóng hàng / kéo giao: chọn booking"><Icon name="download" size={14} /> Brotex</button>}
           <span className="only-desktop page-actions-inline">
           <button className="btn" disabled={xlsBusy} onClick={exportExcel} title="Xuất danh sách booking đang lọc ra Excel (nội bộ, không có giá)">
             <Icon name="download" size={16} /> {xlsBusy ? 'Đang xuất…' : 'Xuất Excel'}
