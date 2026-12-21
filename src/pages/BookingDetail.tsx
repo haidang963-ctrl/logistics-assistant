@@ -171,8 +171,9 @@ export default function BookingDetail() {
       <div className={`summary bd-sum ${b.status === 'Cancelled' ? 'k-hc' : b.status === 'Delivered' || b.status === 'Completed' ? 'k-dg' : 'k-cg'}`}>
         <div className="summary-top">
           <div>
-            <h1 className="summary-code">{b.booking_code} <Status3 status={b.status} /></h1>
-            <div className="summary-customer">{b.customer_name}</div>
+            {/* Dang 21/12: "Tên khách - Khu vực" nổi bật (xanh, đậm), mã booking màu chữ thường */}
+            <h1 className="summary-code bd-cust"><span>{b.customer_name}{b.packing_area && <span data-testid="booking-packing-area"> - {b.packing_area}</span>}</span> <Status3 status={b.status} /></h1>
+            <div className="summary-customer bd-code">{b.booking_code}</div>
           </div>
           {org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn-icon bd-edit" aria-label="Sửa booking"><Icon name="edit" size={18} /></Link>}
         </div>
@@ -182,7 +183,6 @@ export default function BookingDetail() {
             <span className="muted">{[b.transport_at && `Đóng / lấy ${fmtDateTime(b.transport_at)}`,
               units.find((u) => u.delivery_at)?.delivery_at && `Giao ${fmtDateTime(units.find((u) => u.delivery_at)!.delivery_at)}`].filter(Boolean).join(' · ')}</span>
           )}
-          {b.packing_area && <span className="muted" data-testid="booking-packing-area">Khu vực đóng hàng: {b.packing_area}</span>}
           {b.supplier_name && <span className="muted">Nhà vận tải: {b.supplier_name}</span>}
         </div>
         {mismatch && (
