@@ -34,7 +34,7 @@ export default defineConfig({
         // Xem khi mất mạng (Dang 21/12): giữ bản sao lần đọc gần nhất của các bảng này (src/lib/offline.ts OFFLINE_TABLES).
         // Có mạng thì luôn lấy mới. Không giữ giá mua, lãi, báo giá, lịch sử thay đổi. Đăng xuất là xoá.
         runtimeCaching: [{
-          urlPattern: /\/rest\/v1\/(bookings|booking_units|reminders|brotex_containers_v|unit_trips|drivers|customers|suppliers|locations|organization_members|organizations|profiles|notifications)\?/,
+          urlPattern: /\/rest\/v1\/(bookings|booking_units|reminders|brotex_containers_v|unit_trips|drivers|customers|suppliers|locations|organization_members|organizations|profiles|notifications|quarantine_lots)\?/,
           method: 'GET',
           handler: 'NetworkFirst',
           options: {
