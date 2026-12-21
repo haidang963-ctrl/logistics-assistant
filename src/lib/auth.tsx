@@ -40,6 +40,16 @@ async function loadOrg(userId: string): Promise<OrgContext | null> {
   }
 }
 
+/** Mất mạng mà phiên đăng nhập đã hết hạn (không làm mới được): vẫn dùng phiên đã lưu để XEM dữ liệu đã lưu trên máy. */
+function storedSession(): Session | null {
+  if (navigator.onLine) return null
+  try {
+    const key = Object.keys(localStorage).find((k) => /^sb-.*-auth-token$/.test(k))
+    const s = key ? JSON.parse(localStorage.getItem(key) ?? 'null') : null
+    return s?.user?.id ? (s as Session) : null
+  } catch { return null }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ session: null, org: null, loading: true, error: '' })
 
@@ -57,14 +67,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!cancelled) setState({ session, org: null, loading: false, error: (e as Error).message })
       }
     }
-    supabase.auth.getSession().then(({ data }) => apply(data.session))
+    const check = () => supabase.auth.getSession().then(({ data }) => apply(data.session ?? storedSession()))
+    void check()
+    // có mạng lại: làm mới phiên (nếu đang dùng phiên đã lưu khi mất mạng)
+    window.addEventListener('online', check)
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       // Token refreshes keep the same user; avoid reloading the organization each time.
       if (event === 'TOKEN_REFRESHED') setState((s) => ({ ...s, session }))
       else if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') void apply(session)
+      // Đăng xuất: xoá bản sao dữ liệu xem khi mất mạng (src/lib/offline.ts)
+      if (event === 'SIGNED_OUT') {
+        localStorage.removeItem('la-offline-at')
+        if ('caches' in window) void caches.delete('la-data').catch(() => false)
+      }
     })
     return () => {
       cancelled = true
+      window.removeEventListener('online', check)
       data.subscription.unsubscribe()
     }
   }, [])

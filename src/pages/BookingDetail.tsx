@@ -78,7 +78,10 @@ export default function BookingDetail() {
   const load = useCallback(async () => {
     setError('')
     try {
-      const [d, h, r, x, bp] = await Promise.all([getBooking(id), getHistory(id), loadBookingReminders(id), loadBookingBrotex(id),
+      const [d, h, r, x, bp] = await Promise.all([getBooking(id),
+        // mất mạng: lịch sử thay đổi không lưu trên máy
+        getHistory(id).catch((e) => { if (navigator.onLine) throw e; return { logs: [], users: new Map<string, string>() } }),
+        loadBookingReminders(id), loadBookingBrotex(id),
         loadUnitBuyPrices(id).catch(() => [])])
       setBuyPrices(bp)
       setBooking(org.canEdit ? await syncBookingStatus(d.booking, d.units) : d.booking)

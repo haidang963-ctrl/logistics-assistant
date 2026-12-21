@@ -31,6 +31,20 @@ export default defineConfig({
         navigateFallback: '/index.html',
         // Phase 2B: open the right reminder when a system notification is tapped
         importScripts: ['sw-notify.js'],
+        // Xem khi mất mạng (Dang 21/12): giữ bản sao lần đọc gần nhất của các bảng này (src/lib/offline.ts OFFLINE_TABLES).
+        // Có mạng thì luôn lấy mới. Không giữ giá mua, lãi, báo giá, lịch sử thay đổi. Đăng xuất là xoá.
+        runtimeCaching: [{
+          urlPattern: /\/rest\/v1\/(bookings|booking_units|reminders|brotex_containers_v|unit_trips|drivers|customers|suppliers|locations|organization_members|organizations|profiles|notifications)\?/,
+          method: 'GET',
+          handler: 'NetworkFirst',
+          options: {
+            cacheName: 'la-data',
+            networkTimeoutSeconds: 10,
+            matchOptions: { ignoreVary: true },
+            cacheableResponse: { statuses: [200] },
+            expiration: { maxEntries: 400, maxAgeSeconds: 30 * 24 * 3600 },
+          },
+        }],
       },
     }),
   ],

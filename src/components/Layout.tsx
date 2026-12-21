@@ -10,6 +10,8 @@ import { BellButton, NotifySwitch } from './NotificationBell'
 import { Dialog } from './ui'
 import PasswordDialog from './PasswordDialog'
 import BackupReminder from './BackupReminder'
+import { WARM_EVERY_MS, offlineAt, warmOffline } from '../lib/offline'
+import { fmtDateTime } from '../lib/time'
 
 interface NavItem { to: string; label: string; short: string; icon: IconName }
 
@@ -60,6 +62,13 @@ function Shell({ children }: { children: ReactNode }) {
   const loc = useLocation()
   const navTo = useNavigate()
   useMobileKeyboard()
+  // Xem khi mất mạng: có mạng thì tải sẵn booking đang làm (tối đa 15 phút một lần)
+  useEffect(() => {
+    if (!online) return
+    void warmOffline(org.orgId)
+    const t = setInterval(() => { if (document.visibilityState === 'visible') void warmOffline(org.orgId) }, WARM_EVERY_MS)
+    return () => clearInterval(t)
+  }, [online, org.orgId])
   // Tapping a system notification (Phase 2B) opens the reminder inside the running app
   useEffect(() => {
     const go = (url: unknown) => { if (typeof url === 'string' && url.startsWith('/')) navTo(url) }
@@ -105,7 +114,8 @@ function Shell({ children }: { children: ReactNode }) {
       </header>
 
       <main className="content">
-        {!online && <div className="offline">Mất kết nối mạng. Thay đổi chưa lưu sẽ KHÔNG được lưu cho đến khi có mạng trở lại.</div>}
+        {!online && <div className="offline" data-testid="offline-banner">Không có mạng – đang xem dữ liệu đã lưu{offlineAt() ? ` lúc ${fmtDateTime(offlineAt())}` : ''}.
+          Chưa sửa / lưu được cho đến khi có mạng lại.</div>}
         <BackupReminder />
         {children}
       </main>
