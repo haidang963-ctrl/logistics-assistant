@@ -1,5 +1,15 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## BÀN GIAO 22/12/2026 20:00 – đọc mục này trước
+
+**Production DB ở 0020.** Đã gộp PR #13–#17 (Kiểm Dịch YT, Phí cảng & cược, booking chia đôi, đồng bộ ngày/tài xế/trạng thái, giờ thực tế thay giờ kế hoạch khi có). ra_soat_dong_bo.sql PASS trên Production.
+
+**Đang mở:** PR #18 nhánh `iphone-dong-bo` (chữ nhỏ ô Tổng quan), chưa gộp, chờ Dang kiểm trên iPhone.
+
+**Còn treo:** reset mật khẩu DB Production + DEV; sao lưu pg_dump tự động hằng tuần; Phase 3 mục 9–12 chưa thử; thử Quên mật khẩu.
+
+**Việc tiếp theo:** Dang góp ý chỉnh giao diện từng điểm. Claude gom lại, đánh số, KHÔNG sửa cho tới khi Dang nói "xong", rồi làm một lần trên nhánh mới, gửi PR + link xem trước. Khi Dang nói "rà soát toàn bộ" thì tự kiểm hết mọi chỗ liên quan (laptop, điện thoại, Excel, báo cáo). Trả lời tiếng Việt, ngắn. Không đọc lại cả repo.
+
 ## BÀN GIAO 22/12/2026 (chiều) – NHÁNH tong-quan-nut: TỔNG QUAN NÚT MỚI + PHÍ CẢNG & CƯỢC (đọc mục này trước)
 
 Kiểm Dịch Y Tế đã lên Production (PR #13 gộp 22/12 09:13, DB Production ở 0017). Nhánh `tong-quan-nut` (Dang duyệt "Làm luôn" 22/12 09:56), đã push, có PR vào main, CHƯA gộp:
