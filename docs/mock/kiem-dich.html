@@ -1,0 +1,68 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:#f4f6f9;color:#1f2937;font-size:15px}
+.side{position:fixed;left:0;top:0;bottom:0;width:208px;background:#1b3a57;color:#fff;padding:18px 12px}
+.side b{display:block;font-size:16px;margin:4px 8px 22px}.side a{display:block;color:#cbd5e1;padding:9px 10px;border-radius:8px;font-size:14px}
+.side a.on{background:#2c5070;color:#fff}
+.top{display:none;background:#1b3a57;color:#fff;padding:14px 16px;font-weight:700}
+main{margin-left:208px;padding:22px 28px}
+h1{margin:0;font-size:22px}.sub{color:#6b7280;font-size:13px;margin-top:2px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.ctl{display:flex;gap:8px;align-items:center}
+select,.btn{font:inherit;font-size:14px;border:1px solid #d1d5db;background:#fff;border-radius:8px;padding:7px 12px}
+.btn.p{background:#2563eb;color:#fff;border-color:#2563eb;font-weight:600}
+.sum{display:none}
+.sum div{background:#fff;border:1px solid #e5e7eb;border-radius:10px;padding:10px 12px}
+.sum span{display:block;font-size:12px;color:#6b7280;text-transform:uppercase;letter-spacing:.03em}
+.sum strong{font-size:19px;font-variant-numeric:tabular-nums}
+.sum .lo{background:#1d4ed8;border-color:#1d4ed8;color:#fff}.sum .lo span{color:#dbeafe}.sum .lo strong{font-size:26px}
+.sum .tot{background:#ecfdf5;border-color:#a7f3d0}.sum .tot strong{color:#047857}
+.wrap{background:#fff;border:1px solid #e5e7eb;border-radius:10px;overflow:auto}
+table{border-collapse:separate;border-spacing:0;width:100%;min-width:860px}
+th,td{padding:0;border-bottom:1px solid #eef0f3;text-align:left;white-space:nowrap}
+th{background:#f8fafc;font-size:12px;color:#6b7280;text-transform:uppercase;padding:9px 10px;letter-spacing:.03em}
+th.n,td.n{text-align:right}
+td input{font:inherit;font-size:14px;border:1px solid transparent;background:transparent;width:100%;padding:9px 10px;border-radius:6px;font-variant-numeric:tabular-nums}
+td.n input{text-align:right}td input:focus{outline:none;border-color:#2563eb;background:#fff}
+tr.sumrow td{font-size:16px;font-weight:700;padding:9px 10px;border-bottom:2px solid #bfdbfe;font-variant-numeric:tabular-nums}
+tr.sumrow td.big{color:#1d4ed8;font-size:17px}
+td.t{padding:9px 10px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+td.x{width:34px;color:#cbd5e1;text-align:center}
+.st td:first-child,.st th:first-child{position:sticky;left:0;z-index:1;background:inherit;box-shadow:1px 0 0 #e5e7eb}
+.st td:first-child{background:inherit}tr td{background:inherit}
+tbody tr{background:#fff}tr.new{background:#fffbeb}tr.sumrow{background:#dbeafe}
+.foot{color:#6b7280;font-size:12px;margin-top:8px}
+@media(max-width:700px){
+ .side{display:none}.top{display:block}main{margin:0;padding:14px}
+ .sum{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+ .sum .lo,.sum .tot{grid-column:span 1}.sum .lo{grid-column:1 / span 1}.sum .tot{grid-column:2 / span 2}
+ .sum .tot strong{font-size:24px}.sum div{padding:8px 10px}.sum div:not(.lo):not(.tot) strong{font-size:15px}
+ .sum span{font-size:11px}
+ tr.sumrow{display:none}
+ table{min-width:780px}h1{font-size:19px}
+}
+</style></head><body>
+<div class="side"><b>Logistics Assistant</b><a>Tổng quan</a><a>Booking</a><a>Lịch</a><a>Báo giá</a><a>Điều xe</a><a>Nhắc việc</a><a class="on">Kiểm dịch</a><a>Báo cáo</a><a>Dữ liệu & Sao lưu</a></div>
+<div class="top">Logistics Assistant</div>
+<main>
+<div class="head"><div><h1>Kiểm dịch – [TEST] Beauty</h1><div class="sub">Gõ thẳng vào ô như Excel · tự lưu</div></div>
+<div class="ctl"><select><option>Tháng 12/2026</option></select><button class="btn p">+ Thêm dòng</button></div></div>
+<div class="sum">
+ <div class="lo"><span>Tổng số lô</span><strong>27</strong></div>
+ <div class="tot"><span>Tổng tiền · 4 lần nộp</span><strong>8.100.000</strong></div>
+ <div><span>Phí KD (HĐ)</span><strong>4.050.000</strong></div>
+ <div><span>Phí DV OPS</span><strong>2.700.000</strong></div>
+ <div><span>Phí chi hộ</span><strong>1.350.000</strong></div>
+</div>
+<div class="wrap"><table class="st">
+<thead><tr><th>Ngày nộp KD</th><th style="min-width:170px">Mã số lô KD</th><th class="n">Số lô</th><th class="n">Phí KD (HĐ)</th><th class="n">Phí DV OPS</th><th class="n">Phí chi hộ</th><th class="n">Tổng</th><th style="min-width:200px">Ghi chú</th><th></th></tr></thead>
+<tbody>
+<tr class="sumrow"><td>SUM · 4 lần nộp</td><td></td><td class="n big">27</td><td class="n">4.050.000</td><td class="n">2.700.000</td><td class="n">1.350.000</td><td class="n big" style="color:#047857">8.100.000</td><td></td><td></td></tr>
+<tr class="new"><td><input value="21/12/2026"></td><td><input placeholder="Mã số lô"></td><td class="n"><input placeholder="0"></td><td class="n"><input placeholder="0"></td><td class="n"><input placeholder="0"></td><td class="n"><input placeholder="0"></td><td class="t">—</td><td><input placeholder="Ghi chú"></td><td class="x">×</td></tr>
+<tr><td><input value="18/12/2026"></td><td><input value="[TEST] KD-2612-018"></td><td class="n"><input value="8"></td><td class="n"><input value="1.200.000"></td><td class="n"><input value="800.000"></td><td class="n"><input value="400.000"></td><td class="t">2.400.000</td><td><input value="Bổ sung C/O"></td><td class="x">×</td></tr>
+<tr><td><input value="12/12/2026"></td><td><input value="[TEST] KD-2612-012"></td><td class="n"><input value="6"></td><td class="n"><input value="900.000"></td><td class="n"><input value="600.000"></td><td class="n"><input value="300.000"></td><td class="t">1.800.000</td><td><input value=""></td><td class="x">×</td></tr>
+<tr><td><input value="07/12/2026"></td><td><input value="[TEST] KD-2612-007"></td><td class="n"><input value="9"></td><td class="n"><input value="1.350.000"></td><td class="n"><input value="900.000"></td><td class="n"><input value="450.000"></td><td class="t">2.700.000</td><td><input value=""></td><td class="x">×</td></tr>
+<tr><td><input value="02/12/2026"></td><td><input value="[TEST] KD-2612-002"></td><td class="n"><input value="4"></td><td class="n"><input value="600.000"></td><td class="n"><input value="400.000"></td><td class="n"><input value="200.000"></td><td class="t">1.200.000</td><td><input value="Lấy mẫu lại"></td><td class="x">×</td></tr>
+</tbody></table></div>
+<div class="foot">Dòng SUM in đậm trên đầu bảng · Mới nhất ở trên · Cột "Ngày nộp KD" đứng yên khi vuốt ngang · Có nút Xuất Excel theo tháng</div>
+</main></body></html>

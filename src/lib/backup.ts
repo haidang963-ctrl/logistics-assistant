@@ -10,7 +10,8 @@ import { combineVn, fmtDate, fmtDateTime, parseTime, parseVnDate, vnToday } from
 export const BACKUP_MARK = 'SAO LƯU LOGISTICS ASSISTANT'
 const INFO = 'Thông tin'
 
-export interface SheetDef { table: string; label: string; restore: boolean; order?: string }
+/** optional: bảng có thể chưa có trên database (migration chưa chạy) → sheet trống, không làm hỏng sao lưu */
+export interface SheetDef { table: string; label: string; restore: boolean; order?: string; optional?: boolean }
 export const SHEETS: SheetDef[] = [
   { table: 'customers', label: 'Khách hàng', restore: true },
   { table: 'suppliers', label: 'Nhà vận tải', restore: true },
@@ -25,11 +26,13 @@ export const SHEETS: SheetDef[] = [
   { table: 'customer_quotes', label: 'Phiếu báo giá', restore: true },
   { table: 'customer_quote_lines', label: 'Dòng báo giá', restore: true, order: 'quote_id' },
   { table: 'unit_buy_prices', label: 'Giá mua theo xe', restore: true },
+  // Kiểm dịch (migration 0017): chỉ sao lưu, chưa khôi phục
+  { table: 'quarantine_lots', label: 'Kiểm Dịch Y Tế', restore: false, optional: true },
 ]
 const HISTORY: SheetDef = { table: 'audit_logs', label: 'Lịch sử thay đổi', restore: false, order: 'id' }
 
 export type ColType = 'ts' | 'date' | 'bool' | 'num' | 'json' | 'text'
-const DATE_KEYS = new Set(['booking_date', 'effective_date', 'expiry_date', 'quote_date', 'valid_to', 'id_issued_on', 'license_expires_on'])
+const DATE_KEYS = new Set(['booking_date', 'effective_date', 'expiry_date', 'quote_date', 'valid_to', 'id_issued_on', 'license_expires_on', 'filed_on'])
 
 /** Type of a column from its name and the first non-empty value */
 export function columnType(key: string, sample: unknown): ColType {
@@ -67,6 +70,8 @@ const LABEL: Record<string, string> = {
   id_number: 'Số CCCD', id_issued_on: 'Ngày cấp CCCD', license_no: 'Số GPLX', license_expires_on: 'GPLX hết hạn',
   created_at: 'Tạo lúc', updated_at: 'Sửa lúc', table_name: 'Bảng', record_id: 'ID bản ghi', action: 'Thao tác', field: 'Cột',
   old_value: 'Giá trị cũ', new_value: 'Giá trị mới', changed_at: 'Lúc',
+  filed_on: 'Ngày nộp KD', lot_code: 'Mã số lô KD', lot_count: 'Số lô', fee_kd: 'Phí KD (HĐ)', fee_ops: 'Phí DV OPS',
+  fee_advance: 'Phí chi hộ', total: 'Tổng', done: 'Xong',
 }
 export const labelOf = (key: string) => LABEL[key] ?? key
 
@@ -131,6 +136,12 @@ interface AnyQuery extends PromiseLike<{ data: unknown[] | null; error: { messag
 }
 const from = (t: string) => (supabase as unknown as { from: (t: string) => AnyQuery }).from(t)
 
+/** Lỗi "bảng chưa có" từ PostgREST (PGRST205) hoặc Postgres (42P01) */
+export function isMissingTable(e: unknown): boolean {
+  const code = (e as { code?: string } | null)?.code
+  return code === 'PGRST205' || code === '42P01'
+}
+
 async function loadTable(orgId: string, table: string, order: string): Promise<Record<string, unknown>[]> {
   const out: Record<string, unknown>[] = []
   for (let start = 0; ; start += 1000) {
@@ -176,7 +187,13 @@ export async function downloadBackup(o: { orgId: string; orgName: string; userEm
   const data: [SheetDef, Record<string, unknown>[]][] = []
   for (const def of defs) {
     progress?.(`Đang đọc: ${def.label}…`)
-    const rows = await loadTable(o.orgId, def.table, def.order ?? 'created_at')
+    let rows: Record<string, unknown>[]
+    try {
+      rows = await loadTable(o.orgId, def.table, def.order ?? 'created_at')
+    } catch (e) {
+      if (!def.optional || !isMissingTable(e)) throw e
+      rows = [] // bảng chưa có (chưa chạy migration)
+    }
     counts[def.label] = rows.length
     data.push([def, rows])
   }

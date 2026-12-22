@@ -102,6 +102,23 @@ export type BookingUnitRow = Audit & {
 }
 
 /** Gói 2D (0008): driver list */
+/** Trang Kiểm dịch (migration 0017): một lần nộp hồ sơ kiểm dịch. total = tổng 3 phí (database tự tính). */
+export type QuarantineLotRow = Audit & {
+  id: string
+  org_id: string
+  customer_name: string
+  filed_on: string
+  lot_code: string | null
+  lot_count: number | null
+  fee_kd: number | null
+  fee_ops: number | null
+  fee_advance: number | null
+  total: number
+  notes: string | null
+  /** migration 0017: đã kiểm dịch xong (Dang 22/12) */
+  done: boolean
+}
+
 export type DriverRow = Audit & {
   id: string
   org_id: string
@@ -284,6 +301,12 @@ export type Database = {
         Insert: Partial<DriverRow> & { org_id: string; name: string }
         Update: Partial<DriverRow>
         Relationships: [OrgFk<'drivers'>]
+      }
+      quarantine_lots: {
+        Row: QuarantineLotRow
+        Insert: Partial<Omit<QuarantineLotRow, 'total'>> & { org_id: string; customer_name: string; filed_on: string }
+        Update: Partial<Omit<QuarantineLotRow, 'total'>>
+        Relationships: [OrgFk<'quarantine_lots'>]
       }
       bookings: {
         Row: BookingRow

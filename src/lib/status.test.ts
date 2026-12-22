@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { autoBookingStatus, progressText, statusCounts, statusMismatch, unitProgress } from './status'
+import { groupBookings } from './bookings'
 
 const u = (...s: string[]) => s.map((status) => ({ status }))
 
@@ -68,5 +69,16 @@ describe('autoBookingStatus (Dang 21/12: booking tự chạy theo xe)', () => {
   it('still on the road or no units → no change (Chưa giao stays Chưa giao)', () => {
     expect(autoBookingStatus('Confirmed', u('Dispatched', 'Delivered'))).toBeNull()
     expect(autoBookingStatus('New', [])).toBeNull()
+  })
+})
+
+describe('nhóm booking (Dang 22/12)', () => {
+  it('Đang chạy → Đã giao → Hủy chuyến, giữ thứ tự, bỏ nhóm trống', () => {
+    const g = groupBookings([
+      { id: 1, status: 'Delivered' }, { id: 2, status: 'New' }, { id: 3, status: 'Cancelled' },
+      { id: 4, status: 'In Transit' }, { id: 5, status: 'Completed' },
+    ])
+    expect(g.map((x) => [x.key, x.rows.map((r) => r.id)])).toEqual([['run', [2, 4]], ['done', [1, 5]], ['cancel', [3]]])
+    expect(groupBookings([{ status: 'New' }]).map((x) => x.key)).toEqual(['run'])
   })
 })

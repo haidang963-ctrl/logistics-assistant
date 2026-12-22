@@ -4,7 +4,7 @@ import Icon from '../components/Icon'
 import { DateInput } from '../components/DateTimeInputs'
 import { EmptyState, ErrorBox, Loading, PageHeader, Dialog } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { listBookings, route, vehicleMix, type BookingFilter, type BookingListRow } from '../lib/bookings'
+import { groupBookings, listBookings, route, vehicleMix, type BookingFilter, type BookingListRow } from '../lib/bookings'
 import { progressText, unitProgress } from '../lib/status'
 import type { TransportType } from '../lib/database.types'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
@@ -242,8 +242,11 @@ export default function BookingList() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((b) => (<Fragment key={b.id}>
-                    <tr className="clickable" onClick={() => nav(`/bookings/${b.id}`)}>
+                  {groupBookings(rows).map((g, gi) => (<Fragment key={g.key}>
+                  {gi > 0 && <tr className="bk-gap" aria-hidden="true"><td colSpan={6} /></tr>}
+                  <tr className={`bk-sep bk-sep-${g.key}`}><td colSpan={6}>{g.label} · {g.rows.length} booking</td></tr>
+                  {g.rows.map((b) => (<Fragment key={b.id}>
+                    <tr className={`clickable bk-g-${g.key}`} onClick={() => nav(`/bookings/${b.id}`)}>
                       <td className="cell-2"><span className="id bk-code">{b.booking_code}</span>
                         <span className="sub"><Status3 status={b.status} /></span></td>
                       <td className="cell-2 bk-cust"><Link to={`/bookings/${b.id}`} className="bk-cust-name" onClick={(e) => e.stopPropagation()}>
@@ -262,12 +265,15 @@ export default function BookingList() {
                         <ProgressDetail bookingId={b.id} list={prog.get(b.id) ?? []} /></td></tr>
                     )}
                   </Fragment>))}
+                  </Fragment>))}
                 </tbody>
               </table>
             </div>
 
             <ul className="list only-mobile pg-cards">
-              {rows.map((b) => (
+              {groupBookings(rows).map((g, gi) => [
+                <li key={`h-${g.key}`} className={`bk-grp-head bk-sep-${g.key}${gi > 0 ? ' gap' : ''}`}>{g.label} · {g.rows.length} booking</li>,
+                ...g.rows.map((b) => (
                 <li key={b.id} className={`pg-card ${b.status === 'Cancelled' ? 'k-hc' : b.status === 'Delivered' || b.status === 'Completed' ? 'k-dg' : 'k-cg'}`}>
                   <Link to={`/bookings/${b.id}`} className="list-item">
                     <div className="li-top"><span className="li-title bk-cust-name">{b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</span><Status3 status={b.status} /></div>
@@ -284,7 +290,7 @@ export default function BookingList() {
                   )}
                   {open.has(b.id) && <div className="pg-wrap"><ProgressDetail bookingId={b.id} list={prog.get(b.id) ?? []} /></div>}
                 </li>
-              ))}
+              ))])}
             </ul>
             {more && <div style={{ padding: 12 }}><button className="btn btn-block" onClick={loadMore} disabled={loading}>Tải thêm</button></div>}
           </>

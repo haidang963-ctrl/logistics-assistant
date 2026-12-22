@@ -1,11 +1,38 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## BÀN GIAO 22/12/2026 – VIỆC ĐANG LÀM: TRANG KIỂM DỊCH (đọc mục này trước)
+
+**Đã merge vào main (đã chạy thật):** PR #10 (Tên khách - Khu), #11 (bảng xe mục 7, Ghi chú booking, trạng thái booking tự đồng bộ), #12 (Nhập khẩu: Ngày pickup, tiến độ Chờ lấy hàng → (Chờ kiểm hoá nếu tick) → Đang giao → Đã giao; nhắc sao lưu > 7 ngày; xem khi mất mạng – service worker cache 'la-data', danh sách bảng ở src/lib/offline.ts OFFLINE_TABLES phải khớp regex trong vite.config.ts, có test). **Production DB đã ở 0017** (22/12 09:10 VN: Dang sao lưu la_prod_truoc_0017.dump 268 KB, chạy 0017 bản có cột done, 0017_check mọi dòng PASS).
+
+**Nhánh `kiem-dich` (đã push, CHƯA có PR):** trang theo dõi nộp hồ sơ kiểm dịch cho khách Beauty, Dang đã duyệt thiết kế: docs/mock/kiem-dich.html (laptop: dòng SUM đậm nền xanh trên đầu bảng; điện thoại: ô lớn Tổng số lô + Tổng tiền, 3 ô phí nhỏ, bảng vuốt ngang, cột ngày đứng yên).
+- ĐÃ XONG: migration supabase/migrations/20261222000017_quarantine_lots.sql (bảng quarantine_lots: customer_name, filed_on date, lot_code, lot_count, fee_kd, fee_ops, fee_advance, total = tổng 3 phí do DB tự tính, notes; RLS đọc = thành viên, thêm/sửa/xoá = can_edit; audit; version), rollback, supabase/tests/phase7_test.sql (đã thêm vào run_db_tests.sh, toàn bộ suite PASS), acceptance/0017_check.sql, prod_check_all mục 6c, production/all_migrations_0001_0017.sql (tạo lại tự động, đã kiểm). Kiểu QuarantineLotRow + bảng trong src/lib/database.types.ts.
+- **GIAO DIỆN XONG 22/12 (đêm 21→22/12, Dang "làm sẵn hết")**, đã push nhánh kiem-dich, CHƯA mở PR, CHƯA chạy trên trình duyệt thật:
+  1. src/lib/quarantine.ts: load theo org + khách + tháng (filed_on), thêm / sửa có kiểm version / xoá, tính tổng phía app, bảng chưa có → hiện "Cần chạy migration 0017", xuất Excel tháng (dòng SUM đậm trên đầu, file "Kiểm dịch <khách> MM.YYYY.xlsx"). Test: src/lib/quarantine.test.ts.
+  2. src/pages/Quarantine.tsx, route /kiem-dich, mục "Kiểm dịch" ở thanh bên (sau Nhắc việc) và trong "Thêm" trên điện thoại. CSS cuối index.css (khối "Kiểm dịch", class kd-*).
+  3. Sao lưu: sheet "Kiểm dịch" (restore: false, optional: bảng chưa có thì sheet trống, không hỏng sao lưu), nhãn cột, filed_on là ngày.
+  4. Mất mạng: quarantine_lots trong OFFLINE_TABLES + regex vite.config.ts (test offline khớp).
+  5. Đã chạy: tsc, npm test (85 đạt), lint (chỉ cảnh báo kiểu cũ), build, run_db_tests.sh (đạt). KHÔNG chụp được hình (máy ảo không tải được Chromium).
+  - Tự chọn (Dang chưa nói, sửa được): dòng mới lấy ngày hôm nay nếu đang xem tháng này, nếu xem tháng cũ thì lấy ngày 1 của tháng đó (để dòng mới không biến mất); sửa ngày nộp sang tháng khác thì dòng rời bảng; ô chọn khách chỉ hiện khi có > 1 khách; danh sách tháng = 13 tháng gần nhất; nhiều ô sửa liền nhau trong một dòng được lưu lần lượt.
+- **22/12 sáng, Dang duyệt 4 ý ("Làm luôn"), đã làm + push kiem-dich:**
+  1. Đổi tên trang / menu / tiêu đề / Excel / sheet sao lưu → "Kiểm Dịch Y Tế" (route vẫn /kiem-dich).
+  2. Migration 0017 (CHƯA chạy ở đâu nên sửa thẳng file) thêm cột `done boolean not null default false`; phase7_test mục 1b, acceptance/0017_check.sql (10 cột), all_migrations_0001_0017.sql tạo lại; rollback không đổi (xoá bảng). Trang: cột tick "Xong" đầu mỗi dòng; lô đã tick xuống nhóm "Đã hoàn thành" (chữ mờ, dòng tổng xám nhạt riêng), không cộng vào tổng Đang làm; bỏ tick → lên lại. Điện thoại: các ô tổng chỉ tính lô Đang làm; nhóm Đã xong có dòng tổng riêng. Excel: 2 nhóm, mỗi nhóm có tổng. Mock: https://claude.ai/artifact/CYP15FfycULkyohjMGA4xU
+  3. Tick của lô xong màu xám hơi đậm (accent-color #4b5563), không xanh lá.
+  4. Trang Booking (bảng laptop + thẻ điện thoại): nhóm Đang chạy → khoảng trống → Đã giao (chữ + thanh tiến độ xám) → khoảng trống → Hủy chuyến (dưới cùng, mờ, gạch mã). Mỗi nhóm có dòng nhãn + số booking. Chia nhóm trong các booking đã tải (200 / trang; bấm "Tải thêm" thì booking mới tải vào đúng nhóm). groupBookings() trong src/lib/bookings.ts, test trong status.test.ts. Mock: https://claude.ai/artifact/MMowDz8tf7fKNkhiKViLVw
+  - Đã chạy: tsc, npm test (87 đạt), lint, build, run_db_tests.sh (đạt). Chưa thử trình duyệt (không có Chromium).
+  - Còn lại: Dang chọn chạy 0017 trên Production để thử (pg_dump sao lưu trước → dán 0017 → acceptance/0017_check.sql mọi dòng PASS), thử bằng `npm.cmd run dev` trỏ Production hoặc bản xem trước nhánh → mở PR khi Dang đồng ý.
+- Thứ tự lên Production (hướng dẫn Dang từng bước, ghi `<mật-khẩu>`): pg_dump sao lưu về C:\Users\LENOVO → dán 0017 vào Supabase SQL Editor → chạy acceptance/0017_check.sql (mọi dòng PASS) → mới merge PR → Ctrl+Shift+R.
+
+**Việc chờ sau đó:** (a) hướng dẫn Dang cài pg_dump tự động hằng tuần bằng Task Scheduler (pgpass.conf, thư mục C:\Users\LENOVO\SaoLuu, giữ 8 bản); (b) Dang còn ý "phát triển thêm" chưa nói; (c) nhắc Dang Reset mật khẩu DB Production (từng lộ trong ảnh); (d) Excel Brotex theo booking đã xong ở PR trước.
+
+**Tiết kiệm credit:** đọc file này + docs/mock/kiem-dich.html + 2–3 file nêu trên là đủ; không đọc lại cả repo. Trả lời Dang tiếng Việt, ngắn.
+
+
 ## ĐANG CHẠY THẬT – PRODUCTION (cập nhật 21/12/2026) – đọc mục này trước
 
 - App: https://logistics-assistant.pages.dev (Cloudflare Pages, tự deploy nhánh **main**). Supabase Production: project logistics-assistant-prod, Ref **clpbuplertylnlvkmgim**. DEV (fzpkpozzdpblzjasgrlk) đã sao lưu và tạm dừng.
 - Production đã chạy 0001–0015 (all_migrations_0001_0015 + prod_check_all PASS), tắt đăng ký, tổ chức "HAI DANG 108 CO., LTD", khách GLORY (BROTEX), XLMT TÂY NINH (BROTEX) có flow='brotex_cotton'.
 - PR đã merge: #2 (brotex-wip→main), #3 logo, #4 Nhà vận tải trong form gọn, #5 booking mới nhất lên trên, #6 Loại hình + tài xế kéo giao Brotex.
-- **Migration 0016** (20261221000016_contacts_stages.sql): nhà vận tải thêm Tên công ty / Người liên hệ / SĐT; khách hàng thêm link bản đồ; địa điểm thêm Người liên hệ / SĐT / link bản đồ; giai đoạn cho MỌI xe (6 bước: Chờ đóng hàng · Đã đóng hàng · Chờ kiểm hoá · Đang neo chờ CO · Đang giao hàng · Đã giao hàng; kiểm hoá và neo CO bỏ qua được). Thứ tự: sao lưu pg_dump → chạy 0016 trên Production → supabase/acceptance/0016_check.sql PASS → mới merge PR giao diện. Rollback: supabase/rollback/20261221000016_contacts_stages_down.sql. Database mới: supabase/production/all_migrations_0001_0016.sql.
+- **Migration 0016** (20261221000016_contacts_stages.sql): nhà vận tải thêm Tên công ty / Người liên hệ / SĐT; khách hàng thêm link bản đồ; địa điểm thêm Người liên hệ / SĐT / link bản đồ; giai đoạn cho MỌI xe (6 bước: Chờ đóng hàng · Đã đóng hàng · Chờ kiểm hoá · Đang neo chờ CO · Đang giao hàng · Đã giao hàng; kiểm hoá và neo CO bỏ qua được). Thứ tự: sao lưu pg_dump → chạy 0016 trên Production → supabase/acceptance/0016_check.sql PASS → mới merge PR giao diện. Rollback: supabase/rollback/20261221000016_contacts_stages_down.sql. Database mới: supabase/production/all_migrations_0001_0017.sql.
 - Excel Brotex giờ **theo từng booking**: tên file "DS ĐÓNG 1x40 (BROTEX-KHU B) 22.12.2026.xlsx" / "DS GIAO …", tiêu đề "BROTEX - KHU B", cột NGÀY ĐÓNG HÀNG + LOẠI CONT. Nút ở Tổng quan, trang Booking laptop (Excel Brotex lấy/giao hàng) và điện thoại (nút "Brotex" trên đầu trang Booking: chọn Đóng hàng / Kéo giao → chọn booking). Trang chi tiết booking không có nút Excel (Dang 21/12).
 - Xe cũ chưa có giai đoạn: giao diện tự suy từ trạng thái xe (chưa/đã điều xe → Chờ đóng hàng, Đang giao → Đang giao hàng, Đã giao → Đã giao hàng).
 - Kiểm tra trên máy chạy file tải về tiếng Việt: Chromium headless cần LC_ALL=C.UTF-8.
