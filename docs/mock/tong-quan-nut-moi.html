@@ -1,0 +1,137 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mẫu Tổng quan – nút mới</title>
+<!-- Bản mẫu (chưa code): Tổng quan thêm ô "Kiểm Dịch YT" + nút kiểu sáng, bóng nước. Dang 22/12. Số liệu là mẫu thử. -->
+<style>
+*{box-sizing:border-box;min-width:0}body{margin:0;font:15px/1.4 Inter,system-ui,sans-serif;background:#eef1f5;color:#1f2937}
+h2.lab{font-size:13px;color:#6b7280;text-transform:uppercase;letter-spacing:.05em;margin:24px 28px 10px}
+.wrap{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap;padding:0 28px 40px}
+/* ---- khung laptop ---- */
+.lap{flex:1 1 880px;max-width:1180px;background:#f5f7fa;border:1px solid #d7dde5;border-radius:14px;overflow:hidden;display:flex;min-height:620px;box-shadow:0 10px 30px rgba(16,24,40,.12)}
+.side{width:210px;background:#183b56;color:#fff;padding:18px 12px;flex:none}
+.side b{display:block;margin:4px 8px 22px}.side a{display:block;color:#cbd5e1;padding:9px 10px;border-radius:8px;font-size:14px}.side a.on{background:#2c5070;color:#fff}
+.main{flex:1;padding:22px 26px}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px}
+h1{margin:0;font-size:24px}.sub{color:#6b7280;font-size:13px}
+/* ---- NÚT BÓNG NƯỚC ---- */
+.g{--c1:#3b82f6;--c2:#1d4ed8;position:relative;display:inline-flex;align-items:center;gap:7px;font:inherit;font-size:14px;font-weight:600;color:#fff;
+  border:1px solid rgba(0,0,0,.08);border-radius:12px;padding:9px 16px;cursor:pointer;overflow:hidden;
+  background:linear-gradient(180deg,var(--c1),var(--c2));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 4px rgba(0,0,0,.12),0 4px 12px -2px color-mix(in srgb,var(--c2) 55%,transparent);
+  text-shadow:0 1px 1px rgba(0,0,0,.18);transition:transform .12s,box-shadow .12s}
+.g::before{content:"";position:absolute;left:6%;right:6%;top:2px;height:48%;border-radius:10px 10px 50% 50%/10px 10px 14px 14px;
+  background:linear-gradient(180deg,rgba(255,255,255,.65),rgba(255,255,255,.08));pointer-events:none}
+.g:hover{transform:translateY(-1px);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 8px 18px -4px color-mix(in srgb,var(--c2) 65%,transparent)}
+.g:active{transform:translateY(1px)}
+.g.teal{--c1:#2dd4bf;--c2:#0d9488}.g.amber{--c1:#fbbf24;--c2:#d97706}.g.red{--c1:#f87171;--c2:#dc2626}.g.violet{--c1:#a78bfa;--c2:#6d28d9}
+.g.green{--c1:#4ade80;--c2:#16a34a}.g.sky{--c1:#38bdf8;--c2:#0284c7}.g.slate{--c1:#94a3b8;--c2:#475569}.g.navy{--c1:#3b6a9a;--c2:#1e3a5f}.g.pink{--c1:#f472b6;--c2:#db2777}
+.g svg{width:16px;height:16px;flex:none}
+/* ---- ô lớn laptop ---- */
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:20px}
+.tile{position:relative;overflow:hidden;border-radius:16px;padding:16px 16px 14px;color:#fff;text-decoration:none;min-height:116px;display:flex;flex-direction:column;justify-content:space-between;
+  background:linear-gradient(160deg,var(--c1),var(--c2));border:1px solid rgba(0,0,0,.06);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 10px 22px -8px color-mix(in srgb,var(--c2) 70%,transparent)}
+.tile::before{content:"";position:absolute;left:-10%;right:-10%;top:-40%;height:85%;border-radius:50%;background:radial-gradient(ellipse at 50% 100%,rgba(255,255,255,.42),rgba(255,255,255,0) 70%);pointer-events:none}
+.tile .ic{width:38px;height:38px;border-radius:11px;background:rgba(255,255,255,.22);display:grid;place-items:center;box-shadow:inset 0 1px 0 rgba(255,255,255,.5)}
+.tile .ic svg{width:20px;height:20px}
+.tile .n{position:absolute;right:14px;top:12px;font-size:28px;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.2)}
+.tile b{font-size:16px;display:block;margin-top:10px}.tile small{opacity:.9;font-size:12.5px}
+.tile.new{outline:3px dashed #f59e0b;outline-offset:3px}
+.c-blue{--c1:#60a5fa;--c2:#1d4ed8}.c-indigo{--c1:#818cf8;--c2:#4338ca}.c-cyan{--c1:#22d3ee;--c2:#0e7490}.c-amber{--c1:#fcd34d;--c2:#d97706}.c-teal{--c1:#5eead4;--c2:#0f766e}
+.c-green{--c1:#86efac;--c2:#15803d}.c-slate{--c1:#cbd5e1;--c2:#475569}.c-navy{--c1:#4b7bab;--c2:#1e3a5f}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.card{background:#fff;border:1px solid #e5e7eb;border-radius:12px}.card h3{margin:0;font-size:15px;padding:12px 14px;border-bottom:1px solid #eef0f3;display:flex;justify-content:space-between}
+.card h3 a{font-size:13px;color:#2563eb;font-weight:500}.card li{list-style:none;padding:10px 14px;border-bottom:1px solid #f1f3f6;font-size:14px}.card ul{margin:0;padding:0}
+.chk{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid #cbd5e1;vertical-align:middle;margin-right:8px}
+.muted{color:#6b7280;font-size:12.5px}.late{color:#dc2626}
+/* ---- khung iPhone ---- */
+.phone{width:390px;flex:none;background:#111;border-radius:46px;padding:12px;box-shadow:0 14px 34px rgba(16,24,40,.25)}
+.scr{background:#f5f7fa;border-radius:36px;overflow:hidden;height:800px;display:flex;flex-direction:column}
+.top{background:#183b56;color:#fff;padding:40px 16px 12px;font-weight:700}
+.pm{flex:1;overflow:auto;padding:14px}
+.pm h1{font-size:21px}.pm .exp{display:flex;gap:8px;margin:10px 0 14px}.pm .exp .g{flex:1;justify-content:center;padding:9px 6px;font-size:13px}
+.apps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px 8px;margin-bottom:16px}
+.app{text-align:center;text-decoration:none;color:#1f2937;font-size:12px;font-weight:600;position:relative}
+.app .bub{position:relative;overflow:hidden;width:60px;height:60px;margin:0 auto 6px;border-radius:18px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(160deg,var(--c1),var(--c2));box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -3px 6px rgba(0,0,0,.12),0 6px 12px -4px color-mix(in srgb,var(--c2) 70%,transparent)}
+.app .bub::before{content:"";position:absolute;left:8%;right:8%;top:3px;height:46%;border-radius:14px 14px 50% 50%/14px 14px 12px 12px;background:linear-gradient(180deg,rgba(255,255,255,.7),rgba(255,255,255,.05))}
+.app .bub svg{width:26px;height:26px;position:relative}
+.app .cnt{position:absolute;top:-6px;left:calc(50% + 18px);background:#ef4444;color:#fff;font-size:11px;font-weight:800;border-radius:10px;padding:1px 6px;border:2px solid #f5f7fa}
+.app.new .bub{outline:3px dashed #f59e0b;outline-offset:3px}
+.bnav{display:flex;justify-content:space-around;background:#fff;border-top:1px solid #e5e7eb;padding:8px 0 22px;font-size:11px;color:#6b7280}.bnav span.on{color:#2563eb;font-weight:700}
+.note{margin:0 28px 40px;background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:12px 18px;font-size:14px;max-width:1180px}.note li{margin:5px 0}
+.cmp{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 28px 6px}.old{font:inherit;font-size:14px;border:1px solid #d1d5db;background:#fff;border-radius:6px;padding:8px 14px}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+<symbol id="i-cal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 5h18v16H3zM16 3v4M8 3v4M3 10h18"/></symbol>
+<symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01"/></symbol>
+<symbol id="i-kd" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM12 8v6M9 11h6"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></symbol>
+<symbol id="i-dl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"/></symbol>
+</defs></svg>
+
+<h2 class="lab">Nút cũ → nút mới</h2>
+<div class="cmp"><button class="old">⬇ Brotex đóng hàng</button> → <button class="g"><svg><use href="#i-dl"/></svg>Brotex đóng hàng</button>
+<button class="g teal"><svg><use href="#i-dl"/></svg>Brotex kéo giao</button><button class="g red"><svg><use href="#i-dl"/></svg>Xuất toàn bộ</button>
+<button class="g amber"><svg><use href="#i-plus"/></svg>Thêm dòng</button><button class="g green">Lưu</button><button class="g slate">Huỷ</button></div>
+
+<h2 class="lab">Laptop</h2>
+<div class="wrap">
+<div class="lap">
+ <nav class="side"><b>Logistics Assistant</b><a class="on">Tổng quan</a><a>Booking</a><a>Lịch</a><a>Báo giá</a><a>Điều xe</a><a>Nhắc việc</a><a>Kiểm Dịch Y Tế</a><a>Báo cáo</a><a>Dữ liệu &amp; Sao lưu</a></nav>
+ <div class="main">
+  <div class="head"><div><h1>Tổng quan</h1><div class="sub">Hôm nay, 22/12/2026</div></div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="g"><svg><use href="#i-dl"/></svg>Brotex đóng hàng</button><button class="g teal"><svg><use href="#i-dl"/></svg>Brotex kéo giao</button><button class="g red"><svg><use href="#i-dl"/></svg>Xuất toàn bộ</button></div></div>
+  <div class="tiles">
+   <a class="tile c-blue"><span class="n">2</span><span class="ic"><svg><use href="#i-plus"/></svg></span><span><b>New Booking</b><small>Tạo booking mới</small></span></a>
+   <a class="tile c-indigo"><span class="n">7</span><span class="ic"><svg><use href="#i-list"/></svg></span><span><b>Current Booking</b><small>Chưa hoàn thành</small></span></a>
+   <a class="tile c-cyan"><span class="ic"><svg><use href="#i-cal"/></svg></span><span><b>Lịch</b><small>Lịch làm hàng</small></span></a>
+   <a class="tile c-amber"><span class="n">1</span><span class="ic"><svg><use href="#i-tag"/></svg></span><span><b>Báo giá</b><small>Nhà cung cấp · Khách</small></span></a>
+   <a class="tile c-teal new"><span class="n">3</span><span class="ic"><svg><use href="#i-kd"/></svg></span><span><b>Kiểm Dịch YT</b><small>Lô đang làm tháng này</small></span></a>
+  </div>
+  <div class="cards">
+   <div class="card"><h3>Hôm nay cần xử lý <a>Mở Nhắc việc</a></h3><ul>
+    <li><span class="chk"></span>[TEST] Đặt xe BK-2612-0008 <div class="muted late">Quá hạn · Deadline 22/12/2026 08:00</div></li>
+    <li><span class="chk"></span>[TEST] Giao trước cut-off BK-2612-0004 <div class="muted">Deadline 23/12/2026 15:00</div></li>
+    <li><span class="chk"></span>[TEST] Hạn trả rỗng MSMU5692… <div class="muted">Deadline 24/12/2026 17:00</div></li></ul></div>
+   <div class="card"><h3>Booking cần theo dõi <a>Xem tất cả 7</a></h3><ul>
+    <li><b>BK-2612-0002</b> <span class="muted">XLMT TÂY NINH (BROTEX) · 1 × 40DC</span><div class="muted late">Trễ 1 ngày: chưa đóng xong</div></li>
+    <li><b>BK-2612-0006</b> <span class="muted">HAOSHENG · 1 × Tải 2T</span><div class="muted">Chờ lấy hàng</div></li>
+    <li><b>BK-2612-0001</b> <span class="muted">GLORY (BROTEX) · 1 × 40</span><div class="muted">Đã đóng hàng</div></li></ul></div>
+  </div>
+ </div>
+</div>
+
+<div class="phone"><div class="scr">
+ <div class="top">Logistics Assistant</div>
+ <div class="pm">
+  <h1>Tổng quan</h1><div class="sub">22/12/2026</div>
+  <div class="exp"><button class="g"><svg><use href="#i-dl"/></svg>Đóng</button><button class="g teal"><svg><use href="#i-dl"/></svg>Giao</button><button class="g red"><svg><use href="#i-dl"/></svg>Tất cả</button></div>
+  <div class="apps">
+   <a class="app"><span class="bub c-blue"><svg><use href="#i-plus"/></svg></span><span class="cnt">2</span>New Booking</a>
+   <a class="app"><span class="bub c-indigo"><svg><use href="#i-list"/></svg></span><span class="cnt">7</span>Current</a>
+   <a class="app"><span class="bub c-cyan"><svg><use href="#i-cal"/></svg></span>Lịch</a>
+   <a class="app"><span class="bub c-amber"><svg><use href="#i-tag"/></svg></span><span class="cnt">1</span>Báo giá</a>
+   <a class="app new"><span class="bub c-teal"><svg><use href="#i-kd"/></svg></span><span class="cnt">3</span>Kiểm Dịch YT</a>
+   <a class="app"><span class="bub c-green"><svg><use href="#i-chart"/></svg></span>Báo cáo</a>
+   <a class="app"><span class="bub c-slate"><svg><use href="#i-db"/></svg></span>Dữ liệu</a>
+   <a class="app"><span class="bub c-navy"><svg><use href="#i-shield"/></svg></span>Quản trị</a>
+  </div>
+  <div class="card"><h3>Hôm nay cần xử lý <a>Xem</a></h3><ul>
+   <li><span class="chk"></span>[TEST] Đặt xe BK-2612-0008<div class="muted late">Quá hạn · 22/12/2026 08:00</div></li>
+   <li><span class="chk"></span>[TEST] Giao trước cut-off<div class="muted">23/12/2026 15:00</div></li></ul></div>
+ </div>
+ <div class="bnav"><span class="on">Tổng quan</span><span>Booking</span><span>Lịch</span><span>Báo giá</span><span>Thêm</span></div>
+</div></div>
+</div>
+
+<ul class="note">
+<li><b>Ô mới "Kiểm Dịch YT"</b> (viền vàng đứt chỉ để chỉ chỗ mới, bản thật không có viền này): số = lô <b>đang làm</b> (chưa tick Xong) trong tháng này của khách đang chọn ở trang Kiểm Dịch. Bấm vào mở trang Kiểm Dịch Y Tế.</li>
+<li><b>Nút bóng nước</b>: nền chuyển màu sáng → đậm, vệt sáng phía trên, bóng đổ nhẹ cùng màu, nổi lên khi rê chuột. Mỗi việc một màu: xanh dương (chính), xanh ngọc, vàng cam, đỏ (xoá / xuất toàn bộ), xám (huỷ).</li>
+<li>Nếu anh duyệt: áp kiểu nút mới cho <b>toàn app</b> (nút chính, nút xuất Excel, ô Tổng quan, ô ứng dụng điện thoại), không đổi chức năng hay database.</li>
+<li>Số liệu là mẫu thử.</li>
+</ul>
+</body></html>

@@ -1222,3 +1222,88 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .list.pg-cards > li.bk-grp-head.gap { margin-top: 18px; }
 .list.pg-cards > li.pg-card.k-dg, .list.pg-cards > li.pg-card.k-hc { opacity: .6; }
 .list.pg-cards > li.pg-card.k-dg .ov-mini i.on, .list.pg-cards > li.pg-card.k-hc .ov-mini i.on { background: #9ca3af; }
+
+/* =========================================================================
+   Nút bóng nước (Dang 22/12, mock docs/mock/tong-quan-nut-moi.html): nền chuyển màu sáng → đậm, vệt sáng phía trên,
+   bóng đổ nhẹ cùng màu. Áp cho nút chính (.btn-primary), ô Tổng quan, icon ứng dụng điện thoại.
+   3 nút xuất Excel ở Tổng quan (Brotex đóng / giao, Xuất toàn bộ) giữ kiểu phẳng cũ.
+   ========================================================================= */
+.g-blue { --c1: #60a5fa; --c2: #1d4ed8; } .g-indigo { --c1: #818cf8; --c2: #4338ca; } .g-cyan { --c1: #22d3ee; --c2: #0e7490; }
+.g-amber { --c1: #fcd34d; --c2: #d97706; } .g-teal { --c1: #5eead4; --c2: #0f766e; } .g-pink { --c1: #f9a8d4; --c2: #be185d; }
+.g-green { --c1: #86efac; --c2: #15803d; } .g-slate { --c1: #cbd5e1; --c2: #475569; } .g-navy { --c1: #4b7bab; --c2: #1e3a5f; }
+.btn-primary { --c1: #3b82f6; --c2: #1d4ed8; position: relative; overflow: hidden; font-weight: 600; border-radius: 10px;
+  background: linear-gradient(180deg, var(--c1), var(--c2)); border-color: rgba(0, 0, 0, .08); text-shadow: 0 1px 1px rgba(0, 0, 0, .18);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -2px 4px rgba(0, 0, 0, .12), 0 4px 12px -3px rgba(29, 78, 216, .55);
+  transition: transform .12s, box-shadow .12s; }
+.btn-primary::before { content: ''; position: absolute; left: 6%; right: 6%; top: 2px; height: 46%; pointer-events: none;
+  border-radius: 8px 8px 50% 50% / 8px 8px 12px 12px; background: linear-gradient(180deg, rgba(255, 255, 255, .6), rgba(255, 255, 255, .06)); }
+.btn-primary:hover:not(:disabled) { background: linear-gradient(180deg, var(--c1), var(--c2)); transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 8px 18px -5px rgba(29, 78, 216, .65); }
+.btn-primary:active:not(:disabled) { transform: translateY(1px); }
+.btn-primary:disabled { opacity: .55; transform: none; }
+/* Ô Tổng quan laptop: 6 ô = 2 hàng × 3 */
+.ov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ov-tile[class*="g-"] { overflow: hidden; color: #fff; border: 1px solid rgba(0, 0, 0, .06); border-radius: 16px; min-height: 96px;
+  background: linear-gradient(160deg, var(--c1), var(--c2)); transition: transform .12s, box-shadow .12s;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 10px 22px -10px var(--c2); }
+.ov-tile[class*="g-"]::before { content: ''; position: absolute; left: -10%; right: -10%; top: -45%; height: 85%; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 100%, rgba(255, 255, 255, .42), rgba(255, 255, 255, 0) 70%); }
+.ov-tile[class*="g-"]:hover { border-color: rgba(0, 0, 0, .06); transform: translateY(-2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 14px 26px -10px var(--c2); }
+.ov-tile[class*="g-"] .ov-tile-icon { background: rgba(255, 255, 255, .22); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5); }
+.ov-tile[class*="g-"] .ov-tile-text span { color: rgba(255, 255, 255, .9); }
+.ov-tile[class*="g-"] .ov-tile-text b { text-shadow: 0 1px 2px rgba(0, 0, 0, .15); }
+.ov-tile[class*="g-"] .ov-count { background: rgba(255, 255, 255, .95); color: var(--c2); font-size: 15px; min-width: 32px; height: 32px; border-radius: 16px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .15); }
+/* Icon ứng dụng điện thoại */
+.ov-app-icon[class*="g-"] { overflow: visible; background: linear-gradient(160deg, var(--c1), var(--c2));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), inset 0 -3px 6px rgba(0, 0, 0, .12), 0 6px 12px -4px var(--c2); }
+.ov-app-icon[class*="g-"]::before { content: ''; position: absolute; left: 8%; right: 8%; top: 3px; height: 46%; pointer-events: none;
+  border-radius: 13px 13px 50% 50% / 13px 13px 12px 12px; background: linear-gradient(180deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .05)); }
+.ov-app-icon[class*="g-"] svg { position: relative; }
+
+/* Phí cảng & cược (Dang 22/12, mock /mnt/project-files/mock-mobile/phi-cang-cuoc.html) */
+.pf-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-bottom: 14px; }
+.pf-tiles > div { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; min-width: 0; }
+.pf-tiles span { display: block; font-size: 12px; color: var(--text-2); text-transform: uppercase; letter-spacing: .03em; }
+.pf-tiles strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.pf-tiles .owe { background: #fff7ed; border-color: #fed7aa; } .pf-tiles .owe strong { color: #c2410c; }
+.pf-tiles .hold { background: #eff6ff; border-color: #bfdbfe; } .pf-tiles .hold strong { color: var(--blue-700); }
+.pf-tiles .cust strong { color: var(--text-2); }
+.pf-line { margin-bottom: 10px; font-size: 14px; color: var(--text-2); } .pf-line b { color: var(--text); } .pf-line .pf-owe { color: #c2410c; }
+.pf-wrap { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: auto; }
+.pf-table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: 1100px; }
+.pf-table th, .pf-table td { padding: 0; border-bottom: 1px solid #eef0f3; text-align: left; white-space: nowrap; background: inherit; font-size: 14px; }
+.pf-table th { background: #f8fafc; font-size: 12px; color: var(--text-2); text-transform: uppercase; padding: 9px 10px; letter-spacing: .03em; }
+.pf-table .n { text-align: right; } .pf-table .c { text-align: center; }
+.pf-table tbody tr { background: var(--surface); } .pf-table tr.pf-new { background: #fffbeb; }
+.pf-table tr.pf-cust { color: var(--text-3); }
+.pf-table td input:not([type="checkbox"]), .pf-table td select { font: inherit; font-size: 14px; border: 1px solid transparent; background: transparent; width: 100%;
+  padding: 8px 10px; border-radius: 6px; color: inherit; font-variant-numeric: tabular-nums; }
+.pf-table td select { padding-right: 4px; cursor: pointer; }
+.pf-table td.n input { text-align: right; }
+.pf-table td input:focus, .pf-table td select:focus { outline: none; border-color: var(--blue); background: #fff; }
+.pf-table td input[readonly]:focus { border-color: transparent; background: transparent; }
+.pf-table td.pf-date { min-width: 150px; position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 0 var(--line); }
+.pf-table td.pf-date .dt-input { width: 100%; }
+.pf-ro { display: block; padding: 9px 10px; }
+.pf-ck { width: 18px; height: 18px; accent-color: #4b5563; cursor: pointer; vertical-align: middle; }
+.pf-dep { display: flex; gap: 4px; align-items: center; min-width: 120px; } .pf-dep .dt-input { width: 140px; }
+.pf-dep select.pf-hold { color: var(--blue-700); font-weight: 600; } .pf-dep select.pf-done { color: var(--success); }
+.pf-table tr.pf-sum { background: #dbeafe; }
+.pf-table tr.pf-sum td { font-weight: 700; padding: 9px 10px; border-bottom: 2px solid #bfdbfe; font-size: 15px; font-variant-numeric: tabular-nums; }
+.pf-table tr.pf-sum td.pf-sum-note { font-weight: 500; font-size: 13px; color: var(--text-2); }
+.pf-x { width: 36px; text-align: center !important; }
+.pf-bsum { color: #be185d !important; font-weight: 600; }
+.pf-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pf-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.pf-card.pf-cust { opacity: .65; }
+.pf-card-main { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; color: inherit; padding: 12px 14px 8px; cursor: pointer; }
+.pf-card-top { display: flex; justify-content: space-between; gap: 8px; } .pf-amt { font-variant-numeric: tabular-nums; }
+.pf-card-line { display: block; font-size: 13px; color: var(--text-2); margin-top: 2px; }
+.pf-card-ck { display: flex; align-items: center; gap: 8px; padding: 8px 14px 12px; font-size: 14px; border-top: 1px solid #f1f3f6; }
+.pf-card-empty { color: var(--text-2); padding: 12px; }
+.pf-form { display: grid; gap: 10px; }
+.pf-form > label { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.pf-form input:not([type="checkbox"]), .pf-form select { font: inherit; font-size: 16px; height: 44px; border: 1px solid var(--line-strong); border-radius: 8px;
+  padding: 0 10px; background: var(--surface); color: var(--text); width: 100%; }
+@media (max-width: 760px) { .pf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pf-tiles strong { font-size: 18px; } }

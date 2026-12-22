@@ -11,7 +11,7 @@ import { loadProgress } from '../components/BookingProgress'
 // Tên cache 'la-data' và khoá 'la-offline-at' cũng được xoá khi đăng xuất (src/lib/auth.tsx)
 /** Bảng được giữ bản sao trên máy. Không có: unit_buy_prices, supplier_rates, customer_quotes, audit_logs, export_history… */
 export const OFFLINE_TABLES = ['bookings', 'booking_units', 'reminders', 'brotex_containers_v', 'unit_trips', 'drivers', 'customers',
-  'suppliers', 'locations', 'organization_members', 'organizations', 'profiles', 'notifications', 'quarantine_lots']
+  'suppliers', 'locations', 'organization_members', 'organizations', 'profiles', 'notifications', 'quarantine_lots', 'port_fees']
 const WARM_AT = 'la-offline-at'
 export const WARM_EVERY_MS = 15 * 60e3
 const MAX_DETAIL = 40

@@ -19,6 +19,7 @@ import QuotePrint from './pages/QuotePrint'
 import { AuthLinkPassword } from './components/PasswordDialog'
 import QuickBooking from './pages/QuickBooking'
 import Quarantine from './pages/Quarantine'
+import PortFees from './pages/PortFees'
 
 /** U3: New Booking = form ngắn; ?full=1 = form đầy đủ như trước */
 function NewBooking() {
@@ -72,6 +73,7 @@ function AppShell() {
         <Route path="/reminders" element={<Reminders />} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/kiem-dich" element={<Quarantine />} />
+        <Route path="/phi-cang" element={<PortFees />} />
         <Route path="/reports" element={<Reports />} />
         <Route path="/admin" element={<Admin />} />
         <Route path="/quotations" element={<Quotations />} />

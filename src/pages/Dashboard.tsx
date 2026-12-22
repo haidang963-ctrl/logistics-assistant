@@ -11,6 +11,9 @@ import { type Booking, type BookingListRow } from '../lib/bookings'
 import { loadBrotexForBookings, orgHasBrotex } from '../lib/brotex'
 import BrotexGatePicker from '../components/BrotexGatePicker'
 import { downloadBackup } from '../lib/backup'
+import { loadPortDebt, type PortTotals } from '../lib/portFees'
+import { monthRange } from '../lib/quarantine'
+import { fmtMoney } from '../lib/rates'
 import { bookingProgress, type BookingProgress, type ProgUnit } from '../lib/progress'
 import { CLOSED_STATUSES } from '../lib/labels'
 import { errorText, supabase } from '../lib/supabase'
@@ -26,18 +29,26 @@ interface Data {
   openCount: number
   createdToday: number
   quotesSent: number
+  /** Kiểm Dịch Y Tế (0017): lô chưa tick Xong trong tháng này; undefined = bảng chưa có */
+  kdOpen?: number
+  /** Phí cảng & cược (0018): khoản mình chi chưa thu lại khách + tổng; null = bảng chưa có */
+  portDebt: PortTotals | null
 }
 
 async function load(orgId: string, me: string): Promise<Data> {
   const closed = `(${CLOSED_STATUSES.map((s) => `"${s}"`).join(',')})`
 
-  const [active, tasks, created, quotes] = await Promise.all([
+  const [from, to] = monthRange(vnToday().slice(0, 7))
+  const [active, tasks, created, quotes, kd, portDebt] = await Promise.all([
     supabase.from('bookings').select('*, booking_units(id, status, truck_plate, driver_name, cont_stage, inspection)').eq('org_id', orgId).not('status', 'in', closed).limit(2000),
     supabase.from('reminders').select('*, bookings(booking_code, customer_name), booking_units(seq, container_no, truck_plate), customers(name)')
       .eq('org_id', orgId).eq('status', 'open').order('remind_at').limit(2000),
     supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('org_id', orgId).gte('created_at', vnDayStart(vnToday())),
     // Báo giá cho khách đã gửi, chờ khách trả lời (bảng có từ migration 0012; lỗi thì coi như 0)
     supabase.from('customer_quotes' as never).select('id', { count: 'exact', head: true }).eq('org_id', orgId).eq('status', 'sent'),
+    supabase.from('quarantine_lots').select('id', { count: 'exact', head: true }).eq('org_id', orgId).eq('done', false)
+      .gte('filed_on', from).lte('filed_on', to),
+    loadPortDebt(orgId).catch(() => null),
   ])
   for (const r of [active, tasks]) if (r.error) throw r.error
 
@@ -59,15 +70,17 @@ async function load(orgId: string, me: string): Promise<Data> {
     openCount: (active.data ?? []).length,
     createdToday: created.count ?? 0,
     quotesSent: quotes.error ? 0 : quotes.count ?? 0,
+    kdOpen: kd.error ? undefined : kd.count ?? 0,
+    portDebt,
   }
 }
 
 const TODAY_MAX = 5
 
 /** Laptop: thẻ rộng có dòng mô tả (giữ như cũ, Dang 21/12) */
-function WideTile({ icon, title, sub, count, to }: { icon: IconName; title: string; sub: string; count?: number; to: string }) {
+function WideTile({ icon, title, sub, count, to, tone }: { icon: IconName; title: string; sub: string; count?: number; to: string; tone: string }) {
   return (
-    <Link to={to} className="ov-tile" data-testid={`tile-${icon}`}>
+    <Link to={to} className={`ov-tile g-${tone}`} data-testid={`tile-${icon}`}>
       <span className="ov-tile-icon"><Icon name={icon} size={22} /></span>
       <span className="ov-tile-text"><b>{title}</b><span>{sub}</span></span>
       {count !== undefined && count > 0 && <span className="ov-count" aria-label={`${count}`}>{count}</span>}
@@ -76,10 +89,10 @@ function WideTile({ icon, title, sub, count, to }: { icon: IconName; title: stri
 }
 
 /** Điện thoại: ô kiểu icon app iPhone (Dang 21/12): icon vuông bo góc có nền màu, chữ ngắn bên dưới, số đỏ ở góc */
-function Tile({ icon, title, sub, count, to, color }: { icon: IconName; title: string; sub: string; count?: number; to: string; color: string }) {
+function Tile({ icon, title, sub, count, to, tone }: { icon: IconName; title: string; sub: string; count?: number; to: string; tone: string }) {
   return (
     <Link to={to} className="ov-app" data-testid={`app-${icon}`} title={sub}>
-      <span className="ov-app-icon" style={{ background: color }}>
+      <span className={`ov-app-icon g-${tone}`}>
         <Icon name={icon} size={26} />
         {count !== undefined && count > 0 && <span className="ov-badge" aria-label={`${count}`}>{count > 99 ? '99+' : count}</span>}
       </span>
@@ -147,24 +160,30 @@ export default function Dashboard() {
       {!data && !error && <Loading />}
       {data && (
         <>
+          {/* Dang 22/12: ô bóng nước, thêm Kiểm Dịch YT + Phí cảng & cược; laptop 6 ô = 2 hàng × 3 (mock tong-quan-nut-moi.html) */}
           <div className="ov-tiles only-desktop">
             {org.canEdit
-              ? <WideTile icon="plus" title="New Booking" sub="Tạo booking mới" count={data.createdToday} to="/bookings/new" />
-              : <WideTile icon="plus" title="Booking mới hôm nay" sub="Tạo hôm nay" count={data.createdToday} to="/bookings" />}
-            <WideTile icon="list" title="Current Booking" sub="Chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
-            <WideTile icon="calendar" title="Lịch" sub="Lịch làm hàng" to="/calendar" />
-            <WideTile icon="tag" title="Báo giá" sub="Nhà cung cấp · Khách" count={data.quotesSent} to="/quotations?phan=khach" />
+              ? <WideTile icon="plus" tone="blue" title="New Booking" sub="Tạo booking mới" count={data.createdToday} to="/bookings/new" />
+              : <WideTile icon="plus" tone="blue" title="Booking mới hôm nay" sub="Tạo hôm nay" count={data.createdToday} to="/bookings" />}
+            <WideTile icon="list" tone="indigo" title="Current Booking" sub="Chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
+            <WideTile icon="calendar" tone="cyan" title="Lịch" sub="Lịch làm hàng" to="/calendar" />
+            <WideTile icon="tag" tone="amber" title="Báo giá" sub="Nhà cung cấp · Khách" count={data.quotesSent} to="/quotations?phan=khach" />
+            <WideTile icon="shield" tone="teal" title="Kiểm Dịch YT" sub="Lô đang làm tháng này" count={data.kdOpen} to="/kiem-dich" />
+            <WideTile icon="cash" tone="pink" title="Phí cảng & cược"
+              sub={data.portDebt ? `Khách còn nợ ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược cont'} count={data.portDebt?.owedCount} to="/phi-cang" />
           </div>
           <div className="ov-apps only-mobile">
             {org.canEdit
-              ? <Tile icon="plus" title="New Booking" sub="Tạo booking mới (số: tạo hôm nay)" count={data.createdToday} to="/bookings/new" color="#2563eb" />
-              : <Tile icon="plus" title="Mới hôm nay" sub="Booking tạo hôm nay" count={data.createdToday} to="/bookings" color="#2563eb" />}
-            <Tile icon="list" title="Current" sub="Booking chưa hoàn thành" count={data.openCount} to="/bookings?status=open" color="#4f46e5" />
-            <Tile icon="calendar" title="Lịch" sub="Lịch làm hàng" to="/calendar" color="#0891b2" />
-            <Tile icon="tag" title="Báo giá" sub="Báo giá đã gửi khách, chờ trả lời" count={data.quotesSent} to="/quotations?phan=khach" color="#d97706" />
-            <Tile icon="chart" title="Báo cáo" sub="Báo cáo" to="/reports" color="#16a34a" />
-            <Tile icon="db" title="Dữ liệu" sub="Dữ liệu & Sao lưu" to="/data" color="#64748b" />
-            {org.isAdmin && <Tile icon="shield" title="Quản trị" sub="Thành viên, nhật ký" to="/admin" color="#1e3a5f" />}
+              ? <Tile icon="plus" tone="blue" title="New Booking" sub="Tạo booking mới (số: tạo hôm nay)" count={data.createdToday} to="/bookings/new" />
+              : <Tile icon="plus" tone="blue" title="Mới hôm nay" sub="Booking tạo hôm nay" count={data.createdToday} to="/bookings" />}
+            <Tile icon="list" tone="indigo" title="Current" sub="Booking chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
+            <Tile icon="calendar" tone="cyan" title="Lịch" sub="Lịch làm hàng" to="/calendar" />
+            <Tile icon="tag" tone="amber" title="Báo giá" sub="Báo giá đã gửi khách, chờ trả lời" count={data.quotesSent} to="/quotations?phan=khach" />
+            <Tile icon="shield" tone="teal" title="Kiểm Dịch YT" sub="Lô kiểm dịch đang làm tháng này" count={data.kdOpen} to="/kiem-dich" />
+            <Tile icon="cash" tone="pink" title="Phí cảng" sub="Khoản mình chi chưa thu lại khách" count={data.portDebt?.owedCount} to="/phi-cang" />
+            <Tile icon="chart" tone="green" title="Báo cáo" sub="Báo cáo" to="/reports" />
+            <Tile icon="db" tone="slate" title="Dữ liệu" sub="Dữ liệu & Sao lưu" to="/data" />
+            {org.isAdmin && <Tile icon="shield" tone="navy" title="Quản trị" sub="Thành viên, nhật ký" to="/admin" />}
           </div>
 
           <div className="ov-grid">

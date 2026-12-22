@@ -16,6 +16,8 @@ import BrotexGatePicker from '../components/BrotexGatePicker'
 import Status3 from '../components/Status3'
 import { ContLines, ProgressCell, ProgressDetail, useProgress } from '../components/BookingProgress'
 import { loadAllMaster, type MasterLists } from '../lib/master'
+import { loadFeeSums } from '../lib/portFees'
+import { fmtMoney } from '../lib/rates'
 
 export default function BookingList() {
   const org = useOrg()
@@ -63,6 +65,15 @@ export default function BookingList() {
     loadAnchors(org.orgId, rows.map((r) => r.id)).then((m) => !cancelled && setAnchors(m)).catch(() => {})
     return () => { cancelled = true }
   }, [hasBrx, rows, org.orgId])
+
+  // Phí cảng & cược (0018): tổng phí "Mình chi" dưới booking nhập khẩu có phí
+  const [feeSums, setFeeSums] = useState<Map<string, number>>(new Map())
+  useEffect(() => {
+    const ids = rows.filter((r) => r.transport_type === 'Import').map((r) => r.id)
+    let cancelled = false
+    loadFeeSums(org.orgId, ids).then((m) => !cancelled && setFeeSums(m)).catch(() => {})
+    return () => { cancelled = true }
+  }, [rows, org.orgId])
 
   // Debounce the search box into the URL
   useEffect(() => {
@@ -253,7 +264,8 @@ export default function BookingList() {
                         {b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</Link>
                         <span className="sub">{route(b) || '—'}</span>
                         <span className="sub">{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}</span></td>
-                      <td className="cell-2 tight">{vehicleMix(b, b.booking_units ?? [])}<UnitProgressLine b={b} /></td>
+                      <td className="cell-2 tight">{vehicleMix(b, b.booking_units ?? [])}<UnitProgressLine b={b} />
+                        {feeSums.get(b.id) ? <span className="sub pf-bsum">Phí cảng {fmtMoney(feeSums.get(b.id))}</span> : null}</td>
                       <td className="pg-sumcell">{prog.get(b.id)?.length ? <ContLines list={prog.get(b.id)} /> : <span className="muted">—</span>}
                         {hasBrx && anchorCell(anchors.get(b.id)) && <span className="sub" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</span>}</td>
                       <td><ProgressCell list={prog.get(b.id)} /></td>
@@ -282,6 +294,7 @@ export default function BookingList() {
                     <div className="li-line"><Icon name="clock" size={14} />
                       <span>{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
                     <ContLines list={prog.get(b.id)} />
+                    {feeSums.get(b.id) ? <div className="li-line small pf-bsum">Phí cảng {fmtMoney(feeSums.get(b.id))}</div> : null}
                     {anchorCell(anchors.get(b.id)) && <div className="li-line small" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</div>}
                   </Link>
                   {(

@@ -119,6 +119,25 @@ export type QuarantineLotRow = Audit & {
   done: boolean
 }
 
+/** migration 0018: Phí cảng & cược (Dang 22/12) */
+export type PortFeeKind = 'import_delivery' | 'repair_deposit' | 'repair_fee' | 'other'
+export type PortFeeRow = Audit & {
+  id: string
+  org_id: string
+  booking_id: string
+  unit_id: string | null
+  paid_on: string
+  fee_kind: PortFeeKind
+  place: string | null
+  payer: 'us' | 'customer'
+  amount: number | null
+  invoice_no: string | null
+  collected: boolean
+  deposit_state: 'holding' | 'refunded' | null
+  refunded_on: string | null
+  notes: string | null
+}
+
 export type DriverRow = Audit & {
   id: string
   org_id: string
@@ -301,6 +320,16 @@ export type Database = {
         Insert: Partial<DriverRow> & { org_id: string; name: string }
         Update: Partial<DriverRow>
         Relationships: [OrgFk<'drivers'>]
+      }
+      port_fees: {
+        Row: PortFeeRow
+        Insert: Partial<PortFeeRow> & { org_id: string; booking_id: string; paid_on: string }
+        Update: Partial<PortFeeRow>
+        Relationships: [
+          OrgFk<'port_fees'>,
+          { foreignKeyName: 'port_fees_booking_id_fkey'; columns: ['booking_id']; isOneToOne: false; referencedRelation: 'bookings'; referencedColumns: ['id'] },
+          { foreignKeyName: 'port_fees_unit_id_fkey'; columns: ['unit_id']; isOneToOne: false; referencedRelation: 'booking_units'; referencedColumns: ['id'] },
+        ]
       }
       quarantine_lots: {
         Row: QuarantineLotRow

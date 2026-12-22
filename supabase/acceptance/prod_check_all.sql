@@ -44,6 +44,13 @@ select '6c. Migration 0017 (trang Kiểm dịch: bảng quarantine_lots, bật R
                              and table_name = 'quarantine_lots')
             then 'PASS' else 'FAIL' end, ''
 union all
+select '6d. Migration 0018 (Phí cảng & cược: bảng port_fees, bật RLS, anon không có quyền)',
+       case when to_regclass('public.port_fees') is not null
+             and (select relrowsecurity from pg_class where oid = to_regclass('public.port_fees'))
+             and not exists (select 1 from information_schema.role_table_grants where grantee = 'anon' and table_schema = 'public'
+                             and table_name = 'port_fees')
+            then 'PASS' else 'FAIL' end, ''
+union all
 select '7. Chủ tổ chức (sau bước tạo tổ chức)', 'INFO',
        coalesce((select string_agg(p.email || ' @ ' || o.name, ', ') from public.organization_members m join public.profiles p on p.id = m.user_id
                  join public.organizations o on o.id = m.org_id where m.role = 'owner'), 'chưa có');
