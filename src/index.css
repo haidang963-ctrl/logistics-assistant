@@ -1294,7 +1294,8 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .pf-table tr.pf-sum td.pf-sum-note { font-weight: 500; font-size: 13px; color: var(--text-2); }
 .pf-x { width: 36px; text-align: center !important; }
 .pf-bsum { color: #be185d !important; font-weight: 600; }
-.pf-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pf-cards { list-style: none; margin: 0; padding: 0; gap: 10px; }
+@media (max-width: 760px) { .pf-cards.only-mobile { display: grid; } }
 .pf-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .pf-card.pf-cust { opacity: .65; }
 .pf-card-main { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; color: inherit; padding: 12px 14px 8px; cursor: pointer; }
@@ -1371,4 +1372,45 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .bk-mini-row .pg-cell { font-size: 12px; }
   .bk-mini-row.bk-g-done a, .bk-mini-row.bk-g-cancel a { opacity: .55; }
   .bk-mini-row.bk-g-cancel .bk-code { text-decoration: line-through; }
+}
+
+/* =========================================================================
+   Dang 22/12 (ảnh góp ý PR #16): laptop gọn hơn. Dòng "Booking" + 4 nút cao ~40px, nút bóng nước không màu;
+   bỏ khoảng trống thừa trong chi tiết booking; các khối vẫn tách rõ nhưng cách nhau ít. iPhone không đổi.
+   ========================================================================= */
+@media (min-width: 761px) {
+  html.rail { --sidebar-w: 56px; }
+  html.rail .sidebar { padding: var(--sp-2) 6px; }
+  html.rail .sidebar nav a { padding: 9px 0; }
+  .content:has(.bk-split-list) { padding: 10px 16px 16px; max-width: none; }
+  /* Dòng tiêu đề + nút */
+  .bk-split-list > .page-header { min-height: 40px; align-items: center; margin-bottom: 6px; gap: 8px; }
+  .bk-split-list > .page-header h1 { font-size: 18px; }
+  .bk-split-list > .page-header .page-actions-inline { gap: 6px; }
+  .bk-split-list > .page-header .btn, .bk-split-list > .bk-card .toolbar .btn, .bk-split-right .page-actions .btn {
+    height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; gap: 5px; }
+  .bk-split-list > .page-header .btn:not(.btn-primary), .bk-split-list > .bk-card .toolbar .btn:not(.btn-primary),
+  .bk-split-right .page-actions .btn:not(.btn-primary) {
+    background: linear-gradient(180deg, #ffffff 0%, #f6f8fb 48%, #e9edf3 100%); border: 1px solid #cfd6df; color: var(--text);
+    box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(16, 24, 40, .08); }
+  .bk-split-list > .page-header .btn:not(.btn-primary):hover:not(:disabled), .bk-split-list > .bk-card .toolbar .btn:not(.btn-primary):hover:not(:disabled),
+  .bk-split-right .page-actions .btn:not(.btn-primary):hover { background: linear-gradient(180deg, #ffffff, #eef2f7); border-color: #b8c2cf; }
+  .bk-split-list > .page-header .btn-primary, .bk-split-right .page-actions .btn-primary { border-radius: 8px; }
+  .bk-split-list > .page-header .btn svg, .bk-split-right .page-actions .btn svg { width: 14px; height: 14px; }
+  .bk-split-list > .bk-card { margin-bottom: 8px; }
+  .bk-split { gap: 2px; }
+  .bk-split-left { top: 6px; max-height: calc(100vh - 12px); }
+  /* Chi tiết booking bên phải: Đổi trạng thái / Sửa booking lên góc phải thẻ đầu, bớt khoảng trống */
+  .bk-split-right > section { position: relative; }
+  .bk-split-right > section > .page-header { position: absolute; top: 8px; right: 60px; margin: 0; padding: 0; z-index: 2; min-height: 0; }
+  .bk-split-right > section > .page-header .page-actions { gap: 6px; margin: 0; }
+  .bk-split-right .bd-sum { margin: 0 0 6px; padding: 10px 14px; }
+  .bk-split-right .bd-sum .summary-code { font-size: 20px; margin: 0; }
+  .bk-split-right .bd-sum .summary-top > div:first-child { padding-right: 250px; }
+  .bk-split-right .bd-tabs { margin: 0 0 6px; box-shadow: var(--shadow); }
+  .bk-split-right .bd-tabs button { min-height: 36px; }
+  .bk-split-right .card { padding: 10px 14px; margin-bottom: 8px; }
+  .bk-split-right .card-head { margin-bottom: 8px; }
+  .bk-split-right .units { gap: 8px; }
+  .bk-split-right .pf-line { margin-bottom: 6px; }
 }
