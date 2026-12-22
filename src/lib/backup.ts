@@ -28,11 +28,13 @@ export const SHEETS: SheetDef[] = [
   { table: 'unit_buy_prices', label: 'Giá mua theo xe', restore: true },
   // Kiểm dịch (migration 0017): chỉ sao lưu, chưa khôi phục
   { table: 'quarantine_lots', label: 'Kiểm Dịch Y Tế', restore: false, optional: true },
+  // Phí cảng & cược (migration 0018): chỉ sao lưu, chưa khôi phục
+  { table: 'port_fees', label: 'Phí cảng & cược', restore: false, optional: true },
 ]
 const HISTORY: SheetDef = { table: 'audit_logs', label: 'Lịch sử thay đổi', restore: false, order: 'id' }
 
 export type ColType = 'ts' | 'date' | 'bool' | 'num' | 'json' | 'text'
-const DATE_KEYS = new Set(['booking_date', 'effective_date', 'expiry_date', 'quote_date', 'valid_to', 'id_issued_on', 'license_expires_on', 'filed_on'])
+const DATE_KEYS = new Set(['booking_date', 'effective_date', 'expiry_date', 'quote_date', 'valid_to', 'id_issued_on', 'license_expires_on', 'filed_on', 'paid_on', 'refunded_on'])
 
 /** Type of a column from its name and the first non-empty value */
 export function columnType(key: string, sample: unknown): ColType {
@@ -72,6 +74,8 @@ const LABEL: Record<string, string> = {
   old_value: 'Giá trị cũ', new_value: 'Giá trị mới', changed_at: 'Lúc',
   filed_on: 'Ngày nộp KD', lot_code: 'Mã số lô KD', lot_count: 'Số lô', fee_kd: 'Phí KD (HĐ)', fee_ops: 'Phí DV OPS',
   fee_advance: 'Phí chi hộ', total: 'Tổng', done: 'Xong',
+  paid_on: 'Ngày chi', fee_kind: 'Loại phí', place: 'Nơi thu', payer: 'Ai trả', amount: 'Số tiền', invoice_no: 'Số HĐ',
+  collected: 'Đã thu khách', deposit_state: 'Cược', refunded_on: 'Ngày hoàn',
 }
 export const labelOf = (key: string) => LABEL[key] ?? key
 

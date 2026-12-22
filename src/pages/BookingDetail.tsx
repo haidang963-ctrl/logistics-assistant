@@ -26,6 +26,7 @@ import type { ContStage } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
 import { loadDrivers, type Driver } from '../lib/drivers'
 import NoteLine from '../components/NoteLine'
+import BookingPortFees from '../components/BookingPortFees'
 
 // Link columns are derived from names; showing them in history would only add noise.
 const HIDDEN_FIELDS = new Set(['customer_id', 'supplier_id', 'pickup_location_id', 'delivery_location_id', 'vehicle_type_id', 'seq'])
@@ -72,7 +73,7 @@ export default function BookingDetail() {
   const { tick, refresh } = useNotifications()
   const announced = useRef(false)
   // Bản gọn (trang tổng duyệt mục 10–12, Dang duyệt 20/12): 4 tab, mỗi xe 2 dòng, bấm để mở
-  const [tab, setTab] = useState<'units' | 'reminders' | 'history' | 'other'>('units')
+  const [tab, setTab] = useState<'units' | 'reminders' | 'fees' | 'history' | 'other'>('units')
   const [openUnit, setOpenUnit] = useState<string | null>(null)
 
   const load = useCallback(async () => {
@@ -192,10 +193,14 @@ export default function BookingDetail() {
 
       <div className="bd-tabs" role="tablist">
         {([['units', `Xe / cont (${units.length})`], ['reminders', `Nhắc việc (${reminders.filter((r) => r.status === 'open').length})`],
+          // Phí cảng & cược (Dang 22/12): chỉ booking nhập khẩu
+          ...(b.transport_type === 'Import' ? [['fees', 'Phí cảng']] as const : []),
           ['history', 'Lịch sử'], ['other', 'Khác']] as const).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l}</button>
         ))}
       </div>
+
+      {tab === 'fees' && b.transport_type === 'Import' && <BookingPortFees bookingId={b.id} units={units} />}
 
       {tab === 'other' && <Card title="Thông tin khác">
         <InfoGrid items={([

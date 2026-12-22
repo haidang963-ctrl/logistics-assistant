@@ -26,6 +26,7 @@ const SIDEBAR: NavItem[] = [
   { to: '/dispatch', label: 'Điều xe', short: 'Điều xe', icon: 'truck' },
   { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
   { to: '/kiem-dich', label: 'Kiểm Dịch Y Tế', short: 'Kiểm Dịch Y Tế', icon: 'note' },
+  { to: '/phi-cang', label: 'Phí cảng & cược', short: 'Phí cảng', icon: 'tag' },
   { to: '/reports', label: 'Báo cáo', short: 'Báo cáo', icon: 'chart' },
   { to: '/data', label: 'Dữ liệu & Sao lưu', short: 'Dữ liệu', icon: 'db' },
   { to: '/admin', label: 'Quản trị', short: 'Quản trị', icon: 'shield' },
@@ -39,6 +40,7 @@ const MORE: NavItem[] = [
   { to: '/dispatch', label: 'Điều xe', short: 'Điều xe', icon: 'truck' },
   { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
   { to: '/kiem-dich', label: 'Kiểm Dịch Y Tế', short: 'Kiểm Dịch Y Tế', icon: 'note' },
+  { to: '/phi-cang', label: 'Phí cảng & cược', short: 'Phí cảng', icon: 'tag' },
   { to: '/admin', label: 'Quản trị', short: 'Quản trị', icon: 'shield' },
 ]
 
