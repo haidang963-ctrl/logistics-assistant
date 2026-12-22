@@ -10,7 +10,7 @@ import { cheapestBuy, findQuotedPrice, setUnitBuyPrice, type UnitBuyPrice } from
 import { fmtMoney, moneyDigits } from '../lib/rates'
 import { useOnline } from '../lib/hooks'
 import { STATUSES, STATUS_LABEL } from '../lib/labels'
-import { errorText } from '../lib/supabase'
+import { errorText, supabase } from '../lib/supabase'
 
 /** Quick update of ONE vehicle/container (dispatch and booking detail). Other units are never touched. */
 /** Phase 3C: prices are shown only when the booking screen passes `pricing` (and migration 0013 is run). */
@@ -24,6 +24,15 @@ export default function UnitQuickEdit({ unit, code, onClose, onSaved, pricing }:
   const org = useOrg()
   const [drivers, setDrivers] = useState<Driver[]>([])
   useEffect(() => { loadDrivers(org.orgId).then(setDrivers).catch(() => {}) }, [org.orgId])
+  // Cont Brotex đã có lần điều xe đang thực hiện: tài xế / SĐT / biển số theo lần điều xe (đổi bằng "Đổi tài xế/xe"),
+  // sửa ở đây sẽ làm lệch với lần điều xe nên khoá lại.
+  const [tripLocked, setTripLocked] = useState(false)
+  useEffect(() => {
+    let live = true
+    supabase.from('unit_trips').select('id').eq('unit_id', unit.id).eq('state', 'active').limit(1)
+      .then(({ data, error }) => { if (live && !error) setTripLocked((data?.length ?? 0) > 0) })
+    return () => { live = false }
+  }, [unit.id])
   const [f, setF] = useState({
     driver_name: unit.driver_name ?? '', driver_phone: unit.driver_phone ?? '', truck_plate: unit.truck_plate ?? '',
     trailer_plate: unit.trailer_plate ?? '', container_no: unit.container_no ?? '', seal_no: unit.seal_no ?? '',
@@ -87,6 +96,7 @@ export default function UnitQuickEdit({ unit, code, onClose, onSaved, pricing }:
     // Send only the fields the user changed: nothing is written (and no history entry appears) for an unchanged form.
     // Before migration 0006 inspection is absent: treat it as "not ticked" so it is only sent when ticked.
     const before: Partial<BookingUnit> = { ...unit, inspection: unit.inspection ?? false }
+    if (tripLocked) { delete next.driver_name; delete next.driver_phone; delete next.truck_plate }
     const patch = Object.fromEntries(Object.entries(next).filter(([k, v]) => !sameValue(before[k as keyof BookingUnit], v)))
     const buyChanged = buy.filter((b, i) => b.value !== buyStart[i]?.value)
     try {
@@ -113,10 +123,16 @@ export default function UnitQuickEdit({ unit, code, onClose, onSaved, pricing }:
                 {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
               </select>
             </Field>
-            <DriverInput value={f.driver_name} drivers={drivers} onChange={(v) => setF((x) => ({ ...x, driver_name: v }))}
-              onPick={(d) => setF((x) => ({ ...x, driver_phone: d.phone ?? x.driver_phone, truck_plate: d.truck_plate ?? x.truck_plate }))} />
-            <Field label="SĐT tài xế"><input type="tel" inputMode="tel" value={f.driver_phone} onChange={set('driver_phone')} /></Field>
-            <Field label="Biển số xe"><input {...caps} value={f.truck_plate} onChange={set('truck_plate')} /></Field>
+            {tripLocked ? (
+              <Field label="Tài xế · SĐT · Biển số" className="span-all" hint='Theo lần điều xe đang thực hiện. Muốn đổi, dùng "Đổi tài xế/xe" ở mục điều xe.'>
+                <input value={[f.driver_name, f.driver_phone, f.truck_plate].filter(Boolean).join(' · ') || '—'} readOnly disabled data-testid="trip-locked-driver" />
+              </Field>
+            ) : <>
+              <DriverInput value={f.driver_name} drivers={drivers} onChange={(v) => setF((x) => ({ ...x, driver_name: v }))}
+                onPick={(d) => setF((x) => ({ ...x, driver_phone: d.phone ?? x.driver_phone, truck_plate: d.truck_plate ?? x.truck_plate }))} />
+              <Field label="SĐT tài xế"><input type="tel" inputMode="tel" value={f.driver_phone} onChange={set('driver_phone')} /></Field>
+              <Field label="Biển số xe"><input {...caps} value={f.truck_plate} onChange={set('truck_plate')} /></Field>
+            </>}
             <Field label="Biển số rơ moóc"><input {...caps} value={f.trailer_plate} onChange={set('trailer_plate')} /></Field>
             <Field label="Số container"><input {...caps} value={f.container_no} onChange={set('container_no')} /></Field>
             <Field label="Số seal"><input {...caps} value={f.seal_no} onChange={set('seal_no')} /></Field>

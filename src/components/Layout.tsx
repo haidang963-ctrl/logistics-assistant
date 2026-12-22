@@ -62,6 +62,12 @@ function Shell({ children }: { children: ReactNode }) {
   const online = useOnline()
   const { overdue } = useNotifications()
   const [moreOpen, setMoreOpen] = useState(false)
+  // Dang 22/12: laptop thu menu trái thành thanh biểu tượng (mặc định), nút » / « để mở / thu, nhớ lựa chọn
+  const [rail, setRail] = useState(() => localStorage.getItem('la-rail') !== '0')
+  useEffect(() => {
+    document.documentElement.classList.toggle('rail', rail)
+    localStorage.setItem('la-rail', rail ? '1' : '0')
+  }, [rail])
   const [pwOpen, setPwOpen] = useState(false)
   const loc = useLocation()
   const navTo = useNavigate()
@@ -93,6 +99,8 @@ function Shell({ children }: { children: ReactNode }) {
     <>
       <aside className="sidebar">
         <div className="brand"><BrandMark /><span>Logistics Assistant</span>{envBadge}<BellButton className="on-dark" /></div>
+        <button type="button" className="rail-toggle" onClick={() => setRail((v) => !v)} aria-pressed={rail}
+          title={rail ? 'Mở rộng menu' : 'Thu gọn menu'} aria-label={rail ? 'Mở rộng menu' : 'Thu gọn menu'}>{rail ? '»' : '«'}</button>
         <nav aria-label="Điều hướng chính">
           {SIDEBAR.filter((n) => n.to !== '/admin' || org.isAdmin).map((n) => (
             <NavLink key={n.to} to={n.to} end={n.to === '/'} title={n.label} className={GROUP_START.has(n.to) ? 'nav-group' : undefined}>

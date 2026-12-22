@@ -1,10 +1,10 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { DateInput } from '../components/DateTimeInputs'
 import { EmptyState, ErrorBox, Loading, PageHeader, Dialog } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { groupBookings, listBookings, route, vehicleMix, type BookingFilter, type BookingListRow } from '../lib/bookings'
+import { bookingDeliverAt, bookingPackAt, groupBookings, listBookings, route, vehicleMix, type BookingFilter, type BookingListRow } from '../lib/bookings'
 import { progressText, unitProgress } from '../lib/status'
 import type { TransportType } from '../lib/database.types'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
@@ -19,9 +19,15 @@ import { loadAllMaster, type MasterLists } from '../lib/master'
 import { loadFeeSums } from '../lib/portFees'
 import { fmtMoney } from '../lib/rates'
 
-export default function BookingList() {
+const LEFT_KEY = 'la-bk-left'
+const LEFT_DEFAULT = 310
+const clampW = (w: number) => Math.min(640, Math.max(240, Math.round(w)))
+
+/** split: laptop chia đôi (Dang 22/12) — danh sách gọn bên trái, chi tiết booking đang chọn bên phải */
+export default function BookingList({ split }: { split?: { selectedId: string | null; detail: ReactNode } } = {}) {
   const org = useOrg()
   const nav = useNavigate()
+  const location = useLocation()
   const [params, setParams] = useSearchParams()
   const latest = useRef(params)
   useEffect(() => { latest.current = params }, [params])
@@ -148,8 +154,45 @@ export default function BookingList() {
   const [gate, setGate] = useState<'pack' | 'deliver' | 'ask' | null>(null)
   function exportGate(purpose: 'pack' | 'deliver' | 'ask') { setXlsNote(''); setError(''); setGate(purpose) }
 
+  // Laptop chia đôi: kéo vạch giữa để đổi độ rộng danh sách (Dang 22/12), nhớ trên máy, bấm đúp về mặc định
+  const [leftW, setLeftW] = useState(() => clampW(Number(localStorage.getItem(LEFT_KEY)) || LEFT_DEFAULT))
+  function saveLeftW(w: number) { const v = clampW(w); setLeftW(v); localStorage.setItem(LEFT_KEY, String(v)) }
+  function startDrag(e: ReactPointerEvent<HTMLDivElement>) {
+    e.preventDefault()
+    const startX = e.clientX, startW = leftW
+    let last = startW
+    const move = (ev: PointerEvent) => { last = clampW(startW + ev.clientX - startX); setLeftW(last) }
+    const up = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
+      document.body.classList.remove('bk-dragging'); localStorage.setItem(LEFT_KEY, String(last))
+    }
+    document.body.classList.add('bk-dragging')
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+  }
+  // Laptop chia đôi: danh sách gọn (đặt dưới khối tiêu đề + bộ lọc, bên trái), chi tiết bên phải
+  const miniList = split && rows.length > 0 ? (
+              <ul className="bk-mini only-desktop" data-testid="bk-mini">
+                {groupBookings(rows).map((g) => [
+                  <li key={`h-${g.key}`} className={`bk-mini-head bk-sep-${g.key}`}>{g.label} · {g.rows.length}</li>,
+                  ...g.rows.map((b) => (
+                    <li key={b.id} className={`bk-mini-row bk-g-${g.key}${split.selectedId === b.id ? ' sel' : ''}`}>
+                      <Link to={`/bookings/${b.id}${location.search}`} aria-current={split.selectedId === b.id ? 'true' : undefined}>
+                        <span className="bk-mini-l1"><b className="bk-code">{b.booking_code}</b><Status3 status={b.status} /></span>
+                        <span className="bk-mini-cust">{b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</span>
+                        <span className="bk-mini-sub">{route(b) || '—'}</span>
+                        <span className="bk-mini-sub">{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(bookingPackAt(b, b.booking_units ?? []))} · Giao {shortDT(bookingDeliverAt(b.booking_units ?? []))}</span>
+                        <span className="bk-mini-qty">{vehicleMix(b, b.booking_units ?? [])}<UnitProgressLine b={b} />
+                          {feeSums.get(b.id) ? <span className="pf-bsum">Phí cảng {fmtMoney(feeSums.get(b.id))}</span> : null}</span>
+                        <ProgressCell list={prog.get(b.id)} />
+                      </Link>
+                    </li>
+                  )),
+                ])}
+              </ul>
+  ) : null
+
   return (
-    <section className="bk-page">
+    <section className={`bk-page${split ? ' bk-split-list' : ''}`}>
       {gate && <BrotexGatePicker orgId={org.orgId} filter={filter} purpose={gate === 'ask' ? undefined : gate} onClose={() => setGate(null)}
         onDone={(msg) => { setGate(null); setXlsNote(msg) }} />}
       <PageHeader title="Booking" subtitle={<span className="only-desktop">Tạo, tìm và cập nhật booking</span>}
@@ -236,6 +279,7 @@ export default function BookingList() {
         </div>
 
         {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
+        {prog.error && rows.length > 0 && <div className="pg-err muted small" role="status">Không tải được tiến độ xe/cont: {prog.error}</div>}
         {loading && !rows.length && <div style={{ padding: '0 16px' }}><Loading /></div>}
         {!loading && !rows.length && !error && (
           <EmptyState title={hasFilter ? 'Không có booking khớp bộ lọc' : 'Chưa có booking nào'}>
@@ -245,7 +289,7 @@ export default function BookingList() {
 
         {rows.length > 0 && (
           <>
-            <div className="table-scroll only-desktop">
+            {!split && <div className="table-scroll only-desktop">
               <table className="table">
                 <thead>
                   <tr>
@@ -257,20 +301,20 @@ export default function BookingList() {
                   {gi > 0 && <tr className="bk-gap" aria-hidden="true"><td colSpan={6} /></tr>}
                   <tr className={`bk-sep bk-sep-${g.key}`}><td colSpan={6}>{g.label} · {g.rows.length} booking</td></tr>
                   {g.rows.map((b) => (<Fragment key={b.id}>
-                    <tr className={`clickable bk-g-${g.key}`} onClick={() => nav(`/bookings/${b.id}`)}>
+                    <tr className={`clickable bk-g-${g.key}`} onClick={() => nav(`/bookings/${b.id}${location.search}`)}>
                       <td className="cell-2"><span className="id bk-code">{b.booking_code}</span>
                         <span className="sub"><Status3 status={b.status} /></span></td>
                       <td className="cell-2 bk-cust"><Link to={`/bookings/${b.id}`} className="bk-cust-name" onClick={(e) => e.stopPropagation()}>
                         {b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</Link>
                         <span className="sub">{route(b) || '—'}</span>
-                        <span className="sub">{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}</span></td>
+                        <span className="sub">{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(bookingPackAt(b, b.booking_units ?? []))} · Giao {shortDT(bookingDeliverAt(b.booking_units ?? []))}</span></td>
                       <td className="cell-2 tight">{vehicleMix(b, b.booking_units ?? [])}<UnitProgressLine b={b} />
                         {feeSums.get(b.id) ? <span className="sub pf-bsum">Phí cảng {fmtMoney(feeSums.get(b.id))}</span> : null}</td>
                       <td className="pg-sumcell">{prog.get(b.id)?.length ? <ContLines list={prog.get(b.id)} /> : <span className="muted">—</span>}
                         {hasBrx && anchorCell(anchors.get(b.id)) && <span className="sub" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</span>}</td>
                       <td><ProgressCell list={prog.get(b.id)} /></td>
-                      <td className="tight"><button type="button" className="btn btn-sm" aria-expanded={open.has(b.id)} data-testid="pg-toggle"
-                        onClick={(e) => { e.stopPropagation(); toggle(b.id) }}>{open.has(b.id) ? 'Ẩn' : 'Chi tiết'}</button></td>
+                      <td className="tight"><Link to={`/bookings/${b.id}${location.search}`} className="btn btn-sm" data-testid="pg-toggle"
+                        onClick={(e) => e.stopPropagation()}>Chi tiết</Link></td>
                     </tr>
                     {open.has(b.id) && (
                       <tr className="pg-row"><td colSpan={6}>
@@ -280,7 +324,7 @@ export default function BookingList() {
                   </Fragment>))}
                 </tbody>
               </table>
-            </div>
+            </div>}
 
             <ul className="list only-mobile pg-cards">
               {groupBookings(rows).map((g, gi) => [
@@ -292,7 +336,7 @@ export default function BookingList() {
                     <div className="li-line bk-code">{b.booking_code}</div>
                     <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'} · <b>{vehicleMix(b, b.booking_units ?? [])}</b></span></div>
                     <div className="li-line"><Icon name="clock" size={14} />
-                      <span>{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
+                      <span>{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(bookingPackAt(b, b.booking_units ?? []))} · Giao {shortDT(bookingDeliverAt(b.booking_units ?? []))}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
                     <ContLines list={prog.get(b.id)} />
                     {feeSums.get(b.id) ? <div className="li-line small pf-bsum">Phí cảng {fmtMoney(feeSums.get(b.id))}</div> : null}
                     {anchorCell(anchors.get(b.id)) && <div className="li-line small" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</div>}
@@ -309,6 +353,19 @@ export default function BookingList() {
           </>
         )}
       </div>
+      {split && (
+        <div className="bk-split only-desktop" style={{ gridTemplateColumns: `${leftW}px 10px minmax(0, 1fr)` }}>
+          <div className="bk-split-left">
+            <Link to={`/bookings${location.search}`} className="bk-back-full" title="Đóng chi tiết, về bảng booking đầy đủ">
+              <Icon name="back" size={14} /> Về bảng đầy đủ</Link>
+            {miniList}
+            {more && <div style={{ padding: 10 }}><button className="btn btn-block btn-sm" onClick={loadMore} disabled={loading}>Tải thêm</button></div>}
+          </div>
+          <div className="bk-divider" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi độ rộng danh sách"
+            title="Kéo sang trái / phải để đổi độ rộng · bấm đúp để về mặc định" onPointerDown={startDrag} onDoubleClick={() => saveLeftW(LEFT_DEFAULT)} />
+          <div className="bk-split-right">{split.detail}</div>
+        </div>
+      )}
       {sheet && (
         <Dialog title="Lọc booking" onClose={() => setSheet(false)}
           footer={<><button type="button" className="btn" disabled={!hasFilter} onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Xoá lọc</button>
@@ -354,10 +411,6 @@ export default function BookingList() {
 function shortDT(iso: string | null | undefined): string {
   const t = fmtDateTime(iso)
   return t ? `${t.slice(0, 5)} ${t.slice(11)}` : '—'
-}
-/** Ngày giao chung của booking = ngày giao sớm nhất của các xe chưa huỷ */
-function deliverAt(b: BookingListRow): string | null {
-  return b.booking_units.filter((u) => u.status !== 'Cancelled' && u.delivery_at).map((u) => u.delivery_at as string).sort()[0] ?? null
 }
 
 /** Largest anchor days among the booking's Brotex containers (computed by the database) */

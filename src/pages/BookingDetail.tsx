@@ -5,7 +5,7 @@ import StatusBadge from '../components/StatusBadge'
 import { useToast } from '../components/toast'
 import { Card, Dialog, EmptyState, ErrorBox, InfoGrid, Loading } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { DEADLINE_FIELDS, getBooking, getHistory, route, setBookingNote, setBookingStatus, syncBookingStatus, vehicleMix, type Booking, type BookingUnit } from '../lib/bookings'
+import { DEADLINE_FIELDS, bookingDeliverAt, bookingPackAt, getBooking, getHistory, route, setBookingNote, setBookingStatus, syncBookingStatus, vehicleMix, type Booking, type BookingUnit } from '../lib/bookings'
 import type { AuditLogRow, BookingStatus } from '../lib/database.types'
 import { FIELD_LABEL, STATUSES, STATUS_LABEL, TRANSPORT_LABEL } from '../lib/labels'
 import { errorText } from '../lib/supabase'
@@ -142,6 +142,8 @@ export default function BookingDetail() {
 
   if (!booking) return error ? <ErrorBox>{error}</ErrorBox> : <Loading />
   const b = booking
+  const packAt = bookingPackAt(b, units)
+  const delAt = bookingDeliverAt(units)
   const progress = unitProgress(units)
 
   const brxByUnit = new Map(brx.containers.map((c) => [c.unit_id, c]))
@@ -165,7 +167,7 @@ export default function BookingDetail() {
   return (
     <section>
       <div className="page-header">
-        <Link to="/bookings" className="btn btn-ghost"><Icon name="back" size={16} /> Danh sách booking</Link>
+        <Link to="/bookings" className="btn btn-ghost bd-back"><Icon name="back" size={16} /> Danh sách booking</Link>
         {org.canEdit && (
           <div className="page-actions only-desktop">
             <button className="btn" onClick={() => setStatusOpen(true)}>Đổi trạng thái</button>
@@ -186,9 +188,9 @@ export default function BookingDetail() {
         </div>
         <div className="bd-facts">
           <span>{[route(b), vehicleMix(b, units), TRANSPORT_LABEL[b.transport_type]].filter(Boolean).join(' · ')}</span>
-          {(b.transport_at || units.some((u) => u.delivery_at)) && (
-            <span className="muted">{[b.transport_at && `${b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} ${fmtDateTime(b.transport_at)}`,
-              units.find((u) => u.delivery_at)?.delivery_at && `Giao ${fmtDateTime(units.find((u) => u.delivery_at)!.delivery_at)}`].filter(Boolean).join(' · ')}</span>
+          {(packAt || delAt) && (
+            <span className="muted">{[packAt && `${b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} ${fmtDateTime(packAt)}`,
+              delAt && `Giao ${fmtDateTime(delAt)}`].filter(Boolean).join(' · ')}</span>
           )}
           {b.supplier_name && <span className="muted">Nhà vận tải: {b.supplier_name}</span>}
         </div>

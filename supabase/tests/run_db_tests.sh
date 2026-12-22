@@ -71,6 +71,16 @@ echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
 echo "$OUT" | grep -q "ALL PHASE 8 DATABASE TESTS PASSED" || { echo "Phase 8 (0018 Phí cảng & cược) database test FAILED"; exit 1; }
 
 fresh la_dbtest
+OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/phase9_test.sql | $PSQL -d la_dbtest 2>&1 || true)
+echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
+echo "$OUT" | grep -q "ALL PHASE 9 DATABASE TESTS PASSED" || { echo "Phase 9 (0019 đồng bộ ngày) database test FAILED"; exit 1; }
+
+fresh la_dbtest
+OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/phase10_test.sql | $PSQL -d la_dbtest 2>&1 || true)
+echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
+echo "$OUT" | grep -q "ALL PHASE 10 DATABASE TESTS PASSED" || { echo "Phase 10 (0020 trạng thái booking) database test FAILED"; exit 1; }
+
+fresh la_dbtest
 OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/phase3c_test.sql | $PSQL -d la_dbtest 2>&1 || true)
 echo "$OUT" | grep -E "✓|PASSED|ERROR|ASSERT" || true
 echo "$OUT" | grep -q "ALL PHASE 3C DATABASE TESTS PASSED" || { echo "Phase 3C database test FAILED"; exit 1; }
@@ -391,11 +401,11 @@ $PSQL -d la_dbtest -f migrations/20261221000016_contacts_stages.sql >/dev/null
 echo "✓ 0016 on existing data: data untouched, Phase 6 + Brotex tests pass, rollback restores 0005 stage rules + grants; re-apply OK"
 
 # ===== Production one-file install: same as the migrations, applies on an empty database, final check has no FAIL =====
-EXPECT=$({ echo "-- TẤT CẢ migration 0001 → 0018 trong MỘT file, chỉ dùng cho database MỚI (Production)."; echo "-- Tạo tự động từ supabase/migrations (kiểm tra trong supabase/tests/run_db_tests.sh). Không sửa tay."; echo "-- Không chạy trên DEV (DEV đã có) và không chạy trên HUESA SMART FARM."; for f in migrations/*.sql; do echo; echo "-- ===== $(basename $f) ====="; cat "$f"; done; } | md5sum)
-[ "$(md5sum < production/all_migrations_0001_0018.sql)" = "$EXPECT" ] || { echo "production/all_migrations_0001_0018.sql is out of date"; exit 1; }
+EXPECT=$({ echo "-- TẤT CẢ migration 0001 → 0020 trong MỘT file, chỉ dùng cho database MỚI (Production)."; echo "-- Tạo tự động từ supabase/migrations (kiểm tra trong supabase/tests/run_db_tests.sh). Không sửa tay."; echo "-- Không chạy trên DEV (DEV đã có) và không chạy trên HUESA SMART FARM."; for f in migrations/*.sql; do echo; echo "-- ===== $(basename $f) ====="; cat "$f"; done; } | md5sum)
+[ "$(md5sum < production/all_migrations_0001_0020.sql)" = "$EXPECT" ] || { echo "production/all_migrations_0001_0020.sql is out of date"; exit 1; }
 sudo -u postgres dropdb --if-exists la_prodtest >/dev/null 2>&1; sudo -u postgres createdb la_prodtest
 $PSQL -d la_prodtest -f tests/supabase_stub.sql >/dev/null 2>&1
-$PSQL -d la_prodtest -f production/all_migrations_0001_0018.sql >/dev/null
+$PSQL -d la_prodtest -f production/all_migrations_0001_0020.sql >/dev/null
 $PSQL -At -d la_prodtest -f acceptance/prod_check_all.sql | grep -q '|FAIL|' && { echo "prod_check_all has FAIL"; exit 1; }
 sudo -u postgres dropdb la_prodtest
 echo "✓ Production one-file install up to date, applies on an empty database, final check passes"

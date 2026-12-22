@@ -1294,7 +1294,8 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .pf-table tr.pf-sum td.pf-sum-note { font-weight: 500; font-size: 13px; color: var(--text-2); }
 .pf-x { width: 36px; text-align: center !important; }
 .pf-bsum { color: #be185d !important; font-weight: 600; }
-.pf-cards { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pf-cards { list-style: none; margin: 0; padding: 0; gap: 10px; }
+@media (max-width: 760px) { .pf-cards.only-mobile { display: grid; } }
 .pf-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .pf-card.pf-cust { opacity: .65; }
 .pf-card-main { display: block; width: 100%; text-align: left; border: 0; background: none; font: inherit; color: inherit; padding: 12px 14px 8px; cursor: pointer; }
@@ -1312,4 +1313,187 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 @media (min-width: 761px) {
   .bd-unit.open { box-shadow: none; }
   .bd-unit .bd-unit-head { cursor: default; }
+}
+
+/* =========================================================================
+   Dang 22/12 (mock booking-chia-doi.html): menu trái thu thành thanh biểu tượng trên laptop (html.rail, nút » / «),
+   trang Booking chia đôi: danh sách gọn ~300px bên trái, chi tiết booking bên phải. iPhone không đổi.
+   ========================================================================= */
+.rail-toggle { display: none; }
+@media (min-width: 761px) {
+  .rail-toggle { display: block; align-self: flex-end; margin: -12px 2px 8px auto; background: rgba(255,255,255,.08); border: 0; color: #cbd5e1;
+    width: 26px; height: 24px; border-radius: 6px; cursor: pointer; font-size: 15px; line-height: 1; }
+  .rail-toggle:hover { background: rgba(255,255,255,.16); color: #fff; }
+  html.rail { --sidebar-w: 68px; }
+  html.rail .sidebar { padding: var(--sp-3) var(--sp-2); }
+  html.rail .sidebar .brand { justify-content: center; padding: 4px 0 16px; flex-wrap: wrap; }
+  html.rail .sidebar .brand span, html.rail .sidebar nav a span:not(.nav-count), html.rail .sidebar-user .org, html.rail .sidebar-user .who,
+  html.rail .sidebar-user .role, html.rail .sidebar-user button span { display: none; }
+  html.rail .sidebar nav a { justify-content: center; padding: 11px 0; position: relative; }
+  html.rail .sidebar nav a .nav-count { position: absolute; top: 2px; right: 2px; }
+  html.rail .sidebar-user { padding: var(--sp-3) 0 0; text-align: center; }
+  html.rail .rail-toggle { margin: -8px auto 10px; }
+
+  /* Booking chia đôi */
+  .bk-split { display: grid; grid-template-columns: 310px 10px minmax(0, 1fr); gap: 4px; align-items: start; }
+  .bk-split.only-desktop { display: grid; }
+  .bk-split-left { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--line); }
+  .bk-split-right { min-width: 0; }
+  .bk-split-right .bd-back { display: none; }
+  /* Tiêu đề + bộ lọc giữ nguyên như trước; trong chế độ chia đôi ẩn bảng rộng, thẻ bộ lọc không có đáy */
+  .bk-split-list > .bk-card { margin-bottom: 10px; }
+  /* Khối tiêu đề + bộ lọc thấp nhất có thể (Dang 22/12): cùng nội dung, cùng thứ tự */
+  .bk-split-list > .page-header { margin-bottom: 8px; padding: 0; min-height: 0; }
+  .bk-split-list > .page-header h1 { font-size: 20px; line-height: 1.2; margin: 0; }
+  .bk-split-list > .page-header .page-subtitle { display: none; }
+  .bk-split-list > .page-header .btn { height: 32px; padding: 0 10px; font-size: 13px; }
+  .bk-split-list > .bk-card .toolbar { padding: 6px 10px; gap: 6px; }
+  .bk-split-list > .bk-card .toolbar select, .bk-split-list > .bk-card .toolbar .btn,
+  .bk-split-list > .bk-card .toolbar input { height: 32px; font-size: 13px; }
+  .bk-split-list > .bk-card .toolbar .search input { padding-top: 0; padding-bottom: 0; }
+  /* Vạch kéo giữa danh sách và chi tiết */
+  .bk-divider { align-self: stretch; cursor: col-resize; position: relative; min-height: 200px; border-radius: 4px; }
+  .bk-divider::before { content: ''; position: absolute; top: 0; bottom: 0; left: 4px; width: 2px; border-radius: 1px; background: var(--line); }
+  .bk-divider:hover::before, body.bk-dragging .bk-divider::before { background: var(--blue); left: 3px; width: 4px; }
+  body.bk-dragging { cursor: col-resize; user-select: none; }
+  .bk-mini { list-style: none; margin: 0; padding: 0; }
+  .bk-mini-head { background: #f3f4f6; color: var(--text-2); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; padding: 6px 12px; }
+  .bk-mini-head.bk-sep-done, .bk-mini-head.bk-sep-cancel { margin-top: 12px; }
+  .bk-mini { padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .bk-mini-row a { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 9px; border: 1px solid var(--line); border-left: 4px solid #f59e0b;
+    border-radius: 8px; background: var(--surface); box-shadow: 0 1px 2px rgba(16, 24, 40, .06); color: var(--text); text-decoration: none; }
+  .bk-mini-row.bk-g-done a { border-left-color: #16a34a; } .bk-mini-row.bk-g-cancel a { border-left-color: #9ca3af; }
+  .bk-mini-head { border-radius: 6px; }
+  .bk-mini-sub { font-size: 12.5px; color: var(--text-2); line-height: 1.35; }
+  .bk-mini-qty { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 12.5px; align-items: baseline; }
+  .bk-mini-qty .sub, .bk-mini-qty > span { font-size: 12.5px; }
+  .bk-mini-row a:hover { background: #f8fafc; }
+  .bk-mini-row.sel a { background: var(--blue-50); border-color: #93c5fd; border-left-color: var(--blue); box-shadow: 0 0 0 1px #93c5fd; }
+  .bk-mini-l1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .bk-mini-l1 .bk-code { font-size: 14px; }
+  .bk-mini-l2 { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .bk-mini-cust { color: var(--blue-700); font-weight: 700; font-size: 14px; line-height: 1.3; }
+  .bk-mini-l2 .muted { white-space: nowrap; flex: none; }
+  .bk-mini-row .pg-cell { font-size: 12px; }
+  .bk-mini-row.bk-g-done a, .bk-mini-row.bk-g-cancel a { opacity: .55; }
+  .bk-mini-row.bk-g-cancel .bk-code { text-decoration: line-through; }
+}
+
+/* =========================================================================
+   Dang 22/12 (ảnh góp ý PR #16): laptop gọn hơn. Dòng "Booking" + 4 nút cao ~40px, nút bóng nước không màu;
+   bỏ khoảng trống thừa trong chi tiết booking; các khối vẫn tách rõ nhưng cách nhau ít. iPhone không đổi.
+   ========================================================================= */
+@media (min-width: 761px) {
+  html.rail { --sidebar-w: 56px; }
+  html.rail .sidebar { padding: var(--sp-2) 6px; }
+  html.rail .sidebar nav a { padding: 9px 0; }
+  .content:has(.bk-split-list) { padding: 10px 16px 16px; max-width: none; }
+  /* Dòng tiêu đề + nút */
+  .bk-split-list > .page-header { min-height: 40px; align-items: center; margin-bottom: 6px; gap: 8px; }
+  .bk-split-list > .page-header h1 { font-size: 18px; }
+  .bk-split-list > .page-header .page-actions-inline { gap: 6px; }
+  .bk-split-list > .page-header .btn, .bk-split-list > .bk-card .toolbar .btn, .bk-split-right .page-actions .btn {
+    height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; gap: 5px; }
+  .bk-split-list > .page-header .btn:not(.btn-primary), .bk-split-list > .bk-card .toolbar .btn:not(.btn-primary),
+  .bk-split-right .page-actions .btn:not(.btn-primary) {
+    background: linear-gradient(180deg, #ffffff 0%, #f6f8fb 48%, #e9edf3 100%); border: 1px solid #cfd6df; color: var(--text);
+    box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(16, 24, 40, .08); }
+  .bk-split-list > .page-header .btn:not(.btn-primary):hover:not(:disabled), .bk-split-list > .bk-card .toolbar .btn:not(.btn-primary):hover:not(:disabled),
+  .bk-split-right .page-actions .btn:not(.btn-primary):hover { background: linear-gradient(180deg, #ffffff, #eef2f7); border-color: #b8c2cf; }
+  .bk-split-list > .page-header .btn-primary, .bk-split-right .page-actions .btn-primary { border-radius: 8px; }
+  .bk-split-list > .page-header .btn svg, .bk-split-right .page-actions .btn svg { width: 14px; height: 14px; }
+  .bk-split-list > .bk-card { margin-bottom: 8px; }
+  .bk-split { gap: 2px; }
+  .bk-split-left { top: 6px; max-height: calc(100vh - 12px); }
+  /* Chi tiết booking bên phải: Đổi trạng thái / Sửa booking lên góc phải thẻ đầu, bớt khoảng trống */
+  .bk-split-right > section { position: relative; }
+  .bk-split-right > section > .page-header { position: absolute; top: 8px; right: 60px; margin: 0; padding: 0; z-index: 2; min-height: 0; }
+  .bk-split-right > section > .page-header .page-actions { gap: 6px; margin: 0; }
+  .bk-split-right .bd-sum { margin: 0 0 6px; padding: 10px 14px; }
+  .bk-split-right .bd-sum .summary-code { font-size: 20px; margin: 0; }
+  .bk-split-right .bd-sum .summary-top > div:first-child { padding-right: 250px; }
+  .bk-split-right .bd-tabs { margin: 0 0 6px; box-shadow: var(--shadow); }
+  .bk-split-right .bd-tabs button { min-height: 36px; }
+  .bk-split-right .card { padding: 10px 14px; margin-bottom: 8px; }
+  .bk-split-right .card-head { margin-bottom: 8px; }
+  .bk-split-right .units { gap: 8px; }
+  .bk-split-right .pf-line { margin-bottom: 6px; }
+}
+
+/* =========================================================================
+   Ô Tổng quan kiểu nền trắng (Dang duyệt 22/12, mock tong-quan-o-trang.html): sọc màu mảnh bên trái,
+   chỉ ô biểu tượng có màu và bóng nhẹ, số cùng màu, cao ~72px; laptop 3 ô / hàng, điện thoại 2 ô / hàng.
+   Thay cho ô nền màu bóng nước trước đó.
+   ========================================================================= */
+.g-blue { --c: #2563eb; } .g-indigo { --c: #6366f1; } .g-cyan { --c: #0891b2; } .g-amber { --c: #d97706; } .g-teal { --c: #0d9488; }
+.g-pink { --c: #db2777; } .g-green { --c: #16a34a; } .g-slate { --c: #64748b; } .g-navy { --c: #1e3a5f; }
+.ov-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.ov-tile[class*="g-"] { color: var(--text); background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--c);
+  border-radius: 12px; padding: 12px 16px; min-height: 72px; flex-direction: row; align-items: center; gap: 12px; overflow: visible;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05); transition: box-shadow .15s, transform .15s; }
+.ov-tile[class*="g-"]::before { content: none; }
+.ov-tile[class*="g-"]:hover { border-color: var(--line); border-left-color: var(--c); transform: translateY(-1px); box-shadow: 0 6px 16px -6px rgba(16, 24, 40, .18); }
+.ov-tile[class*="g-"] .ov-tile-icon { width: 40px; height: 40px; border-radius: 10px; color: #fff;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--c) 75%, #fff), var(--c));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 3px 8px -3px var(--c); }
+.ov-tile[class*="g-"] .ov-tile-text { flex: 1; }
+.ov-tile[class*="g-"] .ov-tile-text b { font-size: 15.5px; text-shadow: none; }
+.ov-tile[class*="g-"] .ov-tile-text span { color: var(--text-2); font-size: 12.5px; }
+.ov-tile[class*="g-"] .ov-count { position: static; margin-left: auto; background: none; box-shadow: none; color: var(--c); font-size: 24px; font-weight: 800;
+  min-width: 0; height: auto; padding: 0; font-variant-numeric: tabular-nums; }
+.ov-go { margin-left: auto; color: #cbd5e1; font-size: 22px; line-height: 1; }
+@media (max-width: 760px) {
+  .ov-tiles.ov-tiles-m { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: var(--sp-3); }
+  .ov-tiles-m .ov-tile[class*="g-"] { min-height: 64px; padding: 10px 10px; gap: 8px; flex-direction: row; align-items: center; }
+  .ov-tiles-m .ov-tile[class*="g-"] .ov-tile-icon { width: 34px; height: 34px; }
+  .ov-tiles-m .ov-tile[class*="g-"] .ov-tile-text b { font-size: 14px; }
+  .ov-tiles-m .ov-tile[class*="g-"] .ov-tile-text span { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ov-tiles-m .ov-tile[class*="g-"] .ov-count { font-size: 20px; }
+}
+@media (min-width: 761px) {
+  .bk-back-full { display: flex; align-items: center; gap: 6px; margin: 6px 6px 0; padding: 7px 10px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    color: var(--blue-700); background: var(--blue-50); border: 1px solid #bfdbfe; text-decoration: none; position: sticky; top: 0; z-index: 2; }
+  .bk-back-full:hover { background: #dbeafe; }
+  .pg-err { padding: 6px 16px; color: var(--error) !important; }
+}
+/* Sửa 22/12: lưới ô điện thoại không hiện trên laptop (và ngược lại); ô không gạch chân khi rê chuột */
+.ov-tiles.only-mobile { display: none; }
+@media (max-width: 760px) { .ov-tiles.only-desktop { display: none !important; } }
+.ov-tile, .ov-tile:hover, .ov-tile:focus, .ov-tile * { text-decoration: none !important; }
+
+/* =========================================================================
+   Dang 22/12: cả app trên laptop dùng khối trên gọn như Booking chia đôi:
+   dòng tiêu đề ~40px, nút bóng nước không màu cao 30px, hàng lọc một dòng sát nhau.
+   Tổng quan (.ov) giữ như đã duyệt. iPhone không đổi.
+   ========================================================================= */
+@media (min-width: 761px) {
+  .content { padding: 10px 16px 16px; max-width: none; }
+  .content > section:not(.ov) > .page-header { min-height: 40px; align-items: center; margin-bottom: 6px; gap: 8px; flex-wrap: nowrap; }
+  .content > section:not(.ov) > .page-header h1 { font-size: 18px; line-height: 1.2; margin: 0; white-space: nowrap; }
+  .content > section:not(.ov) > .page-header .page-header-main > div { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .content > section:not(.ov) > .page-header .page-subtitle { margin: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .content > section.bk-page > .page-header .page-subtitle { display: none; }
+  .content > section:not(.ov) > .page-header .page-actions,
+  .content > section:not(.ov) > .page-header .page-actions-inline { gap: 6px; flex-wrap: nowrap; }
+  .content > section:not(.ov) > .page-header .btn,
+  .content > section:not(.ov) .toolbar .btn {
+    height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; gap: 5px; }
+  .content > section:not(.ov) > .page-header .btn:not(.btn-primary):not(.btn-ghost),
+  .content > section:not(.ov) .toolbar .btn:not(.btn-primary):not(.btn-ghost) {
+    background: linear-gradient(180deg, #ffffff 0%, #f6f8fb 48%, #e9edf3 100%); border: 1px solid #cfd6df; color: var(--text);
+    box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(16, 24, 40, .08); }
+  .content > section:not(.ov) > .page-header .btn:not(.btn-primary):not(.btn-ghost):hover:not(:disabled),
+  .content > section:not(.ov) .toolbar .btn:not(.btn-primary):not(.btn-ghost):hover:not(:disabled) {
+    background: linear-gradient(180deg, #ffffff, #eef2f7); border-color: #b8c2cf; }
+  .content > section:not(.ov) > .page-header .btn svg, .content > section:not(.ov) .toolbar .btn svg { width: 14px; height: 14px; }
+  /* Hàng lọc */
+  .content > section:not(.ov) .toolbar { padding: 6px 10px; gap: 6px; }
+  .content > section:not(.ov) .toolbar select,
+  .content > section:not(.ov) .toolbar input { height: 32px; font-size: 13px; padding-top: 0; padding-bottom: 0; }
+  .content > section:not(.ov) .toolbar select { min-width: 130px; }
+  .content > section:not(.ov) .toolbar .search { flex: 1 1 220px; }
+  .content > section:not(.ov) .toolbar .search input { padding-left: 32px; }
+  .content > section:not(.ov) .toolbar .count { font-size: 12px; }
+  .content > section:not(.ov) > .card, .content > section:not(.ov) > .bk-card { margin-bottom: 8px; }
 }
