@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, useOrg } from '../lib/auth'
 import { useMobileKeyboard, useOnline } from '../lib/hooks'
 import { ROLE_LABEL } from '../lib/labels'
@@ -106,16 +106,20 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <>
       <aside className="sidebar">
-        <div className="brand"><BrandMark /><span>Logistics Assistant</span>{envBadge}<BellButton className="on-dark" /></div>
+        <div className="brand"><Link to="/" className="brand-home" title="Về Tổng quan" aria-label="Về Tổng quan"><BrandMark /><span className="brand-name">{org.orgName}</span></Link>{envBadge}</div>
         <button type="button" className="rail-toggle" onClick={() => setRail((v) => !v)} aria-pressed={rail}
           title={rail ? 'Mở rộng menu' : 'Thu gọn menu'} aria-label={rail ? 'Mở rộng menu' : 'Thu gọn menu'}>{rail ? '»' : '«'}</button>
         <nav aria-label="Điều hướng chính">
           {SIDEBAR.filter((n) => n.to !== '/admin' || org.isAdmin).map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'} title={n.label} className={({ isActive }) => [GROUP_START.has(n.to) && 'nav-group', (isActive || (n.to === '/' && loc.pathname.startsWith('/bookings'))) && 'active'].filter(Boolean).join(' ')}>
+            <Fragment key={n.to}>
+            <NavLink to={n.to} end={n.to === '/'} title={n.label} className={({ isActive }) => [GROUP_START.has(n.to) && 'nav-group', (isActive || (n.to === '/' && loc.pathname.startsWith('/bookings'))) && 'active'].filter(Boolean).join(' ')}>
               <Icon name={n.icon} /><span>{n.label}</span>
               {n.to === '/reminders' && overdue > 0 && <span className="nav-count" title={`${overdue} việc quá hạn`}>{overdue}</span>}
               {n.to === '/phi-cang' && owed > 0 && <span className="nav-count phi" title={`${owed} khoản phí chưa thu lại khách`}>{owed}</span>}
             </NavLink>
+            {/* Dang 23/12: chuông nằm ngay dưới Tổng quan, đầu thanh dành cho logo công ty */}
+            {n.to === '/' && <BellButton className="nav-bell" text="Thông báo" />}
+            </Fragment>
           ))}
         </nav>
         <div className="sidebar-user">

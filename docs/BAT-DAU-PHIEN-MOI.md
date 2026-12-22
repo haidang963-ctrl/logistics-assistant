@@ -7,6 +7,7 @@
 - **Migration 0021** (hạn lệnh / trả rỗng / cắt máng, Xin CO, Kiểm dịch theo từng xe; loại hình Khác; 3 loại phí mới). Mốc chung của booking = sớm nhất của các xe; xe trễ hơn có nhắc việc riêng. Production vẫn ở 0020.
 - **Thứ tự lên Production:** pg_dump → chạy 20261222000021_laptop_booking_board.sql → acceptance/0021_check.sql PASS hết → mới gộp PR. App vẫn mở được khi chưa có 0021 (ô mới bị khoá, có dòng báo).
 - Brotex trong database luôn là loại hình Nội địa; chọn loại khác thì app cảnh báo.
+- Góp ý 23/12 đã làm: bấm tên khách / Thu lại để đóng mở; thanh tìm + tiêu đề cột đứng yên khi cuộn; logo công ty ở đầu thanh trái, chuông dưới Tổng quan.
 - Test màn hình mới: `node e2e/laptop-board.mjs`. Các e2e cũ (trừ responsive) đã hỏng từ trước trên main vì giao diện đổi, chưa sửa.
 
 ## BÀN GIAO 22/12/2026 20:00 – đọc mục này trước

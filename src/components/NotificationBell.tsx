@@ -11,14 +11,14 @@ import { errorText } from '../lib/supabase'
 import { fmtDateTime } from '../lib/time'
 
 /** Bell with the number of UNREAD notifications (separate from the overdue count shown on "Thêm") */
-export function BellButton({ className = '' }: { className?: string }) {
+export function BellButton({ className = '', text }: { className?: string; text?: string }) {
   const { unread } = useNotifications()
   const [open, setOpen] = useState(false)
   const label = unread ? `Thông báo, ${unread} chưa đọc` : 'Thông báo'
   return (
     <>
       <button type="button" className={`bell ${className}`} onClick={() => setOpen(true)} aria-label={label} title={label}>
-        <Icon name="bell" size={20} />
+        <Icon name="bell" size={text ? 18 : 20} />{text && <span className="bell-text">{text}</span>}
         {unread > 0 && <span className="bell-count" data-testid="bell-count">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {/* Portal: the bell sits inside the sticky top bar / sidebar, whose styles and stacking must not apply to the panel */}

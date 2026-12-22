@@ -25,7 +25,7 @@ export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, canc
   const [back, setBack] = useState<ContStage | null>(null)
   const [askCancel, setAskCancel] = useState(false)
   const imp = type === 'Import', brx = ctx.brotex, off = readOnly || cancelled || busy
-  const co = v.need_co ?? (brx || (saved && !ctx.has21 && type !== 'Domestic'))
+  const co = v.need_co ?? (brx || (saved && !ctx.has21 && type === 'Export'))
   const list = boardStages(type, { insp: v.inspection, co }, stage)
   const at = list.indexOf(stage)
   const cont = type !== 'Domestic' || brx || isContType(v.vehicle_type) || !!v.container_no

@@ -127,12 +127,15 @@ export default function BookingBoard() {
 
   // Mở booking ở ngoài màn hình (link từ Lịch, nhắc việc; booking phía trên vừa thu lại): cuộn tới
   const box = useRef<HTMLDivElement>(null)
+  const stk = useRef<HTMLDivElement>(null)
   const listed = !!openId && (isNew || rows.some((r) => r.id === openId))
   useEffect(() => {
     if (!openId) return
     const el = box.current?.querySelector('.op')
-    const top = el?.getBoundingClientRect().top ?? 0
-    if (el && (top < 56 || top > window.innerHeight * 0.6)) el.scrollIntoView({ block: 'start' })
+    if (!(el instanceof HTMLElement)) return
+    const top = el.getBoundingClientRect().top, bar = stk.current?.offsetHeight ?? 0
+    el.style.scrollMarginTop = `${bar}px`
+    if (top < bar || top > window.innerHeight * 0.6) el.scrollIntoView({ block: 'start' })
   }, [openId, listed])
 
   const open = openId && master && <OpenBooking key={openId} id={isNew ? null : openId} master={master} drivers={drivers} has21={has21} startEdit={loc.pathname.endsWith('/edit')}
@@ -163,6 +166,9 @@ export default function BookingBoard() {
   return (
     <div className="bb" ref={box}>
       <h1 className="an">Tổng quan</h1>
+      {!has21 && <p className="canh" role="status">Database chưa chạy migration 0021: Xin CO, Kiểm dịch, mốc ngày riêng từng xe, loại hình Khác và 3 loại phí mới đang khoá. Phần còn lại dùng bình thường.</p>}
+      {/* Thanh tìm kiếm + hàng tiêu đề cột luôn đứng yên khi cuộn (Dang 23/12) */}
+      <div className="stk" ref={stk}>
       <div className="top">
         <div className="sr" role="search">
           <select aria-label="Tìm theo" value={kind} onChange={(e) => pickKind(e.target.value as Kind)}>
@@ -185,10 +191,10 @@ export default function BookingBoard() {
           <button type="button" className="b" onClick={() => { setNote(''); setGate('deliver') }} title="Tài xế / xe / cont giao hàng, làm giấy ra cổng"><Icon name="download" size={16} /> Excel Brotex giao hàng</button></>}
         {org.canEdit && <Link to={`/bookings/new${loc.search}`} className="b pri"><Icon name="plus" size={16} /> New Booking</Link>}
       </div>
-      {!has21 && <p className="canh" role="status">Database chưa chạy migration 0021: Xin CO, Kiểm dịch, mốc ngày riêng từng xe, loại hình Khác và 3 loại phí mới đang khoá. Phần còn lại dùng bình thường.</p>}
       {error && <ErrorBox>{error}</ErrorBox>}
+      <div className="g hd"><div>Mã booking</div><div>Khách · Tuyến</div><div>Số lượng</div><div className="c-sum">Tóm tắt từng xe</div><div>Tiến độ</div><div /></div>
+      </div>
       <div className="box">
-        <div className="g hd"><div>Mã booking</div><div>Khách · Tuyến</div><div>Số lượng</div><div className="c-sum">Tóm tắt từng xe</div><div>Tiến độ</div><div /></div>
         {view}
         {loading && !rows.length && <Loading />}
         {!loading && !rows.length && !error && <EmptyState title={filtered ? 'Không có booking khớp bộ lọc' : 'Chưa có booking nào'}>{filtered ? 'Thử bỏ bớt bộ lọc.' : 'Bấm “New Booking” để bắt đầu.'}</EmptyState>}

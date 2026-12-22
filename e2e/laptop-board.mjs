@@ -165,6 +165,36 @@ try {
   await op.waitFor({ state: 'detached' })
   ok('Thu lại khi chưa lưu: hỏi trước')
 
+  // ---- 6b. Tên khách: bấm mở, bấm lần nữa thu; tiêu đề cột đứng yên khi cuộn
+  await page.getByRole('link', { name: /KHÁCH NHẬP A/ }).click()
+  await op.waitFor()
+  const hdTop = () => page.locator('.hd').evaluate((e) => e.getBoundingClientRect().top)
+  await page.evaluate(() => window.scrollTo(0, 160)); await page.waitForTimeout(100)
+  const t1 = await hdTop()
+  await page.evaluate(() => window.scrollTo(0, 110)); await page.waitForTimeout(100)
+  must(await page.evaluate(() => window.scrollY) > 100 && t1 === await hdTop() && t1 > 40 && t1 < 80, `tiêu đề cột phải đứng yên: ${t1}`)
+  await shot('cuon')
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await op.getByRole('button', { name: /KHÁCH NHẬP A/ }).click()
+  await op.waitFor({ state: 'detached' })
+  const side = page.locator('.sidebar')
+  const [lg, bl, hm] = [await side.locator('.brand-mark img').boundingBox(), await side.locator('.bell').boundingBox(), await side.locator('nav a').first().boundingBox()]
+  must(lg && lg.y < hm.y && bl.y > hm.y, 'logo ở đầu, chuông dưới Tổng quan')
+  await side.locator('.bell').click(); await page.getByRole('dialog').getByRole('heading', { name: 'Thông báo' }).waitFor(); await page.getByRole('dialog').getByRole('button', { name: 'Đóng' }).first().click()
+  const fits = async (w) => {
+    await page.setViewportSize({ width: w, height: 900 }); await page.waitForTimeout(120)
+    must(await page.evaluate(() => document.querySelector('.row .chev').getBoundingClientRect().right <= document.querySelector('.box').getBoundingClientRect().right), `cột tràn khỏi bảng ở ${w}px`)
+  }
+  for (const w of [1920, 1536, 1440, 1366, 1335, 1280, 1070, 900]) await fits(w)
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.getByRole('button', { name: 'Mở rộng menu' }).click()
+  for (const w of [1920, 1536, 1500, 1366, 1250, 1120, 1440]) await fits(w)
+  const [tb, nw] = [await page.locator('.sr').boundingBox(), await page.getByRole('link', { name: 'New Booking' }).boundingBox()]
+  must(tb.y === nw.y, 'thanh trên phải một dòng khi mở rộng menu')
+  await shot('menu-rong')
+  await page.getByRole('button', { name: 'Thu gọn menu' }).click()
+  ok('Tên khách bấm mở / thu; tiêu đề cột đứng yên; logo ở đầu, chuông mở được')
+
   // ---- 7. Chi phí
   await page.getByTestId('bk-row').first().click()
   await op.waitFor()

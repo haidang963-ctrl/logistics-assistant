@@ -38,7 +38,7 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
       {editing ? (
         <div className="l one"><T name="Tên khách hàng" className="big" width={300} placeholder="Tên khách hàng *" value={h.customer_name} list={names(ctx.master.customer)} onChange={(v) => set({ customer_name: v })} />
           <AreaPicker value={h.packing_area} onChange={(v) => set({ packing_area: v })} /></div>
-      ) : <div className="nm">{h.customer_name}{h.packing_area ? ` - ${h.packing_area}` : ''}</div>}
+      ) : <button type="button" className="nm" aria-expanded="true" title="Bấm để thu lại" onClick={onClose}>{h.customer_name}{h.packing_area ? ` - ${h.packing_area}` : ''}</button>}
       <div className="l">{code ? <><span className="code">{code}</span><Status3 status={status ?? ''} /></> : <span className="auto">Số booking: máy tự đặt khi lưu</span>}</div>
       {editing ? (
         <div className="l">
