@@ -279,6 +279,7 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
         </div>
 
         {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
+        {prog.error && rows.length > 0 && <div className="pg-err muted small" role="status">Không tải được tiến độ xe/cont: {prog.error}</div>}
         {loading && !rows.length && <div style={{ padding: '0 16px' }}><Loading /></div>}
         {!loading && !rows.length && !error && (
           <EmptyState title={hasFilter ? 'Không có booking khớp bộ lọc' : 'Chưa có booking nào'}>
@@ -300,7 +301,7 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
                   {gi > 0 && <tr className="bk-gap" aria-hidden="true"><td colSpan={6} /></tr>}
                   <tr className={`bk-sep bk-sep-${g.key}`}><td colSpan={6}>{g.label} · {g.rows.length} booking</td></tr>
                   {g.rows.map((b) => (<Fragment key={b.id}>
-                    <tr className={`clickable bk-g-${g.key}`} onClick={() => nav(`/bookings/${b.id}`)}>
+                    <tr className={`clickable bk-g-${g.key}`} onClick={() => nav(`/bookings/${b.id}${location.search}`)}>
                       <td className="cell-2"><span className="id bk-code">{b.booking_code}</span>
                         <span className="sub"><Status3 status={b.status} /></span></td>
                       <td className="cell-2 bk-cust"><Link to={`/bookings/${b.id}`} className="bk-cust-name" onClick={(e) => e.stopPropagation()}>
@@ -312,8 +313,8 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
                       <td className="pg-sumcell">{prog.get(b.id)?.length ? <ContLines list={prog.get(b.id)} /> : <span className="muted">—</span>}
                         {hasBrx && anchorCell(anchors.get(b.id)) && <span className="sub" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</span>}</td>
                       <td><ProgressCell list={prog.get(b.id)} /></td>
-                      <td className="tight"><button type="button" className="btn btn-sm" aria-expanded={open.has(b.id)} data-testid="pg-toggle"
-                        onClick={(e) => { e.stopPropagation(); toggle(b.id) }}>{open.has(b.id) ? 'Ẩn' : 'Chi tiết'}</button></td>
+                      <td className="tight"><Link to={`/bookings/${b.id}${location.search}`} className="btn btn-sm" data-testid="pg-toggle"
+                        onClick={(e) => e.stopPropagation()}>Chi tiết</Link></td>
                     </tr>
                     {open.has(b.id) && (
                       <tr className="pg-row"><td colSpan={6}>
@@ -355,6 +356,8 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
       {split && (
         <div className="bk-split only-desktop" style={{ gridTemplateColumns: `${leftW}px 10px minmax(0, 1fr)` }}>
           <div className="bk-split-left">
+            <Link to={`/bookings${location.search}`} className="bk-back-full" title="Đóng chi tiết, về bảng booking đầy đủ">
+              <Icon name="back" size={14} /> Về bảng đầy đủ</Link>
             {miniList}
             {more && <div style={{ padding: 10 }}><button className="btn btn-block btn-sm" onClick={loadMore} disabled={loading}>Tải thêm</button></div>}
           </div>

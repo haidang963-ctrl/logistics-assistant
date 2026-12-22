@@ -83,20 +83,7 @@ function WideTile({ icon, title, sub, count, to, tone }: { icon: IconName; title
     <Link to={to} className={`ov-tile g-${tone}`} data-testid={`tile-${icon}`}>
       <span className="ov-tile-icon"><Icon name={icon} size={22} /></span>
       <span className="ov-tile-text"><b>{title}</b><span>{sub}</span></span>
-      {count !== undefined && count > 0 && <span className="ov-count" aria-label={`${count}`}>{count}</span>}
-    </Link>
-  )
-}
-
-/** Điện thoại: ô kiểu icon app iPhone (Dang 21/12): icon vuông bo góc có nền màu, chữ ngắn bên dưới, số đỏ ở góc */
-function Tile({ icon, title, sub, count, to, tone }: { icon: IconName; title: string; sub: string; count?: number; to: string; tone: string }) {
-  return (
-    <Link to={to} className="ov-app" data-testid={`app-${icon}`} title={sub}>
-      <span className={`ov-app-icon g-${tone}`}>
-        <Icon name={icon} size={26} />
-        {count !== undefined && count > 0 && <span className="ov-badge" aria-label={`${count}`}>{count > 99 ? '99+' : count}</span>}
-      </span>
-      <span className="ov-app-label">{title}</span>
+      {count !== undefined && count > 0 ? <span className="ov-count" aria-label={`${count}`}>{count}</span> : <span className="ov-go" aria-hidden="true">›</span>}
     </Link>
   )
 }
@@ -172,18 +159,19 @@ export default function Dashboard() {
             <WideTile icon="cash" tone="pink" title="Phí cảng & cược"
               sub={data.portDebt ? `Khách còn nợ ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược cont'} count={data.portDebt?.owedCount} to="/phi-cang" />
           </div>
-          <div className="ov-apps only-mobile">
+          {/* Điện thoại: cùng kiểu ô nền trắng, 2 ô một hàng (Dang 22/12, mock tong-quan-o-trang.html) */}
+          <div className="ov-tiles ov-tiles-m only-mobile">
             {org.canEdit
-              ? <Tile icon="plus" tone="blue" title="New Booking" sub="Tạo booking mới (số: tạo hôm nay)" count={data.createdToday} to="/bookings/new" />
-              : <Tile icon="plus" tone="blue" title="Mới hôm nay" sub="Booking tạo hôm nay" count={data.createdToday} to="/bookings" />}
-            <Tile icon="list" tone="indigo" title="Current" sub="Booking chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
-            <Tile icon="calendar" tone="cyan" title="Lịch" sub="Lịch làm hàng" to="/calendar" />
-            <Tile icon="tag" tone="amber" title="Báo giá" sub="Báo giá đã gửi khách, chờ trả lời" count={data.quotesSent} to="/quotations?phan=khach" />
-            <Tile icon="shield" tone="teal" title="Kiểm Dịch YT" sub="Lô kiểm dịch đang làm tháng này" count={data.kdOpen} to="/kiem-dich" />
-            <Tile icon="cash" tone="pink" title="Phí cảng" sub="Khoản mình chi chưa thu lại khách" count={data.portDebt?.owedCount} to="/phi-cang" />
-            <Tile icon="chart" tone="green" title="Báo cáo" sub="Báo cáo" to="/reports" />
-            <Tile icon="db" tone="slate" title="Dữ liệu" sub="Dữ liệu & Sao lưu" to="/data" />
-            {org.isAdmin && <Tile icon="shield" tone="navy" title="Quản trị" sub="Thành viên, nhật ký" to="/admin" />}
+              ? <WideTile icon="plus" tone="blue" title="New Booking" sub="Tạo hôm nay" count={data.createdToday} to="/bookings/new" />
+              : <WideTile icon="plus" tone="blue" title="Mới hôm nay" sub="Booking tạo hôm nay" count={data.createdToday} to="/bookings" />}
+            <WideTile icon="list" tone="indigo" title="Current" sub="Chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
+            <WideTile icon="calendar" tone="cyan" title="Lịch" sub="Lịch làm hàng" to="/calendar" />
+            <WideTile icon="tag" tone="amber" title="Báo giá" sub="Chờ khách trả lời" count={data.quotesSent} to="/quotations?phan=khach" />
+            <WideTile icon="shield" tone="teal" title="Kiểm Dịch YT" sub="Lô đang làm" count={data.kdOpen} to="/kiem-dich" />
+            <WideTile icon="cash" tone="pink" title="Phí cảng" sub={data.portDebt ? `Nợ ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược'} count={data.portDebt?.owedCount} to="/phi-cang" />
+            <WideTile icon="chart" tone="green" title="Báo cáo" sub="Báo cáo" to="/reports" />
+            <WideTile icon="db" tone="slate" title="Dữ liệu" sub="Dữ liệu & Sao lưu" to="/data" />
+            {org.isAdmin && <WideTile icon="shield" tone="navy" title="Quản trị" sub="Thành viên, nhật ký" to="/admin" />}
           </div>
 
           <div className="ov-grid">

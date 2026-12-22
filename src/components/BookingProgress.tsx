@@ -8,7 +8,7 @@ import { unitTimeline, type Timeline, type TlCont, type TlTrip, type TlUnit } fr
 import { supabase } from '../lib/supabase'
 import { fmtDate, vnToday } from '../lib/time'
 
-export type ProgressMap = Map<string, Timeline[]>
+export type ProgressMap = Map<string, Timeline[]> & { error?: string }
 /** Sent after a dispatch saved from a step sheet: lists reload their progress */
 const RELOAD = 'la-progress-reload'
 
@@ -21,9 +21,18 @@ export async function loadProgress(orgId: string, bookings: ProgBooking[]): Prom
   if (!bookingIds.length) return map
   const units: (TlUnit & { booking_id: string })[] = []
   for (let i = 0; i < bookingIds.length; i += 100) {
-    const { data, error } = await supabase.from('booking_units')
+    const ids = bookingIds.slice(i, i + 100)
+    let { data, error }: { data: unknown[] | null; error: { message: string } | null } = await supabase.from('booking_units')
       .select('id, booking_id, version, seq, status, truck_plate, driver_name, driver_phone, container_no, pickup_at, delivery_at, inspection, cont_stage, packed_at, delivered_at')
-      .eq('org_id', orgId).in('booking_id', bookingIds.slice(i, i + 100)).order('seq').limit(5000)
+      .eq('org_id', orgId).in('booking_id', ids).order('seq').limit(5000)
+    if (error) {
+      // Dang 22/12: cột Tóm tắt / Tiến độ hiện "—" cho mọi booking. Ghi lỗi ra console và thử lại với các cột cơ bản,
+      // để danh sách vẫn có tiến độ thay vì trống cả bảng.
+      console.error('Tải tiến độ xe/cont lỗi, thử lại với cột cơ bản:', error)
+      ;({ data, error } = await supabase.from('booking_units')
+        .select('id, booking_id, version, seq, status, truck_plate, driver_name, driver_phone, container_no, pickup_at, delivery_at')
+        .eq('org_id', orgId).in('booking_id', ids).order('seq').limit(5000))
+    }
     if (error) throw error
     units.push(...((data ?? []) as unknown as (TlUnit & { booking_id: string })[]))
   }
@@ -63,7 +72,14 @@ export function useProgress(orgId: string, bookings: ProgBooking[]): ProgressMap
   useEffect(() => {
     let live = true
     const list = key ? key.split(',').map((k) => { const [id, n, t, ty] = k.split('|'); return { id, unit_count: Number(n), transport_at: t || null, transport_type: ty || null } }) : []
-    loadProgress(orgId, list).then((m) => { if (live) setMap(m) }).catch(() => { if (live) setMap(new Map()) })
+    loadProgress(orgId, list).then((m) => { if (live) setMap(m) }).catch((e) => {
+      console.error('Tải tiến độ lỗi:', e)
+      if (!live) return
+      // Vẫn hiện "Xe n/n" theo số xe của booking, kèm lý do lỗi để biết đường sửa
+      const m: ProgressMap = new Map()
+      m.error = (e as { message?: string })?.message ?? String(e)
+      setMap(m)
+    })
     return () => { live = false }
   }, [orgId, key, tick])
   return map
