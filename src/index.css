@@ -1307,3 +1307,9 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .pf-form input:not([type="checkbox"]), .pf-form select { font: inherit; font-size: 16px; height: 44px; border: 1px solid var(--line-strong); border-radius: 8px;
   padding: 0 10px; background: var(--surface); color: var(--text); width: 100%; }
 @media (max-width: 760px) { .pf-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .pf-tiles strong { font-size: 18px; } }
+
+/* Dang 22/12: laptop luôn mở sẵn từng xe/cont trong chi tiết booking, phần đầu thẻ không bấm được */
+@media (min-width: 761px) {
+  .bd-unit.open { box-shadow: none; }
+  .bd-unit .bd-unit-head { cursor: default; }
+}
