@@ -1335,22 +1335,13 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 
   /* Booking chia đôi */
   .bk-split { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .bk-split.only-desktop { display: grid; }
   .bk-split-left { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; border-radius: var(--radius);
     background: var(--surface); border: 1px solid var(--line); }
   .bk-split-right { min-width: 0; }
   .bk-split-right .bd-back { display: none; }
-  .bk-split-list .page-header { padding: 12px 12px 4px; margin: 0; flex-direction: column; align-items: stretch; gap: 8px; }
-  .bk-split-list .page-header h1 { font-size: 20px; }
-  .bk-split-list .page-header .page-actions-inline { display: flex !important; flex-wrap: wrap; gap: 6px; }
-  .bk-split-list .page-header .page-actions-inline .btn { height: 32px; padding: 0 10px; font-size: 13px; }
-  .bk-split-list .page-subtitle { display: none; }
-  .bk-split-list .bk-card { border: 0; box-shadow: none; border-radius: 0; }
-  .bk-split-list .toolbar { flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
-  .bk-split-list .toolbar .search { flex: 1 1 100%; }
-  .bk-split-list .toolbar select { flex: 1 1 calc(50% - 6px); min-width: 0; }
-  .bk-split-list .toolbar .range { flex: 1 1 100%; display: flex; gap: 4px; align-items: center; }
-  .bk-split-list .toolbar .range .dt-input { flex: 1; width: auto; }
-  .bk-split-list .toolbar .count { flex: 1 1 100%; }
+  /* Tiêu đề + bộ lọc giữ nguyên như trước; trong chế độ chia đôi ẩn bảng rộng, thẻ bộ lọc không có đáy */
+  .bk-split-list > .bk-card { margin-bottom: 14px; }
   .bk-mini { list-style: none; margin: 0; padding: 0; }
   .bk-mini-head { background: #f3f4f6; color: var(--text-2); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; padding: 6px 12px; }
   .bk-mini-head.bk-sep-done, .bk-mini-head.bk-sep-cancel { margin-top: 12px; }

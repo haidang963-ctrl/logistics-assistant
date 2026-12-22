@@ -11,12 +11,7 @@ export default function Bookings() {
   const { id } = useParams()
   const wide = useWide()
   if (!wide) return id ? <BookingDetail /> : <BookingList />
-  return (
-    <div className="bk-split">
-      <div className="bk-split-left"><BookingList split={{ selectedId: id ?? null }} /></div>
-      <div className="bk-split-right">
-        {id ? <BookingDetail key={id} /> : <EmptyState icon="list" title="Chọn một booking bên trái để xem chi tiết" />}
-      </div>
-    </div>
-  )
+  // Khối tiêu đề + bộ lọc giữ nguyên toàn chiều ngang (Dang 22/12); bên dưới mới chia đôi danh sách / chi tiết
+  return <BookingList split={{ selectedId: id ?? null,
+    detail: id ? <BookingDetail key={id} /> : <EmptyState icon="list" title="Chọn một booking bên trái để xem chi tiết" /> }} />
 }

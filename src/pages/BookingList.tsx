@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { DateInput } from '../components/DateTimeInputs'
@@ -20,7 +20,7 @@ import { loadFeeSums } from '../lib/portFees'
 import { fmtMoney } from '../lib/rates'
 
 /** split: laptop chia đôi (Dang 22/12) — danh sách gọn bên trái, chi tiết booking đang chọn bên phải */
-export default function BookingList({ split }: { split?: { selectedId: string | null } } = {}) {
+export default function BookingList({ split }: { split?: { selectedId: string | null; detail: ReactNode } } = {}) {
   const org = useOrg()
   const nav = useNavigate()
   const location = useLocation()
@@ -150,6 +150,25 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
   const [gate, setGate] = useState<'pack' | 'deliver' | 'ask' | null>(null)
   function exportGate(purpose: 'pack' | 'deliver' | 'ask') { setXlsNote(''); setError(''); setGate(purpose) }
 
+  // Laptop chia đôi: danh sách gọn (đặt dưới khối tiêu đề + bộ lọc, bên trái), chi tiết bên phải
+  const miniList = split && rows.length > 0 ? (
+              <ul className="bk-mini only-desktop" data-testid="bk-mini">
+                {groupBookings(rows).map((g) => [
+                  <li key={`h-${g.key}`} className={`bk-mini-head bk-sep-${g.key}`}>{g.label} · {g.rows.length}</li>,
+                  ...g.rows.map((b) => (
+                    <li key={b.id} className={`bk-mini-row bk-g-${g.key}${split.selectedId === b.id ? ' sel' : ''}`}>
+                      <Link to={`/bookings/${b.id}${location.search}`} aria-current={split.selectedId === b.id ? 'true' : undefined}>
+                        <span className="bk-mini-l1"><b className="bk-code">{b.booking_code}</b><Status3 status={b.status} /></span>
+                        <span className="bk-mini-l2"><span className="bk-mini-cust">{b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</span>
+                          <span className="muted">{vehicleMix(b, b.booking_units ?? [])}</span></span>
+                        <ProgressCell list={prog.get(b.id)} />
+                      </Link>
+                    </li>
+                  )),
+                ])}
+              </ul>
+  ) : null
+
   return (
     <section className={`bk-page${split ? ' bk-split-list' : ''}`}>
       {gate && <BrotexGatePicker orgId={org.orgId} filter={filter} purpose={gate === 'ask' ? undefined : gate} onClose={() => setGate(null)}
@@ -247,23 +266,6 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
 
         {rows.length > 0 && (
           <>
-            {split && (
-              <ul className="bk-mini only-desktop" data-testid="bk-mini">
-                {groupBookings(rows).map((g) => [
-                  <li key={`h-${g.key}`} className={`bk-mini-head bk-sep-${g.key}`}>{g.label} · {g.rows.length}</li>,
-                  ...g.rows.map((b) => (
-                    <li key={b.id} className={`bk-mini-row bk-g-${g.key}${split.selectedId === b.id ? ' sel' : ''}`}>
-                      <Link to={`/bookings/${b.id}${location.search}`} aria-current={split.selectedId === b.id ? 'true' : undefined}>
-                        <span className="bk-mini-l1"><b className="bk-code">{b.booking_code}</b><Status3 status={b.status} /></span>
-                        <span className="bk-mini-l2"><span className="bk-mini-cust">{b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</span>
-                          <span className="muted">{vehicleMix(b, b.booking_units ?? [])}</span></span>
-                        <ProgressCell list={prog.get(b.id)} />
-                      </Link>
-                    </li>
-                  )),
-                ])}
-              </ul>
-            )}
             {!split && <div className="table-scroll only-desktop">
               <table className="table">
                 <thead>
@@ -328,6 +330,15 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
           </>
         )}
       </div>
+      {split && (
+        <div className="bk-split only-desktop">
+          <div className="bk-split-left">
+            {miniList}
+            {more && <div style={{ padding: 10 }}><button className="btn btn-block btn-sm" onClick={loadMore} disabled={loading}>Tải thêm</button></div>}
+          </div>
+          <div className="bk-split-right">{split.detail}</div>
+        </div>
+      )}
       {sheet && (
         <Dialog title="Lọc booking" onClose={() => setSheet(false)}
           footer={<><button type="button" className="btn" disabled={!hasFilter} onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Xoá lọc</button>
