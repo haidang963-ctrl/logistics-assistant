@@ -1,18 +1,23 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
-## LAPTOP MỚI 22/12/2026 (đêm) – nhánh `claude/laughing-pascal-nv8fsg`, có PR vào main, CHƯA gộp
+## BÀN GIAO 23/12/2026 00:45 – LAPTOP MỚI ĐÃ LÊN PRODUCTION (đọc mục này trước)
+
+**Production DB ở 0021** (0021_check PASS đủ, Dang báo 23/12). PR #19 đã gộp, web đã cập nhật. Bản sao lưu trước 0021: C:\Users\LENOVO\la_prod_truoc_0021.dump.
+Bản xem trước của mỗi nhánh cũng dùng database Production thật: thử thì ghi "[TEST]".
+**Còn mở:** PR #18 (chữ nhỏ ô Tổng quan iPhone), chờ Dang kiểm.
+
 
 - Dang đã duyệt toàn bộ mẫu docs/mock/laptop-moi. Chỉ laptop (từ 761px); điện thoại giữ nguyên.
 - Laptop: Tổng quan = bảng booking (src/pages/BookingBoard.tsx), bấm dòng thì hồ sơ sổ ra tại chỗ (src/components/board/, CSS board.css, luật ở src/lib/board.ts + boardSave.ts). New Booking / Sửa booking cùng khuôn. Bỏ src/pages/Bookings.tsx.
 - **Migration 0021** (hạn lệnh / trả rỗng / cắt máng, Xin CO, Kiểm dịch theo từng xe; loại hình Khác; 3 loại phí mới). Mốc chung của booking = sớm nhất của các xe; xe trễ hơn có nhắc việc riêng. Production vẫn ở 0020.
-- **Thứ tự lên Production:** pg_dump → chạy 20261222000021_laptop_booking_board.sql → acceptance/0021_check.sql PASS hết → mới gộp PR. App vẫn mở được khi chưa có 0021 (ô mới bị khoá, có dòng báo).
+- Đã làm theo thứ tự: pg_dump → chạy 20261222000021_laptop_booking_board.sql → acceptance/0021_check.sql PASS hết → mới gộp PR. App vẫn mở được khi chưa có 0021 (ô mới bị khoá, có dòng báo).
 - Brotex trong database luôn là loại hình Nội địa; chọn loại khác thì app cảnh báo.
 - Góp ý 23/12 đã làm: bấm tên khách / Thu lại để đóng mở; thanh tìm + tiêu đề cột đứng yên khi cuộn; logo công ty ở đầu thanh trái, chuông dưới Tổng quan.
 - Test màn hình mới: `node e2e/laptop-board.mjs`. Các e2e cũ (trừ responsive) đã hỏng từ trước trên main vì giao diện đổi, chưa sửa.
 
-## BÀN GIAO 22/12/2026 20:00 – đọc mục này trước
+## BÀN GIAO 22/12/2026 20:00
 
-**Production DB ở 0020.** Đã gộp PR #13–#17 (Kiểm Dịch YT, Phí cảng & cược, booking chia đôi, đồng bộ ngày/tài xế/trạng thái, giờ thực tế thay giờ kế hoạch khi có). ra_soat_dong_bo.sql PASS trên Production.
+**Production DB lúc đó ở 0020.** Đã gộp PR #13–#17 (Kiểm Dịch YT, Phí cảng & cược, booking chia đôi, đồng bộ ngày/tài xế/trạng thái, giờ thực tế thay giờ kế hoạch khi có). ra_soat_dong_bo.sql PASS trên Production.
 
 **Đang mở:** PR #18 nhánh `iphone-dong-bo` (chữ nhỏ ô Tổng quan), chưa gộp, chờ Dang kiểm trên iPhone.
 
