@@ -103,3 +103,16 @@ export function useMobileKeyboard() {
 export function isPhoneWidth(): boolean {
   return typeof window !== 'undefined' && window.matchMedia('(max-width: 760px)').matches
 }
+
+/** Dang 22/12: màn hình rộng (laptop, > 760px), theo dõi khi đổi cỡ cửa sổ */
+export function useWide(): boolean {
+  const q = '(min-width: 761px)'
+  const [wide, setWide] = useState(() => typeof window !== 'undefined' && window.matchMedia(q).matches)
+  useEffect(() => {
+    const m = window.matchMedia(q)
+    const on = () => setWide(m.matches)
+    m.addEventListener('change', on)
+    return () => m.removeEventListener('change', on)
+  }, [])
+  return wide
+}

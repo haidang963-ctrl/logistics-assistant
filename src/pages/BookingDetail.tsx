@@ -26,6 +26,7 @@ import type { ContStage } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
 import { loadDrivers, type Driver } from '../lib/drivers'
 import NoteLine from '../components/NoteLine'
+import { useWide } from '../lib/hooks'
 import BookingPortFees from '../components/BookingPortFees'
 
 // Link columns are derived from names; showing them in history would only add noise.
@@ -75,6 +76,8 @@ export default function BookingDetail() {
   // Bản gọn (trang tổng duyệt mục 10–12, Dang duyệt 20/12): 4 tab, mỗi xe 2 dòng, bấm để mở
   const [tab, setTab] = useState<'units' | 'reminders' | 'fees' | 'history' | 'other'>('units')
   const [openUnit, setOpenUnit] = useState<string | null>(null)
+  // Dang 22/12: laptop luôn mở sẵn mọi xe/cont (giai đoạn, ngày, tài xế, Điều xe); iPhone vẫn thu gọn, bấm mới mở
+  const wide = useWide()
 
   const load = useCallback(async () => {
     setError('')
@@ -230,14 +233,14 @@ export default function BookingDetail() {
               const c = brxByUnit.get(u.id)
               const t = u.status === 'Cancelled' ? null
                 : unitTimeline(u as unknown as TlUnit, c as unknown as TlCont | undefined, brx.trips.filter((x) => x.state === 'active') as unknown as TlTrip[], undefined, { importing: imp, insp: anyInsp })
-              const open = openUnit === u.id
+              const open = wide ? !!t : openUnit === u.id
               const drv = t?.pack?.driver_name ?? u.driver_name
               const phone = t?.pack?.driver_phone ?? u.driver_phone
               const plate = t?.pack?.truck_plate ?? u.truck_plate
               return (
               <div key={u.id} className={`unit-card bd-unit ${open ? 'open' : ''}`} data-testid={c ? 'brx-card' : undefined}>
                 <button type="button" className="bd-unit-head" aria-expanded={t ? open : undefined} disabled={!t}
-                  title={t ? `Bấm để đổi giai đoạn ${c ? 'cont' : 'xe'}` : undefined} onClick={() => t && setOpenUnit(open ? null : u.id)}>
+                  title={t && !wide ? `Bấm để đổi giai đoạn ${c ? 'cont' : 'xe'}` : undefined} onClick={() => t && !wide && setOpenUnit(open ? null : u.id)}>
                   <span className="bd-l1"><span><b>{c ? 'Cont' : 'Xe'} {u.seq}/{units.length}</b> · <span className="muted">{u.container_no || (c ? 'chưa có số' : u.vehicle_type || 'xe')}</span></span>
                     <b className={t ? `pg-${t.tone}` : 'muted'}>{t ? (t.tone === 'late' ? t.label : t.text) : 'Huỷ'}</b></span>
                   <span className="bd-l2">{drv ? <span>{drv}{plate && ` · ${plate}`}</span> : <span className="muted">Chưa có tài xế</span>}</span>
