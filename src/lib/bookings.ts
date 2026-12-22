@@ -35,10 +35,23 @@ function escapeLike(s: string) {
 }
 
 /** List row: the booking plus the status of each of its units (for the unit progress summary) */
-export type BookingListRow = Booking & { booking_units: { status: BookingStatus; delivery_at?: string | null; vehicle_type?: string | null }[] }
+export type BookingListRow = Booking & { booking_units: { status: BookingStatus; pickup_at?: string | null; delivery_at?: string | null; vehicle_type?: string | null }[] }
+
+type DatedUnit = { status: BookingStatus | string; pickup_at?: string | null; delivery_at?: string | null }
+const earliest = (units: DatedUnit[], k: 'pickup_at' | 'delivery_at') =>
+  units.filter((u) => u.status !== 'Cancelled' && u[k]).map((u) => u[k] as string).sort()[0] ?? null
+/** Ngày đóng (Pickup) của booking = ngày đóng sớm nhất của các xe chưa huỷ; xe chưa có ngày thì lấy ngày của booking.
+ *  Cùng quy tắc với database (migration 0019), nên trước và sau khi chạy 0019 đều hiện giống nhau. */
+export function bookingPackAt(b: Pick<Booking, 'transport_at'>, units: DatedUnit[]): string | null {
+  return earliest(units, 'pickup_at') ?? b.transport_at ?? null
+}
+/** Ngày giao chung của booking = ngày giao sớm nhất của các xe chưa huỷ */
+export function bookingDeliverAt(units: DatedUnit[]): string | null {
+  return earliest(units, 'delivery_at')
+}
 
 export async function listBookings(orgId: string, f: BookingFilter, page = 0): Promise<{ rows: BookingListRow[]; more: boolean }> {
-  let q = supabase.from('bookings').select('*, booking_units(status, delivery_at, vehicle_type)').eq('org_id', orgId)
+  let q = supabase.from('bookings').select('*, booking_units(status, pickup_at, delivery_at, vehicle_type)').eq('org_id', orgId)
 
   const s = f.search ? escapeLike(f.search) : ''
   if (s) {

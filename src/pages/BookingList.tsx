@@ -4,7 +4,7 @@ import Icon from '../components/Icon'
 import { DateInput } from '../components/DateTimeInputs'
 import { EmptyState, ErrorBox, Loading, PageHeader, Dialog } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { groupBookings, listBookings, route, vehicleMix, type BookingFilter, type BookingListRow } from '../lib/bookings'
+import { bookingDeliverAt, bookingPackAt, groupBookings, listBookings, route, vehicleMix, type BookingFilter, type BookingListRow } from '../lib/bookings'
 import { progressText, unitProgress } from '../lib/status'
 import type { TransportType } from '../lib/database.types'
 import { STATUSES, STATUS_LABEL, TRANSPORT_LABEL, TRANSPORT_TYPES } from '../lib/labels'
@@ -180,7 +180,7 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
                         <span className="bk-mini-l1"><b className="bk-code">{b.booking_code}</b><Status3 status={b.status} /></span>
                         <span className="bk-mini-cust">{b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</span>
                         <span className="bk-mini-sub">{route(b) || '—'}</span>
-                        <span className="bk-mini-sub">{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}</span>
+                        <span className="bk-mini-sub">{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(bookingPackAt(b, b.booking_units ?? []))} · Giao {shortDT(bookingDeliverAt(b.booking_units ?? []))}</span>
                         <span className="bk-mini-qty">{vehicleMix(b, b.booking_units ?? [])}<UnitProgressLine b={b} />
                           {feeSums.get(b.id) ? <span className="pf-bsum">Phí cảng {fmtMoney(feeSums.get(b.id))}</span> : null}</span>
                         <ProgressCell list={prog.get(b.id)} />
@@ -307,7 +307,7 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
                       <td className="cell-2 bk-cust"><Link to={`/bookings/${b.id}`} className="bk-cust-name" onClick={(e) => e.stopPropagation()}>
                         {b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</Link>
                         <span className="sub">{route(b) || '—'}</span>
-                        <span className="sub">{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}</span></td>
+                        <span className="sub">{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(bookingPackAt(b, b.booking_units ?? []))} · Giao {shortDT(bookingDeliverAt(b.booking_units ?? []))}</span></td>
                       <td className="cell-2 tight">{vehicleMix(b, b.booking_units ?? [])}<UnitProgressLine b={b} />
                         {feeSums.get(b.id) ? <span className="sub pf-bsum">Phí cảng {fmtMoney(feeSums.get(b.id))}</span> : null}</td>
                       <td className="pg-sumcell">{prog.get(b.id)?.length ? <ContLines list={prog.get(b.id)} /> : <span className="muted">—</span>}
@@ -336,7 +336,7 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
                     <div className="li-line bk-code">{b.booking_code}</div>
                     <div className="li-line"><Icon name="pin" size={14} /><span>{route(b) || 'Chưa có tuyến'} · <b>{vehicleMix(b, b.booking_units ?? [])}</b></span></div>
                     <div className="li-line"><Icon name="clock" size={14} />
-                      <span>{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
+                      <span>{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(bookingPackAt(b, b.booking_units ?? []))} · Giao {shortDT(bookingDeliverAt(b.booking_units ?? []))}{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
                     <ContLines list={prog.get(b.id)} />
                     {feeSums.get(b.id) ? <div className="li-line small pf-bsum">Phí cảng {fmtMoney(feeSums.get(b.id))}</div> : null}
                     {anchorCell(anchors.get(b.id)) && <div className="li-line small" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</div>}
@@ -411,10 +411,6 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
 function shortDT(iso: string | null | undefined): string {
   const t = fmtDateTime(iso)
   return t ? `${t.slice(0, 5)} ${t.slice(11)}` : '—'
-}
-/** Ngày giao chung của booking = ngày giao sớm nhất của các xe chưa huỷ */
-function deliverAt(b: BookingListRow): string | null {
-  return b.booking_units.filter((u) => u.status !== 'Cancelled' && u.delivery_at).map((u) => u.delivery_at as string).sort()[0] ?? null
 }
 
 /** Largest anchor days among the booking's Brotex containers (computed by the database) */
