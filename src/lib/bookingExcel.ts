@@ -33,7 +33,7 @@ const DONE: BookingStatus[] = ['Delivered', 'Completed']
 
 export type UnitLite = Pick<BookingUnitRow, 'id' | 'booking_id' | 'seq' | 'vehicle_type' | 'container_no' | 'driver_name'
   | 'driver_phone' | 'truck_plate' | 'pickup_at' | 'delivery_at' | 'status' | 'notes'>
-  & { packing_area?: string | null; inspection?: boolean | null }
+  & { packing_area?: string | null; inspection?: boolean | null; packed_at?: string | null; delivered_at?: string | null }
 export type ContLite = Pick<BrotexContainer, 'unit_id' | 'anchor_days' | 'anchor_provisional' | 'packed_at' | 'delivered_at'>
 export type TripLite = Pick<UnitTrip, 'unit_id' | 'trip_no' | 'purpose' | 'state' | 'trip_at' | 'supplier_name'
   | 'driver_name' | 'driver_phone' | 'truck_plate'>
@@ -75,8 +75,8 @@ export function buildSummaryRows(bookings: BookingListRow[], units: UnitLite[], 
       const c = cont.get(u.id)
       if (!c) {
         out.push([...head, qty, b.supplier_name ?? '', u.driver_name ?? '', u.driver_phone ?? '', u.truck_plate ?? '',
-          u.container_no ?? '', u.packing_area || b.packing_area || '', PURPOSE_TEXT[b.transport_type] ?? '', fmtDateTime(u.pickup_at),
-          fmtDateTime(u.delivery_at), cancelled ? 'Huỷ chuyến' : DONE.includes(u.status) ? 'Đã giao' : 'Chưa giao',
+          u.container_no ?? '', u.packing_area || b.packing_area || '', PURPOSE_TEXT[b.transport_type] ?? '', fmtDateTime(u.packed_at ?? u.pickup_at),
+          fmtDateTime(u.delivered_at ?? u.delivery_at), cancelled ? 'Huỷ chuyến' : DONE.includes(u.status) ? 'Đã giao' : 'Chưa giao',
           '', insp, remark])
         continue
       }

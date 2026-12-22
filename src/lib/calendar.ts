@@ -140,6 +140,7 @@ export async function loadCalendarReminders(orgId: string, from: string, to: str
 
 type UnitJoin = {
   id: string; seq: number; status: BookingStatus; pickup_at: string | null; delivery_at: string | null
+  packed_at?: string | null; delivered_at?: string | null
   container_no: string | null; truck_plate: string | null
   bookings: { id: string; booking_code: string; customer_name: string; customer_id: string | null; status: BookingStatus; unit_count: number }
 }
@@ -150,11 +151,14 @@ type UnitJoin = {
  */
 export async function loadVehicleTimes(orgId: string, from: string, to: string): Promise<VehicleTime[]> {
   const start = vnDayStart(from), end = vnDayStart(addDays(to, 1))
-  const cols = 'id, seq, status, pickup_at, delivery_at, container_no, truck_plate, bookings!inner(id, booking_code, customer_name, customer_id, status, unit_count)'
+  const cols = 'id, seq, status, pickup_at, delivery_at, packed_at, delivered_at, container_no, truck_plate, bookings!inner(id, booking_code, customer_name, customer_id, status, unit_count)'
   const [p, d, b] = await Promise.all([
-    supabase.from('booking_units').select(cols).eq('org_id', orgId).gte('pickup_at', start).lt('pickup_at', end)
+    // Dang 22/12: giờ thực tế (đã đóng / đã giao) nếu có, chưa có thì giờ kế hoạch
+    supabase.from('booking_units').select(cols).eq('org_id', orgId)
+      .or(`and(packed_at.gte.${start},packed_at.lt.${end}),and(packed_at.is.null,pickup_at.gte.${start},pickup_at.lt.${end})`)
       .neq('bookings.status', 'Cancelled').limit(3000),
-    supabase.from('booking_units').select(cols).eq('org_id', orgId).gte('delivery_at', start).lt('delivery_at', end)
+    supabase.from('booking_units').select(cols).eq('org_id', orgId)
+      .or(`and(delivered_at.gte.${start},delivered_at.lt.${end}),and(delivered_at.is.null,delivery_at.gte.${start},delivery_at.lt.${end})`)
       .neq('bookings.status', 'Cancelled').limit(3000),
     supabase.from('bookings').select('id, booking_code, customer_name, customer_id, transport_at, booking_units(id)').eq('org_id', orgId)
       .gte('transport_at', start).lt('transport_at', end).neq('status', 'Cancelled').limit(3000),
@@ -167,8 +171,14 @@ export async function loadVehicleTimes(orgId: string, from: string, to: string):
     unitId: u.id, kind, at, bookingId: u.bookings.id, bookingCode: u.bookings.booking_code, customerName: u.bookings.customer_name,
     customerId: u.bookings.customer_id, seq: u.seq, unitTotal: u.bookings.unit_count, containerNo: u.container_no, truckPlate: u.truck_plate,
   })
-  for (const u of (p.data ?? []) as unknown as UnitJoin[]) if (u.status !== 'Cancelled' && u.pickup_at) out.push(unit(u, 'pickup', u.pickup_at))
-  for (const u of (d.data ?? []) as unknown as UnitJoin[]) if (u.status !== 'Cancelled' && u.delivery_at) out.push(unit(u, 'delivery', u.delivery_at))
+  for (const u of (p.data ?? []) as unknown as UnitJoin[]) {
+    const at = u.packed_at ?? u.pickup_at
+    if (u.status !== 'Cancelled' && at) out.push(unit(u, 'pickup', at))
+  }
+  for (const u of (d.data ?? []) as unknown as UnitJoin[]) {
+    const at = u.delivered_at ?? u.delivery_at
+    if (u.status !== 'Cancelled' && at) out.push(unit(u, 'delivery', at))
+  }
   type BJoin = { id: string; booking_code: string; customer_name: string; customer_id: string | null; transport_at: string; booking_units: { id: string }[] }
   for (const x of (b.data ?? []) as unknown as BJoin[]) {
     if (x.booking_units?.length) continue

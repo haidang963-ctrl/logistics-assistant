@@ -35,23 +35,26 @@ function escapeLike(s: string) {
 }
 
 /** List row: the booking plus the status of each of its units (for the unit progress summary) */
-export type BookingListRow = Booking & { booking_units: { status: BookingStatus; pickup_at?: string | null; delivery_at?: string | null; vehicle_type?: string | null }[] }
+export type BookingListRow = Booking & { booking_units: { status: BookingStatus; pickup_at?: string | null; delivery_at?: string | null;
+  packed_at?: string | null; delivered_at?: string | null; vehicle_type?: string | null }[] }
 
-type DatedUnit = { status: BookingStatus | string; pickup_at?: string | null; delivery_at?: string | null }
-const earliest = (units: DatedUnit[], k: 'pickup_at' | 'delivery_at') =>
-  units.filter((u) => u.status !== 'Cancelled' && u[k]).map((u) => u[k] as string).sort()[0] ?? null
-/** Ngày đóng (Pickup) của booking = ngày đóng sớm nhất của các xe chưa huỷ; xe chưa có ngày thì lấy ngày của booking.
- *  Cùng quy tắc với database (migration 0019), nên trước và sau khi chạy 0019 đều hiện giống nhau. */
+type DatedUnit = { status: BookingStatus | string; pickup_at?: string | null; delivery_at?: string | null; packed_at?: string | null; delivered_at?: string | null }
+/** Dang 22/12: giờ của mỗi xe = giờ thực tế (đã đóng / đã giao) nếu có, chưa có thì giờ kế hoạch (dự kiến), giống thẻ cont */
+const unitTime = (u: DatedUnit, k: 'pack' | 'deliver') => k === 'pack' ? (u.packed_at ?? u.pickup_at) : (u.delivered_at ?? u.delivery_at)
+const earliest = (units: DatedUnit[], k: 'pack' | 'deliver') =>
+  units.filter((u) => u.status !== 'Cancelled' && unitTime(u, k)).map((u) => unitTime(u, k) as string).sort()[0] ?? null
+/** Ngày đóng (Pickup) của booking = sớm nhất của các xe chưa huỷ (giờ thực tế nếu đã đóng, không thì kế hoạch);
+ *  xe chưa có ngày thì lấy ngày của booking. */
 export function bookingPackAt(b: Pick<Booking, 'transport_at'>, units: DatedUnit[]): string | null {
-  return earliest(units, 'pickup_at') ?? b.transport_at ?? null
+  return earliest(units, 'pack') ?? b.transport_at ?? null
 }
-/** Ngày giao chung của booking = ngày giao sớm nhất của các xe chưa huỷ */
+/** Ngày giao chung của booking = sớm nhất của các xe chưa huỷ (giờ thực tế nếu đã giao, không thì kế hoạch) */
 export function bookingDeliverAt(units: DatedUnit[]): string | null {
-  return earliest(units, 'delivery_at')
+  return earliest(units, 'deliver')
 }
 
 export async function listBookings(orgId: string, f: BookingFilter, page = 0): Promise<{ rows: BookingListRow[]; more: boolean }> {
-  let q = supabase.from('bookings').select('*, booking_units(status, pickup_at, delivery_at, vehicle_type)').eq('org_id', orgId)
+  let q = supabase.from('bookings').select('*, booking_units(status, pickup_at, delivery_at, packed_at, delivered_at, vehicle_type)').eq('org_id', orgId)
 
   const s = f.search ? escapeLike(f.search) : ''
   if (s) {

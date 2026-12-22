@@ -118,9 +118,10 @@ export default function UnitQuickEdit({ unit, code, onClose, onSaved, pricing }:
       <form id="quick-edit" onSubmit={save}>
         <fieldset disabled={busy}>
           <div className="form-grid">
-            <Field label="Trạng thái xe" className="span-all" hint="Chỉ đổi xe/container này">
+            <Field label="Trạng thái xe" className="span-all" hint={unit.cont_stage ? 'Theo giai đoạn trên thẻ xe (Chờ đóng hàng … Đã giao hàng); ở đây chỉ huỷ được' : 'Chỉ đổi xe/container này'}>
               <select value={f.status} onChange={set('status')}>
-                {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
+                {(unit.cont_stage ? [...new Set([unit.status, 'Cancelled' as const])] : STATUSES)
+                  .map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
               </select>
             </Field>
             {tripLocked ? (

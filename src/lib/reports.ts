@@ -101,18 +101,20 @@ export function onTimeByKind(rems: RRem[], now = Date.now()): OnTimeRow[] {
 // ---------- Data access ---------------------------------------------------------
 
 type UJ = {
-  id: string; booking_id: string; status: string; delivery_at: string | null; sell_price?: number | null
+  id: string; booking_id: string; status: string; delivery_at: string | null; delivered_at?: string | null; sell_price?: number | null
   bookings: { booking_code: string; booking_date: string; customer_name: string; supplier_name: string | null; pickup_location: string | null; delivery_location: string | null; status: string }
 }
-const U_COLS = 'id, booking_id, status, delivery_at, sell_price, bookings!inner(booking_code, booking_date, customer_name, supplier_name, pickup_location, delivery_location, status)'
+const U_COLS = 'id, booking_id, status, delivery_at, delivered_at, sell_price, bookings!inner(booking_code, booking_date, customer_name, supplier_name, pickup_location, delivery_location, status)'
 
 /** Vehicles of [from, to] (report date), with prices when the person may see buy prices */
 export async function loadReportUnits(orgId: string, from: string, to: string): Promise<{ units: RUnit[]; money: boolean }> {
   const start = vnDayStart(from), end = vnDayStart(addDays(to, 1))
   const [a, b, money] = await Promise.all([
-    supabase.from('booking_units').select(U_COLS).eq('org_id', orgId).gte('delivery_at', start).lt('delivery_at', end)
+    // Dang 22/12: ngày giao thực tế nếu đã giao, chưa có thì ngày giao kế hoạch
+    supabase.from('booking_units').select(U_COLS).eq('org_id', orgId)
+      .or(`and(delivered_at.gte.${start},delivered_at.lt.${end}),and(delivered_at.is.null,delivery_at.gte.${start},delivery_at.lt.${end})`)
       .neq('bookings.status', 'Cancelled').limit(10000),
-    supabase.from('booking_units').select(U_COLS).eq('org_id', orgId).is('delivery_at', null)
+    supabase.from('booking_units').select(U_COLS).eq('org_id', orgId).is('delivery_at', null).is('delivered_at', null)
       .gte('bookings.booking_date', from).lte('bookings.booking_date', to).neq('bookings.status', 'Cancelled').limit(10000),
     canSeeBuyPrice(orgId).catch(() => false),
   ])
@@ -132,10 +134,10 @@ export async function loadReportUnits(orgId: string, from: string, to: string): 
   }
   const units = rows.map((u) => ({
     id: u.id, bookingId: u.booking_id, bookingCode: u.bookings.booking_code,
-    day: u.delivery_at ? splitVn(u.delivery_at).date : u.bookings.booking_date,
+    day: (u.delivered_at ?? u.delivery_at) ? splitVn((u.delivered_at ?? u.delivery_at) as string).date : u.bookings.booking_date,
     customer: u.bookings.customer_name, supplier: u.bookings.supplier_name ?? '',
     route: [u.bookings.pickup_location, u.bookings.delivery_location].filter(Boolean).join(' → '),
-    delivered: !!u.delivery_at, sell: u.sell_price === null || u.sell_price === undefined ? null : Number(u.sell_price),
+    delivered: !!u.delivered_at || ['Delivered', 'Completed'].includes(u.status), sell: u.sell_price === null || u.sell_price === undefined ? null : Number(u.sell_price),
     buy: buy.has(u.id) ? buy.get(u.id)! : null,
   }))
   return { units, money: !!money }
