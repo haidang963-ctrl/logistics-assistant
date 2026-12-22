@@ -27,7 +27,7 @@ export const SHEETS: SheetDef[] = [
   { table: 'customer_quote_lines', label: 'Dòng báo giá', restore: true, order: 'quote_id' },
   { table: 'unit_buy_prices', label: 'Giá mua theo xe', restore: true },
   // Kiểm dịch (migration 0017): chỉ sao lưu, chưa khôi phục
-  { table: 'quarantine_lots', label: 'Kiểm dịch', restore: false, optional: true },
+  { table: 'quarantine_lots', label: 'Kiểm Dịch Y Tế', restore: false, optional: true },
 ]
 const HISTORY: SheetDef = { table: 'audit_logs', label: 'Lịch sử thay đổi', restore: false, order: 'id' }
 
@@ -71,7 +71,7 @@ const LABEL: Record<string, string> = {
   created_at: 'Tạo lúc', updated_at: 'Sửa lúc', table_name: 'Bảng', record_id: 'ID bản ghi', action: 'Thao tác', field: 'Cột',
   old_value: 'Giá trị cũ', new_value: 'Giá trị mới', changed_at: 'Lúc',
   filed_on: 'Ngày nộp KD', lot_code: 'Mã số lô KD', lot_count: 'Số lô', fee_kd: 'Phí KD (HĐ)', fee_ops: 'Phí DV OPS',
-  fee_advance: 'Phí chi hộ', total: 'Tổng',
+  fee_advance: 'Phí chi hộ', total: 'Tổng', done: 'Xong',
 }
 export const labelOf = (key: string) => LABEL[key] ?? key
 

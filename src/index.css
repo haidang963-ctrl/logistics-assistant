@@ -1181,8 +1181,21 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .kd-table tr.kd-sumrow td.big { color: var(--blue-700); font-size: 17px; }
 .kd-table tr.kd-sumrow td.tot { color: #047857; }
 .kd-empty { padding: 18px 12px !important; color: var(--text-2); white-space: normal !important; }
-/* Cột ngày đứng yên khi vuốt ngang */
-.kd-table th:first-child, .kd-table td:first-child { position: sticky; left: 0; z-index: 1; box-shadow: 1px 0 0 var(--line); }
+/* Cột Xong + Ngày nộp đứng yên khi vuốt ngang */
+.kd-table .kd-ck { position: sticky; left: 0; z-index: 1; width: 46px; min-width: 46px; text-align: center; }
+.kd-table .kd-date { position: sticky; left: 46px; z-index: 1; box-shadow: 1px 0 0 var(--line); }
+.kd-table tr.kd-sumrow td:nth-child(2), .kd-table tr.kd-sum2 td:nth-child(2) { position: sticky; left: 46px; z-index: 1; }
+.kd-table tr.kd-sumrow td:first-child, .kd-table tr.kd-sum2 td:first-child { position: sticky; left: 0; z-index: 1; }
+.kd-table td.kd-ck input { width: 18px; height: 18px; padding: 0; accent-color: #4b5563; cursor: pointer; vertical-align: middle; }
+.kd-table td.kd-ck input:disabled { cursor: default; }
+/* Nhóm Đã hoàn thành: chữ mờ, tổng riêng nền xám nhạt; tick xám hơi đậm (Dang 22/12) */
+.kd-table tr.kd-sep td { background: #f3f4f6; color: var(--text-2); font-size: 12px; font-weight: 600; text-transform: uppercase;
+  letter-spacing: .03em; padding: 7px 10px; border-top: 10px solid var(--bg); }
+.kd-table tr.kd-sep td { position: static; }
+.kd-table tr.kd-sum2 { background: #eef2f7; }
+.kd-table tr.kd-sum2 td { color: var(--text-2); font-weight: 700; padding: 9px 10px; font-variant-numeric: tabular-nums; }
+.kd-table tr.kd-done { color: var(--text-3); }
+.kd-table tr.kd-done .kd-total { font-weight: 500; }
 @media (max-width: 760px) {
   .kd-hide-phone { display: none; }
   .kd-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
@@ -1191,3 +1204,21 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .kd-ctl { width: 100%; }
   .kd-ctl > * { flex: 1; }
 }
+
+/* Booking chia nhóm (Dang 22/12, mock https://claude.ai/artifact/MMowDz8tf7fKNkhiKViLVw):
+   Đang chạy (trên) → khoảng trống → Đã giao (chữ + thanh tiến độ xám) → khoảng trống → Hủy chuyến (dưới cùng, mờ) */
+.table tr.bk-gap td { background: var(--bg); border: 0; height: 18px; padding: 0; }
+.table tr.bk-sep td { background: #f3f4f6; color: var(--text-2); font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .03em; padding: 8px 12px; cursor: default; }
+.table tr.bk-g-done td, .table tr.bk-g-cancel td,
+.table tr.bk-g-done td .sub, .table tr.bk-g-cancel td .sub, .table tr.bk-g-done .bk-cust-name, .table tr.bk-g-cancel .bk-cust-name,
+.table tr.bk-g-done .pg-cell span, .table tr.bk-g-cancel .pg-cell span { color: var(--text-3); }
+.table tr.bk-g-done .ov-mini i.on, .table tr.bk-g-cancel .ov-mini i.on { background: #9ca3af; }
+.table tr.bk-g-done .st3, .table tr.bk-g-cancel .st3 { background: #f3f4f6; color: #6b7280; }
+.table tr.bk-g-cancel td { background: #fafafa; }
+.table tr.bk-g-cancel .bk-code { text-decoration: line-through; }
+.list.pg-cards > li.bk-grp-head { list-style: none; color: var(--text-2); font-size: 12px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .03em; padding: 6px 4px 2px; border: 0; background: none; }
+.list.pg-cards > li.bk-grp-head.gap { margin-top: 18px; }
+.list.pg-cards > li.pg-card.k-dg, .list.pg-cards > li.pg-card.k-hc { opacity: .6; }
+.list.pg-cards > li.pg-card.k-dg .ov-mini i.on, .list.pg-cards > li.pg-card.k-hc .ov-mini i.on { background: #9ca3af; }

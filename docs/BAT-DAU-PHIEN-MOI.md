@@ -13,7 +13,13 @@
   4. Mất mạng: quarantine_lots trong OFFLINE_TABLES + regex vite.config.ts (test offline khớp).
   5. Đã chạy: tsc, npm test (85 đạt), lint (chỉ cảnh báo kiểu cũ), build, run_db_tests.sh (đạt). KHÔNG chụp được hình (máy ảo không tải được Chromium).
   - Tự chọn (Dang chưa nói, sửa được): dòng mới lấy ngày hôm nay nếu đang xem tháng này, nếu xem tháng cũ thì lấy ngày 1 của tháng đó (để dòng mới không biến mất); sửa ngày nộp sang tháng khác thì dòng rời bảng; ô chọn khách chỉ hiện khi có > 1 khách; danh sách tháng = 13 tháng gần nhất; nhiều ô sửa liền nhau trong một dòng được lưu lần lượt.
-  - Còn lại: Dang thử trên máy (npm.cmd run dev, cần DEV/local có 0017, hoặc thử trang "Cần chạy migration 0017" trên database chưa có bảng) → mở PR khi Dang đồng ý.
+- **22/12 sáng, Dang duyệt 4 ý ("Làm luôn"), đã làm + push kiem-dich:**
+  1. Đổi tên trang / menu / tiêu đề / Excel / sheet sao lưu → "Kiểm Dịch Y Tế" (route vẫn /kiem-dich).
+  2. Migration 0017 (CHƯA chạy ở đâu nên sửa thẳng file) thêm cột `done boolean not null default false`; phase7_test mục 1b, acceptance/0017_check.sql (10 cột), all_migrations_0001_0017.sql tạo lại; rollback không đổi (xoá bảng). Trang: cột tick "Xong" đầu mỗi dòng; lô đã tick xuống nhóm "Đã hoàn thành" (chữ mờ, dòng tổng xám nhạt riêng), không cộng vào tổng Đang làm; bỏ tick → lên lại. Điện thoại: các ô tổng chỉ tính lô Đang làm; nhóm Đã xong có dòng tổng riêng. Excel: 2 nhóm, mỗi nhóm có tổng. Mock: https://claude.ai/artifact/CYP15FfycULkyohjMGA4xU
+  3. Tick của lô xong màu xám hơi đậm (accent-color #4b5563), không xanh lá.
+  4. Trang Booking (bảng laptop + thẻ điện thoại): nhóm Đang chạy → khoảng trống → Đã giao (chữ + thanh tiến độ xám) → khoảng trống → Hủy chuyến (dưới cùng, mờ, gạch mã). Mỗi nhóm có dòng nhãn + số booking. Chia nhóm trong các booking đã tải (200 / trang; bấm "Tải thêm" thì booking mới tải vào đúng nhóm). groupBookings() trong src/lib/bookings.ts, test trong status.test.ts. Mock: https://claude.ai/artifact/MMowDz8tf7fKNkhiKViLVw
+  - Đã chạy: tsc, npm test (87 đạt), lint, build, run_db_tests.sh (đạt). Chưa thử trình duyệt (không có Chromium).
+  - Còn lại: Dang chọn chạy 0017 trên Production để thử (pg_dump sao lưu trước → dán 0017 → acceptance/0017_check.sql mọi dòng PASS), thử bằng `npm.cmd run dev` trỏ Production hoặc bản xem trước nhánh → mở PR khi Dang đồng ý.
 - Thứ tự lên Production (hướng dẫn Dang từng bước, ghi `<mật-khẩu>`): pg_dump sao lưu về C:\Users\LENOVO → dán 0017 vào Supabase SQL Editor → chạy acceptance/0017_check.sql (mọi dòng PASS) → mới merge PR → Ctrl+Shift+R.
 
 **Việc chờ sau đó:** (a) hướng dẫn Dang cài pg_dump tự động hằng tuần bằng Task Scheduler (pgpass.conf, thư mục C:\Users\LENOVO\SaoLuu, giữ 8 bản); (b) Dang còn ý "phát triển thêm" chưa nói; (c) nhắc Dang Reset mật khẩu DB Production (từng lộ trong ảnh); (d) Excel Brotex theo booking đã xong ở PR trước.

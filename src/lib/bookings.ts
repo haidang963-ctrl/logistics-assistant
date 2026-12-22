@@ -96,6 +96,19 @@ export async function listBookings(orgId: string, f: BookingFilter, page = 0): P
   return { rows: rows.slice(0, PAGE_SIZE), more: rows.length > PAGE_SIZE }
 }
 
+export type BookingGroupKey = 'run' | 'done' | 'cancel'
+/** Dang 22/12: danh sách Booking chia nhóm Đang chạy (trên) → Đã giao → Hủy chuyến (dưới cùng). Giữ thứ tự trong từng nhóm; bỏ nhóm trống. */
+export function groupBookings<T extends { status: string }>(rows: T[]): { key: BookingGroupKey; label: string; rows: T[] }[] {
+  const key = (s: string): BookingGroupKey => (s === 'Cancelled' ? 'cancel' : s === 'Delivered' || s === 'Completed' ? 'done' : 'run')
+  const groups = [
+    { key: 'run' as const, label: 'Đang chạy', rows: [] as T[] },
+    { key: 'done' as const, label: 'Đã giao', rows: [] as T[] },
+    { key: 'cancel' as const, label: 'Hủy chuyến', rows: [] as T[] },
+  ]
+  for (const r of rows) groups.find((g) => g.key === key(r.status))!.rows.push(r)
+  return groups.filter((g) => g.rows.length)
+}
+
 function orIds(first: string, ids: string[]): string {
   const u = [...new Set(ids)]
   return u.length ? `${first},id.in.(${u.join(',')})` : first

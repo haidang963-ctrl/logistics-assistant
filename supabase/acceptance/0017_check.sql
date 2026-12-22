@@ -5,7 +5,7 @@ select '0. Project đang mở' as "Mục kiểm tra", 'INFO' as "Kết quả",
 union all
 select '1. Có bảng Kiểm dịch (quarantine_lots) đủ cột',
        case when (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'quarantine_lots'
-                  and column_name in ('customer_name','filed_on','lot_code','lot_count','fee_kd','fee_ops','fee_advance','total','notes')) = 9
+                  and column_name in ('customer_name','filed_on','lot_code','lot_count','fee_kd','fee_ops','fee_advance','total','notes','done')) = 10
             then 'PASS' else 'FAIL' end, ''
 union all
 select '2. Bảo vệ theo dòng (RLS) đang bật',

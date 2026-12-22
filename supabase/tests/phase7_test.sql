@@ -43,6 +43,16 @@ do $$ begin
   assert (select string_agg(field, ',' order by field) from audit_logs where table_name = 'quarantine_lots' and action = 'UPDATE') = 'fee_ops,total', 'history update';
 end $$;
 \echo ✓ 1. nhân viên thêm / sửa: chữ gọn, tổng phí tự tính, không âm, có version và lịch sử
+do $$ begin
+  assert (select bool_and(not done) from quarantine_lots), 'done default false';
+end $$;
+update quarantine_lots set done = true where id = :'k1';
+do $$ begin
+  assert (select done and version = 3 from quarantine_lots where id = (select id from quarantine_lots where fee_ops = 900000)), 'tick done';
+  assert (select count(*) from audit_logs where table_name = 'quarantine_lots' and field = 'done') = 1, 'history done';
+end $$;
+update quarantine_lots set done = false where id = :'k1';
+\echo ✓ 1b. cột Xong (done): mặc định chưa xong, tick / bỏ tick có version và lịch sử
 
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-0000000017a4';
 do $$ declare n int; begin

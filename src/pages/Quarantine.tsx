@@ -1,6 +1,7 @@
-// Trang Kiểm dịch (Dang duyệt 22/12/2026, mock docs/mock/kiem-dich.html): theo dõi các lần nộp hồ sơ kiểm dịch của một khách.
+// Trang Kiểm Dịch Y Tế (Dang duyệt 22/12/2026, mock docs/mock/kiem-dich.html): theo dõi các lần nộp hồ sơ kiểm dịch của một khách.
 // Laptop: dòng SUM đậm nền xanh trên đầu bảng. Điện thoại: ô lớn Tổng số lô + Tổng tiền, 3 ô phí nhỏ, bảng vuốt ngang, cột ngày đứng yên.
 // Ô gõ thẳng như Excel, lưu khi rời ô (kiểm version). "Chỉ xem" hoặc mất mạng: chỉ xem.
+// Dang 22/12: cột tick Xong; lô xong xuống nhóm "Đã hoàn thành" (chữ mờ, tổng riêng, không cộng vào tổng Đang làm). Mock https://claude.ai/artifact/CYP15FfycULkyohjMGA4xU
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { DateInput } from '../components/DateTimeInputs'
 import Icon from '../components/Icon'
@@ -10,7 +11,7 @@ import { useOnline } from '../lib/hooks'
 import { loadMaster, type MasterItem } from '../lib/master'
 import {
   MISSING_TABLE_MSG, addQuarantine, pickCustomer, deleteQuarantine, exportQuarantineExcel, loadQuarantine, monthLabel, newRowDate,
-  quarantineTotals, recentMonths, updateQuarantine, type QuarantineField, type QuarantineLot,
+  quarantineTotals, recentMonths, splitDone, updateQuarantine, type QuarantineField, type QuarantineLot,
 } from '../lib/quarantine'
 import { fmtMoney, moneyDigits } from '../lib/rates'
 import { fmtDate, vnToday } from '../lib/time'
@@ -77,7 +78,7 @@ export default function Quarantine() {
   const rowsRef = useRef(rows)
   useEffect(() => { rowsRef.current = rows }, [rows])
   const queue = useRef(new Map<string, Promise<void>>())
-  function save(id: string, field: QuarantineField, value: string | number | null) {
+  function save(id: string, field: QuarantineField, value: string | number | boolean | null) {
     const run = async () => {
       const row = rowsRef.current.find((x) => x.id === id)
       if (!row || (row[field] ?? null) === value) return
@@ -108,9 +109,16 @@ export default function Quarantine() {
     } catch (e) { setError((e as Error).message ?? String(e)) }
   }
 
-  const t = quarantineTotals(rows)
-  const title = customer ? `Kiểm dịch – ${customer}` : 'Kiểm dịch'
-  const sub = missing ? '' : readOnly ? (online ? 'Chỉ xem' : 'Đang mất mạng · chỉ xem') : 'Gõ thẳng vào ô như Excel · tự lưu khi rời ô'
+  const { active, done } = splitDone(rows)
+  const t = quarantineTotals(active)
+  const d = quarantineTotals(done)
+  const cols = readOnly ? 9 : 10
+  const title = customer ? `Kiểm Dịch Y Tế – ${customer}` : 'Kiểm Dịch Y Tế'
+  const sub = missing ? '' : readOnly ? (online ? 'Chỉ xem' : 'Đang mất mạng · chỉ xem') : 'Gõ thẳng vào ô như Excel · tự lưu khi rời ô · tick Xong khi lô xong'
+  const row = (r: QuarantineLot) => (
+    <QRow key={r.id} row={r} readOnly={readOnly} isNew={fresh.has(r.id)}
+      onSave={(f, v) => save(r.id, f, v)} onDelete={() => setToDelete(r)} />
+  )
 
   return (
     <div className="kd-page">
@@ -153,27 +161,36 @@ export default function Quarantine() {
           <div className="kd-wrap">
             <table className="kd-table">
               <thead><tr>
-                <th>Ngày nộp KD</th><th className="kd-code">Mã số lô KD</th><th className="n">Số lô</th><th className="n">Phí KD (HĐ)</th>
+                <th className="kd-ck">Xong</th><th className="kd-date">Ngày nộp KD</th><th className="kd-code">Mã số lô KD</th><th className="n">Số lô</th><th className="n">Phí KD (HĐ)</th>
                 <th className="n">Phí DV OPS</th><th className="n">Phí chi hộ</th><th className="n">Tổng</th><th className="kd-notes">Ghi chú</th>
                 {!readOnly && <th aria-label="Xoá" />}
               </tr></thead>
               <tbody>
                 <tr className="kd-sumrow">
-                  <td>SUM · {t.rows} lần nộp</td><td />
+                  <td /><td colSpan={2}>ĐANG LÀM · {t.rows} lần nộp</td>
                   <td className="n big">{t.lots.toLocaleString('de-DE')}</td>
                   <td className="n">{fmtMoney(t.feeKd) || '0'}</td><td className="n">{fmtMoney(t.feeOps) || '0'}</td>
                   <td className="n">{fmtMoney(t.feeAdvance) || '0'}</td><td className="n big tot">{fmtMoney(t.total) || '0'}</td>
                   <td />{!readOnly && <td />}
                 </tr>
-                {rows.map((r) => (
-                  <QRow key={r.id} row={r} readOnly={readOnly} isNew={fresh.has(r.id)}
-                    onSave={(f, v) => save(r.id, f, v)} onDelete={() => setToDelete(r)} />
-                ))}
-                {!rows.length && (
-                  <tr><td className="kd-empty" colSpan={readOnly ? 8 : 9}>
-                    Chưa có lần nộp nào trong {monthLabel(month).toLowerCase()}.{!readOnly && ' Bấm "Thêm dòng" để nhập.'}
+                {active.map(row)}
+                {!active.length && (
+                  <tr><td className="kd-empty" colSpan={cols}>
+                    {done.length ? 'Không còn lô nào đang làm.' : `Chưa có lần nộp nào trong ${monthLabel(month).toLowerCase()}.`}
+                    {!readOnly && !done.length && ' Bấm "Thêm dòng" để nhập.'}
                   </td></tr>
                 )}
+                {done.length > 0 && <>
+                  <tr className="kd-sep"><td colSpan={cols}>Đã hoàn thành</td></tr>
+                  <tr className="kd-sum2">
+                    <td /><td colSpan={2}>ĐÃ XONG · {d.rows} lần nộp</td>
+                    <td className="n">{d.lots.toLocaleString('de-DE')}</td>
+                    <td className="n">{fmtMoney(d.feeKd) || '0'}</td><td className="n">{fmtMoney(d.feeOps) || '0'}</td>
+                    <td className="n">{fmtMoney(d.feeAdvance) || '0'}</td><td className="n">{fmtMoney(d.total) || '0'}</td>
+                    <td />{!readOnly && <td />}
+                  </tr>
+                  {done.map(row)}
+                </>}
               </tbody>
             </table>
           </div>
@@ -181,7 +198,7 @@ export default function Quarantine() {
       )}
 
       {toDelete && (
-        <ConfirmDialog title="Xoá dòng kiểm dịch?" danger confirmLabel="Xoá" onCancel={() => setToDelete(null)} onConfirm={confirmDelete}>
+        <ConfirmDialog title="Xoá dòng Kiểm Dịch Y Tế?" danger confirmLabel="Xoá" onCancel={() => setToDelete(null)} onConfirm={confirmDelete}>
           Ngày nộp {fmtDate(toDelete.filed_on)}{toDelete.lot_code ? `, mã ${toDelete.lot_code}` : ''}. Không hoàn tác được.
         </ConfirmDialog>
       )}
@@ -191,10 +208,14 @@ export default function Quarantine() {
 
 function QRow({ row, readOnly, isNew, onSave, onDelete }: {
   row: QuarantineLot; readOnly: boolean; isNew: boolean
-  onSave: (f: QuarantineField, v: string | number | null) => void; onDelete: () => void
+  onSave: (f: QuarantineField, v: string | number | boolean | null) => void; onDelete: () => void
 }) {
   return (
-    <tr className={isNew ? 'kd-new' : undefined}>
+    <tr className={row.done ? 'kd-done' : isNew ? 'kd-new' : undefined}>
+      <td className="kd-ck">
+        <input type="checkbox" aria-label="Xong" title={row.done ? 'Bỏ tick: lô quay lên nhóm Đang làm' : 'Tick khi lô kiểm dịch xong'}
+          checked={row.done} disabled={readOnly} onChange={(e) => onSave('done', e.target.checked)} />
+      </td>
       <td className="kd-date">
         {readOnly ? <span className="kd-ro">{fmtDate(row.filed_on)}</span>
           : <DateInput aria-label="Ngày nộp KD" value={row.filed_on} onChange={(v) => { if (v) onSave('filed_on', v) }} />}
@@ -218,7 +239,7 @@ const LABELS: Partial<Record<QuarantineField, string>> = {
 /** Một ô gõ thẳng; lưu khi rời ô. Tiền hiện 4.500.000. */
 function Cell({ row, field, readOnly, placeholder, onSave }: {
   row: QuarantineLot; field: QuarantineField; readOnly: boolean; placeholder: string
-  onSave: (f: QuarantineField, v: string | number | null) => void
+  onSave: (f: QuarantineField, v: string | number | boolean | null) => void
 }) {
   const isMoney = MONEY.includes(field)
   const isNum = isMoney || field === 'lot_count'

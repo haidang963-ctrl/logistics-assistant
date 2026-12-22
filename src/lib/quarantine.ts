@@ -1,4 +1,4 @@
-// Trang Kiểm dịch (Dang duyệt 22/12/2026, mock docs/mock/kiem-dich.html). Bảng public.quarantine_lots, migration 0017.
+// Trang Kiểm Dịch Y Tế (Dang duyệt 22/12/2026, mock docs/mock/kiem-dich.html). Bảng public.quarantine_lots, migration 0017.
 // Mỗi dòng = một lần nộp hồ sơ kiểm dịch của một khách. Cột total do database tự tính (tổng 3 phí).
 import type { QuarantineLotRow } from './database.types'
 import { supabase } from './supabase'
@@ -6,9 +6,9 @@ import { fmtDate, vnToday } from './time'
 
 export type QuarantineLot = QuarantineLotRow
 /** Các ô sửa được trên trang */
-export type QuarantineField = 'filed_on' | 'lot_code' | 'lot_count' | 'fee_kd' | 'fee_ops' | 'fee_advance' | 'notes'
+export type QuarantineField = 'filed_on' | 'lot_code' | 'lot_count' | 'fee_kd' | 'fee_ops' | 'fee_advance' | 'notes' | 'done'
 
-export const MISSING_TABLE_MSG = 'Cần chạy migration 0017 (bảng Kiểm dịch) trên database trước khi dùng trang này.'
+export const MISSING_TABLE_MSG = 'Cần chạy migration 0017 (bảng Kiểm Dịch Y Tế) trên database trước khi dùng trang này.'
 export const CONFLICT_MSG = 'Dòng này vừa được người khác sửa. Hãy tải lại trang.'
 
 /** Lỗi "bảng chưa có": PostgREST PGRST205, Postgres 42P01 */
@@ -94,28 +94,45 @@ export async function deleteQuarantine(id: string): Promise<void> {
   if (error) throw error
 }
 
-/** Xuất Excel theo tháng: dòng SUM đậm trên đầu, mới nhất ở trên */
+/** Tách lô đang làm / đã xong (Dang 22/12: tick Xong → xuống nhóm dưới, tổng riêng) */
+export function splitDone<T extends { done?: boolean | null }>(rows: T[]): { active: T[]; done: T[] } {
+  return { active: rows.filter((r) => !r.done), done: rows.filter((r) => !!r.done) }
+}
+
+/** Xuất Excel theo tháng: nhóm Đang làm (dòng SUM đậm trên đầu) rồi nhóm Đã hoàn thành (tổng riêng, chữ xám), mới nhất ở trên */
 export async function exportQuarantineExcel(customer: string, month: string, rows: QuarantineLot[]): Promise<void> {
   const ExcelJS = (await import('exceljs')).default
   const wb = new ExcelJS.Workbook()
   wb.creator = 'Logistics Assistant'
-  const ws = wb.addWorksheet('Kiểm dịch', { views: [{ state: 'frozen', ySplit: 4 }] })
+  const ws = wb.addWorksheet('Kiểm Dịch Y Tế', { views: [{ state: 'frozen', ySplit: 4 }] })
   const money = '#,##0'
   ws.columns = [
     { width: 14 }, { width: 24 }, { width: 9 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 16 }, { width: 32 },
   ]
-  ws.addRow([`KIỂM DỊCH - ${customer.toUpperCase()} - ${monthLabel(month).toUpperCase()}`]).font = { bold: true, size: 14 }
+  ws.addRow([`KIỂM DỊCH Y TẾ - ${customer.toUpperCase()} - ${monthLabel(month).toUpperCase()}`]).font = { bold: true, size: 14 }
   ws.mergeCells(1, 1, 1, 8)
   ws.addRow([])
   const head = ws.addRow(['Ngày nộp KD', 'Mã số lô KD', 'Số lô', 'Phí KD (HĐ)', 'Phí DV OPS', 'Phí chi hộ', 'Tổng', 'Ghi chú'])
   head.font = { bold: true }
   head.eachCell((c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } } })
-  const t = quarantineTotals(rows)
-  const sum = ws.addRow([`SUM · ${t.rows} lần nộp`, '', t.lots, t.feeKd, t.feeOps, t.feeAdvance, t.total, ''])
+  const fill = (row: { eachCell: (o: { includeEmpty: boolean }, f: (c: { fill: unknown }) => void) => void }, argb: string) =>
+    row.eachCell({ includeEmpty: true }, (c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb } } })
+  const line = (r: QuarantineLot) =>
+    [fmtDate(r.filed_on), r.lot_code ?? '', r.lot_count, r.fee_kd, r.fee_ops, r.fee_advance, Number(r.total ?? 0), r.notes ?? '']
+  const { active, done } = splitDone(rows)
+  const t = quarantineTotals(active)
+  const sum = ws.addRow([`ĐANG LÀM · ${t.rows} lần nộp`, '', t.lots, t.feeKd, t.feeOps, t.feeAdvance, t.total, ''])
   sum.font = { bold: true }
-  sum.eachCell({ includeEmpty: true }, (c) => { c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFDBEAFE' } } })
-  for (const r of rows) {
-    ws.addRow([fmtDate(r.filed_on), r.lot_code ?? '', r.lot_count, r.fee_kd, r.fee_ops, r.fee_advance, Number(r.total ?? 0), r.notes ?? ''])
+  fill(sum, 'FFDBEAFE')
+  for (const r of active) ws.addRow(line(r))
+  if (done.length) {
+    const d = quarantineTotals(done)
+    ws.addRow([])
+    ws.addRow(['ĐÃ HOÀN THÀNH']).font = { bold: true, color: { argb: 'FF6B7280' } }
+    const sum2 = ws.addRow([`ĐÃ XONG · ${d.rows} lần nộp`, '', d.lots, d.feeKd, d.feeOps, d.feeAdvance, d.total, ''])
+    sum2.font = { bold: true, color: { argb: 'FF6B7280' } }
+    fill(sum2, 'FFEEF2F7')
+    for (const r of done) ws.addRow(line(r)).font = { color: { argb: 'FF9CA3AF' } }
   }
   for (const c of [3, 4, 5, 6, 7]) ws.getColumn(c).numFmt = c === 3 ? '#,##0' : money
   const buf = await wb.xlsx.writeBuffer()
@@ -127,6 +144,6 @@ export async function exportQuarantineExcel(customer: string, month: string, row
   a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
 }
-/** "Kiem dich Beauty 12.2026.xlsx" (bỏ ký tự không hợp lệ trong tên file) */
+/** "Kiểm dịch y tế Beauty 12.2026.xlsx" (bỏ ký tự không hợp lệ trong tên file) */
 export const quarantineFileName = (customer: string, month: string) =>
-  `Kiểm dịch ${customer.replace(/[\\/:*?"<>|]/g, ' ').trim()} ${month.slice(5, 7)}.${month.slice(0, 4)}.xlsx`
+  `Kiểm dịch y tế ${customer.replace(/[\\/:*?"<>|]/g, ' ').trim()} ${month.slice(5, 7)}.${month.slice(0, 4)}.xlsx`

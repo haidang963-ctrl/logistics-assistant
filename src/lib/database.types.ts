@@ -115,6 +115,8 @@ export type QuarantineLotRow = Audit & {
   fee_advance: number | null
   total: number
   notes: string | null
+  /** migration 0017: đã kiểm dịch xong (Dang 22/12) */
+  done: boolean
 }
 
 export type DriverRow = Audit & {

@@ -2509,7 +2509,8 @@ commit;
 -- ===== 20261222000017_quarantine_lots.sql =====
 -- =====================================================================
 -- Trang Kiểm dịch (Dang duyệt 22/12/2026): mỗi dòng là một lần nộp hồ sơ kiểm dịch của một khách (VD Beauty).
--- * public.quarantine_lots: ngày nộp KD, mã số lô KD, số lô, phí KD (có hoá đơn), phí DV OPS, phí chi hộ, ghi chú.
+-- * public.quarantine_lots: ngày nộp KD, mã số lô KD, số lô, phí KD (có hoá đơn), phí DV OPS, phí chi hộ, ghi chú,
+--   done = đã kiểm dịch xong (Dang 22/12: tick Xong → xuống nhóm Đã hoàn thành, tổng riêng).
 --   Cột "total" = tổng 3 loại phí, database tự tính.
 -- * Bảng mới, KHÔNG đổi bảng nào đang có.
 -- * Quyền như các danh sách khác: đọc = mọi thành viên; thêm / sửa / xoá = chủ, quản trị, nhân viên (không phải "chỉ xem");
@@ -2530,6 +2531,7 @@ create table public.quarantine_lots (
   fee_advance   numeric(14,0) check (fee_advance is null or fee_advance >= 0),
   total         numeric(15,0) generated always as (coalesce(fee_kd, 0) + coalesce(fee_ops, 0) + coalesce(fee_advance, 0)) stored,
   notes         text check (notes is null or char_length(notes) <= 1000),
+  done          boolean not null default false,
   version       integer not null default 1,
   created_at    timestamptz not null default now(),
   updated_at    timestamptz not null default now(),
