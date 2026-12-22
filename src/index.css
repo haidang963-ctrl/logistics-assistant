@@ -1457,3 +1457,7 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .bk-back-full:hover { background: #dbeafe; }
   .pg-err { padding: 6px 16px; color: var(--error) !important; }
 }
+/* Sửa 22/12: lưới ô điện thoại không hiện trên laptop (và ngược lại); ô không gạch chân khi rê chuột */
+.ov-tiles.only-mobile { display: none; }
+@media (max-width: 760px) { .ov-tiles.only-desktop { display: none !important; } }
+.ov-tile, .ov-tile:hover, .ov-tile:focus, .ov-tile * { text-decoration: none !important; }
