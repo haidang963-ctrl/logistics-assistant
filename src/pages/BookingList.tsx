@@ -178,8 +178,11 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
                     <li key={b.id} className={`bk-mini-row bk-g-${g.key}${split.selectedId === b.id ? ' sel' : ''}`}>
                       <Link to={`/bookings/${b.id}${location.search}`} aria-current={split.selectedId === b.id ? 'true' : undefined}>
                         <span className="bk-mini-l1"><b className="bk-code">{b.booking_code}</b><Status3 status={b.status} /></span>
-                        <span className="bk-mini-l2"><span className="bk-mini-cust">{b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</span>
-                          <span className="muted">{vehicleMix(b, b.booking_units ?? [])}</span></span>
+                        <span className="bk-mini-cust">{b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</span>
+                        <span className="bk-mini-sub">{route(b) || '—'}</span>
+                        <span className="bk-mini-sub">{b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(b.transport_at)} · Giao {shortDT(deliverAt(b))}</span>
+                        <span className="bk-mini-qty">{vehicleMix(b, b.booking_units ?? [])}<UnitProgressLine b={b} />
+                          {feeSums.get(b.id) ? <span className="pf-bsum">Phí cảng {fmtMoney(feeSums.get(b.id))}</span> : null}</span>
                         <ProgressCell list={prog.get(b.id)} />
                       </Link>
                     </li>

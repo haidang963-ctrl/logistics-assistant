@@ -1360,14 +1360,20 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .bk-mini { list-style: none; margin: 0; padding: 0; }
   .bk-mini-head { background: #f3f4f6; color: var(--text-2); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; padding: 6px 12px; }
   .bk-mini-head.bk-sep-done, .bk-mini-head.bk-sep-cancel { margin-top: 12px; }
-  .bk-mini-row a { display: flex; flex-direction: column; gap: 3px; padding: 8px 12px 9px; border-bottom: 1px solid #f1f3f6; border-left: 4px solid transparent;
-    color: var(--text); text-decoration: none; }
+  .bk-mini { padding: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .bk-mini-row a { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 9px; border: 1px solid var(--line); border-left: 4px solid #f59e0b;
+    border-radius: 8px; background: var(--surface); box-shadow: 0 1px 2px rgba(16, 24, 40, .06); color: var(--text); text-decoration: none; }
+  .bk-mini-row.bk-g-done a { border-left-color: #16a34a; } .bk-mini-row.bk-g-cancel a { border-left-color: #9ca3af; }
+  .bk-mini-head { border-radius: 6px; }
+  .bk-mini-sub { font-size: 12.5px; color: var(--text-2); line-height: 1.35; }
+  .bk-mini-qty { display: flex; flex-wrap: wrap; gap: 2px 8px; font-size: 12.5px; align-items: baseline; }
+  .bk-mini-qty .sub, .bk-mini-qty > span { font-size: 12.5px; }
   .bk-mini-row a:hover { background: #f8fafc; }
-  .bk-mini-row.sel a { background: var(--blue-50); border-left-color: var(--blue); }
+  .bk-mini-row.sel a { background: var(--blue-50); border-color: #93c5fd; border-left-color: var(--blue); box-shadow: 0 0 0 1px #93c5fd; }
   .bk-mini-l1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .bk-mini-l1 .bk-code { font-size: 14px; }
   .bk-mini-l2 { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
-  .bk-mini-cust { color: var(--blue-700); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bk-mini-cust { color: var(--blue-700); font-weight: 700; font-size: 14px; line-height: 1.3; }
   .bk-mini-l2 .muted { white-space: nowrap; flex: none; }
   .bk-mini-row .pg-cell { font-size: 12px; }
   .bk-mini-row.bk-g-done a, .bk-mini-row.bk-g-cancel a { opacity: .55; }
