@@ -74,6 +74,8 @@ export default function BookingForm() {
   const [b, setB] = useState<BookingDraft>(emptyBooking)
   const [units, setUnits] = useState<UnitDraft[]>([])
   const [code, setCode] = useState('')
+  // Xe đã có giai đoạn (nút Chờ đóng hàng … Đã giao hàng trên thẻ xe): trạng thái chạy theo giai đoạn, ở đây chỉ huỷ được
+  const [staged, setStaged] = useState<Map<string, string>>(new Map())
   const [saveNew, setSaveNew] = useState<Record<string, boolean>>({})
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -104,6 +106,7 @@ export default function BookingForm() {
             cutoff_at: x.cutoff_at ?? null, empty_return_at: x.empty_return_at ?? null, order_expiry_at: x.order_expiry_at ?? null,
             packing_area: s(x.packing_area),
           })
+          setStaged(new Map(data.units.filter((u) => u.cont_stage).map((u) => [u.id, u.status])))
           setUnits(data.units.map((u) => ({
             id: u.id, version: u.version, vehicle_type: s(u.vehicle_type), driver_name: s(u.driver_name),
             driver_phone: s(u.driver_phone), truck_plate: s(u.truck_plate), trailer_plate: s(u.trailer_plate),
@@ -326,9 +329,10 @@ export default function BookingForm() {
                   <input value={u.seal_no} autoCapitalize="characters" autoCorrect="off" spellCheck={false}
                     onChange={(e) => setUnit(i, { seal_no: e.target.value })} />
                 </Field>
-                <Field label="Trạng thái xe">
+                <Field label="Trạng thái xe" hint={u.id && staged.has(u.id) ? 'Theo giai đoạn trên thẻ xe; ở đây chỉ huỷ được' : undefined}>
                   <select value={u.status} onChange={(e) => setUnit(i, { status: e.target.value as BookingStatus })}>
-                    {STATUSES.map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
+                    {(u.id && staged.has(u.id) ? [...new Set([staged.get(u.id) as BookingStatus, u.status, 'Cancelled' as BookingStatus])] : STATUSES)
+                      .map((x) => <option key={x} value={x}>{STATUS_LABEL[x]}</option>)}
                   </select>
                 </Field>
                 <DriverInput value={u.driver_name} drivers={drivers} onChange={(v) => setUnit(i, { driver_name: v })}

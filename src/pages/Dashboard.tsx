@@ -7,7 +7,8 @@ import { useToast } from '../components/toast'
 import { ReminderBadges, useCanAct, useComplete } from '../components/ReminderDetail'
 import { useNotifications } from '../lib/notifications'
 import { KIND_SHORT, MAIN_KINDS, isOverdue, linkText, tabOf, type ReminderItem } from '../lib/reminders'
-import { type Booking, type BookingListRow } from '../lib/bookings'
+import { vehicleMix, type Booking, type BookingListRow } from '../lib/bookings'
+import type { BookingStatus } from '../lib/database.types'
 import { loadBrotexForBookings, orgHasBrotex } from '../lib/brotex'
 import BrotexGatePicker from '../components/BrotexGatePicker'
 import { downloadBackup } from '../lib/backup'
@@ -19,7 +20,7 @@ import { CLOSED_STATUSES } from '../lib/labels'
 import { errorText, supabase } from '../lib/supabase'
 import { fmtDate, fmtDateTime, vnDayStart, vnToday } from '../lib/time'
 
-interface Watch { booking: Booking; prog: BookingProgress }
+interface Watch { booking: Booking; units: { status: BookingStatus; vehicle_type?: string | null }[]; prog: BookingProgress }
 
 // U1 (trang tổng duyệt bản 3): 4 ô có số, "Hôm nay cần xử lý" tối đa 5 dòng (chỉ 4 loại nhắc quan trọng),
 // "Booking cần theo dõi" (laptop: tóm tắt từng cont, thanh tiến độ, còn / trễ ngày; trễ lên đầu), nút xuất Excel.
@@ -40,7 +41,7 @@ async function load(orgId: string, me: string): Promise<Data> {
 
   const [from, to] = monthRange(vnToday().slice(0, 7))
   const [active, tasks, created, quotes, kd, portDebt] = await Promise.all([
-    supabase.from('bookings').select('*, booking_units(id, status, truck_plate, driver_name, cont_stage, inspection)').eq('org_id', orgId).not('status', 'in', closed).limit(2000),
+    supabase.from('bookings').select('*, booking_units(id, status, vehicle_type, truck_plate, driver_name, cont_stage, inspection)').eq('org_id', orgId).not('status', 'in', closed).limit(2000),
     supabase.from('reminders').select('*, bookings(booking_code, customer_name), booking_units(seq, container_no, truck_plate), customers(name)')
       .eq('org_id', orgId).eq('status', 'open').order('remind_at').limit(2000),
     supabase.from('bookings').select('id', { count: 'exact', head: true }).eq('org_id', orgId).gte('created_at', vnDayStart(vnToday())),
@@ -58,7 +59,7 @@ async function load(orgId: string, me: string): Promise<Data> {
   const today = vnToday()
   const watch: Watch[] = rows.map((r) => {
     const { booking_units: units, ...b } = r as unknown as BookingListRow & { booking_units: ProgUnit[] }
-    return { booking: b as Booking, prog: bookingProgress(b.transport_at, units ?? [], brx.containers.filter((c) => c.booking_id === b.id), packTrips, today, b.transport_type === 'Import') }
+    return { booking: b as Booking, units: (units ?? []) as unknown as { status: BookingStatus; vehicle_type?: string | null }[], prog: bookingProgress(b.transport_at, units ?? [], brx.containers.filter((c) => c.booking_id === b.id), packTrips, today, b.transport_type === 'Import') }
   })
   const rank = { late: 0, soon: 1, ok: 2, done: 3 }
   watch.sort((x, y) => rank[x.prog.tone] - rank[y.prog.tone] || y.prog.late - x.prog.late
@@ -157,7 +158,7 @@ export default function Dashboard() {
             <WideTile icon="tag" tone="amber" title="Báo giá" sub="Nhà cung cấp · Khách" count={data.quotesSent} to="/quotations?phan=khach" />
             <WideTile icon="shield" tone="teal" title="Kiểm Dịch YT" sub="Lô đang làm tháng này" count={data.kdOpen} to="/kiem-dich" />
             <WideTile icon="cash" tone="pink" title="Phí cảng & cược"
-              sub={data.portDebt ? `Khách còn nợ ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược cont'} count={data.portDebt?.owedCount} to="/phi-cang" />
+              sub={data.portDebt ? `Khách còn nợ (mọi tháng) ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược cont'} count={data.portDebt?.owedCount} to="/phi-cang" />
           </div>
           {/* Điện thoại: cùng kiểu ô nền trắng, 2 ô một hàng (Dang 22/12, mock tong-quan-o-trang.html) */}
           <div className="ov-tiles ov-tiles-m only-mobile">
@@ -202,10 +203,10 @@ export default function Dashboard() {
                 <EmptyState icon="list" title="Không có booking đang chạy" />
               ) : (
                 <ul className="list ov-watch" data-testid="watch">
-                  {data.watch.slice(0, 6).map(({ booking: b, prog }) => (
+                  {data.watch.slice(0, 6).map(({ booking: b, units, prog }) => (
                     <li key={b.id} data-testid="watch-booking">
                       <Link to={`/bookings/${b.id}`} className="ov-watch-row">
-                        <span><b>{b.booking_code}</b><span className="muted small">{b.customer_name} · {b.unit_count} × {b.vehicle_type ?? 'xe'}</span></span>
+                        <span><b>{b.booking_code}</b><span className="muted small">{b.customer_name} · {vehicleMix(b, units)}</span></span>
                         <span className="ov-sum">{prog.summary}</span>
                         <span>
                           <span className="ov-mini" aria-label={`Bước ${Math.min(prog.step + 1, prog.steps.length)}/${prog.steps.length}`}>
