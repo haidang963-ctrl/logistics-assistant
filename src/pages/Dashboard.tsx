@@ -151,11 +151,11 @@ export default function Dashboard() {
           {/* Dang 22/12: ô bóng nước, thêm Kiểm Dịch YT + Phí cảng & cược; laptop 6 ô = 2 hàng × 3 (mock tong-quan-nut-moi.html) */}
           <div className="ov-tiles only-desktop">
             {org.canEdit
-              ? <WideTile icon="plus" tone="blue" title="New Booking" sub="Tạo booking mới" count={data.createdToday} to="/bookings/new" />
+              ? <WideTile icon="plus" tone="blue" title="New Booking" sub="Tạo hôm nay" count={data.createdToday} to="/bookings/new" />
               : <WideTile icon="plus" tone="blue" title="Booking mới hôm nay" sub="Tạo hôm nay" count={data.createdToday} to="/bookings" />}
             <WideTile icon="list" tone="indigo" title="Current Booking" sub="Chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
             <WideTile icon="calendar" tone="cyan" title="Lịch" sub="Lịch làm hàng" to="/calendar" />
-            <WideTile icon="tag" tone="amber" title="Báo giá" sub="Nhà cung cấp · Khách" count={data.quotesSent} to="/quotations?phan=khach" />
+            <WideTile icon="tag" tone="amber" title="Báo giá" sub="Chờ khách trả lời" count={data.quotesSent} to="/quotations?phan=khach" />
             <WideTile icon="shield" tone="teal" title="Kiểm Dịch YT" sub="Lô đang làm tháng này" count={data.kdOpen} to="/kiem-dich" />
             <WideTile icon="cash" tone="pink" title="Phí cảng & cược"
               sub={data.portDebt ? `Khách còn nợ (mọi tháng) ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược cont'} count={data.portDebt?.owedCount} to="/phi-cang" />
@@ -168,8 +168,8 @@ export default function Dashboard() {
             <WideTile icon="list" tone="indigo" title="Current" sub="Chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
             <WideTile icon="calendar" tone="cyan" title="Lịch" sub="Lịch làm hàng" to="/calendar" />
             <WideTile icon="tag" tone="amber" title="Báo giá" sub="Chờ khách trả lời" count={data.quotesSent} to="/quotations?phan=khach" />
-            <WideTile icon="shield" tone="teal" title="Kiểm Dịch YT" sub="Lô đang làm" count={data.kdOpen} to="/kiem-dich" />
-            <WideTile icon="cash" tone="pink" title="Phí cảng" sub={data.portDebt ? `Nợ ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược'} count={data.portDebt?.owedCount} to="/phi-cang" />
+            <WideTile icon="shield" tone="teal" title="Kiểm Dịch YT" sub="Đang làm tháng này" count={data.kdOpen} to="/kiem-dich" />
+            <WideTile icon="cash" tone="pink" title="Phí cảng" sub={data.portDebt ? `Nợ mọi tháng ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược'} count={data.portDebt?.owedCount} to="/phi-cang" />
             <WideTile icon="chart" tone="green" title="Báo cáo" sub="Báo cáo" to="/reports" />
             <WideTile icon="db" tone="slate" title="Dữ liệu" sub="Dữ liệu & Sao lưu" to="/data" />
             {org.isAdmin && <WideTile icon="shield" tone="navy" title="Quản trị" sub="Thành viên, nhật ký" to="/admin" />}
