@@ -7,7 +7,8 @@ import { Card, Dialog, EmptyState, ErrorBox, InfoGrid, Loading } from '../compon
 import { useOrg } from '../lib/auth'
 import { DEADLINE_FIELDS, bookingDeliverAt, bookingPackAt, getBooking, getHistory, route, setBookingNote, setBookingStatus, syncBookingStatus, vehicleMix, type Booking, type BookingUnit } from '../lib/bookings'
 import type { AuditLogRow, BookingStatus } from '../lib/database.types'
-import { FIELD_LABEL, STATUSES, STATUS_LABEL, TRANSPORT_LABEL } from '../lib/labels'
+import { STATUSES, STATUS_LABEL, typeLabel } from '../lib/labels'
+import { historyRows } from '../lib/history'
 import { errorText } from '../lib/supabase'
 import { unitProgress, progressText } from '../lib/status'
 import { fmtDate, fmtDateTime } from '../lib/time'
@@ -21,32 +22,15 @@ import { KIND_SHORT, isOverdue, loadBookingReminders, type ReminderItem } from '
 import { useNotifications } from '../lib/notifications'
 import BrotexPanel from '../components/BrotexContainer'
 import { NormalUnitPanel } from '../components/UnitSheet'
-import { STAGE_LABEL, loadBookingBrotex, type BrotexContainer, type UnitTrip } from '../lib/brotex'
-import type { ContStage } from '../lib/database.types'
+import { loadBookingBrotex, type BrotexContainer, type UnitTrip } from '../lib/brotex'
 import { loadMaster, type MasterItem } from '../lib/master'
 import { loadDrivers, type Driver } from '../lib/drivers'
 import NoteLine from '../components/NoteLine'
 import { useWide } from '../lib/hooks'
 import BookingPortFees from '../components/BookingPortFees'
 
-// Link columns are derived from names; showing them in history would only add noise.
-const HIDDEN_FIELDS = new Set(['customer_id', 'supplier_id', 'pickup_location_id', 'delivery_location_id', 'vehicle_type_id', 'seq'])
-
-function showValue(field: string | null, v: string | null): string {
-  if (v === null || v === '') return '(trống)'
-  if (field === 'status' && v in STATUS_LABEL) return STATUS_LABEL[v as BookingStatus]
-  if (field === 'cont_stage' && v in STAGE_LABEL) return STAGE_LABEL[v as ContStage]
-  if (field === 'transport_type' && v in TRANSPORT_LABEL) return TRANSPORT_LABEL[v as keyof typeof TRANSPORT_LABEL]
-  if (field && /_at$/.test(field)) return fmtDateTime(v)
-  if (field === 'booking_date') return fmtDate(v)
-  if (field === 'inspection') return v === 'true' ? 'Có' : 'Không'
-  return v
-}
-
 /** Phones show the newest entries first; the full history stays in the database and one tap away */
 const MOBILE_HISTORY = 5
-
-interface HistoryRow { id: number; at: string; who: string; what: string; oldV: string | null; newV: string | null }
 
 export default function BookingDetail() {
   const { id = '' } = useParams()
@@ -147,22 +131,7 @@ export default function BookingDetail() {
   const progress = unitProgress(units)
 
   const brxByUnit = new Map(brx.containers.map((c) => [c.unit_id, c]))
-  const unitLabel = new Map(units.map((u) => [u.id, `Xe/Cont #${u.seq}${u.container_no ? ` (${u.container_no})` : ''}`]))
-  const rows: HistoryRow[] = (history?.logs ?? [])
-    .filter((l) => !l.field || !HIDDEN_FIELDS.has(l.field))
-    .map((l) => {
-      const target = l.table_name === 'booking_units' ? (unitLabel.get(l.record_id) ?? deletedUnitLabel(l.old_value)) + ': ' : ''
-      const what =
-        l.action === 'INSERT' ? (l.table_name === 'bookings' ? 'Tạo booking' : `${target}Thêm mới`)
-        : l.action === 'DELETE' ? `${target}Đã xoá`
-        : target + (FIELD_LABEL[l.field ?? ''] ?? l.field)
-      return {
-        id: l.id, at: l.changed_at, what,
-        who: (l.changed_by && history?.users.get(l.changed_by)) || '—',
-        oldV: l.action === 'UPDATE' ? showValue(l.field, l.old_value) : null,
-        newV: l.action === 'UPDATE' ? showValue(l.field, l.new_value) : null,
-      }
-    })
+  const rows = history ? historyRows(history, units) : []
 
   return (
     <section>
@@ -187,7 +156,7 @@ export default function BookingDetail() {
           {org.canEdit && <Link to={`/bookings/${b.id}/edit`} className="btn-icon bd-edit" aria-label="Sửa booking"><Icon name="edit" size={18} /></Link>}
         </div>
         <div className="bd-facts">
-          <span>{[route(b), vehicleMix(b, units), TRANSPORT_LABEL[b.transport_type]].filter(Boolean).join(' · ')}</span>
+          <span>{[route(b), vehicleMix(b, units), typeLabel(b)].filter(Boolean).join(' · ')}</span>
           {(packAt || delAt) && (
             <span className="muted">{[packAt && `${b.transport_type === 'Import' ? 'Pickup' : 'Đóng'} ${fmtDateTime(packAt)}`,
               delAt && `Giao ${fmtDateTime(delAt)}`].filter(Boolean).join(' · ')}</span>
@@ -353,15 +322,6 @@ export default function BookingDetail() {
       )}
     </section>
   )
-}
-
-function deletedUnitLabel(oldJson: string | null): string {
-  try {
-    const u = oldJson ? JSON.parse(oldJson) : null
-    return u ? `Xe/Cont #${u.seq}${u.container_no ? ` (${u.container_no})` : ''}` : 'Xe/Cont'
-  } catch {
-    return 'Xe/Cont'
-  }
 }
 
 /** Reminders of one booking: overdue first, then open by reminder time; completed / cancelled folded away */

@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, useOrg } from '../lib/auth'
 import { useMobileKeyboard, useOnline } from '../lib/hooks'
 import { ROLE_LABEL } from '../lib/labels'
@@ -11,16 +11,17 @@ import { Dialog } from './ui'
 import PasswordDialog from './PasswordDialog'
 import BackupReminder from './BackupReminder'
 import { WARM_EVERY_MS, offlineAt, warmOffline } from '../lib/offline'
+import { loadPortDebt } from '../lib/portFees'
 import { fmtDateTime } from '../lib/time'
 
 interface NavItem { to: string; label: string; short: string; icon: IconName }
 
 /** Desktop sidebar */
-// U1 (trang tổng duyệt bản 3, Dang chốt 20/12): 4 mục chính giống điện thoại, rồi việc hằng ngày,
+// Dang 22/12: Tổng quan trên laptop = bảng booking, nên không còn mục Booking riêng.
+// U1 (trang tổng duyệt bản 3, Dang chốt 20/12): mục chính giống điện thoại, rồi việc hằng ngày,
 // cuối cùng là phần chỉ có trên web (Báo cáo, Dữ liệu & Sao lưu, Quản trị).
 const SIDEBAR: NavItem[] = [
   { to: '/', label: 'Tổng quan', short: 'Tổng quan', icon: 'home' },
-  { to: '/bookings', label: 'Booking', short: 'Booking', icon: 'list' },
   { to: '/calendar', label: 'Lịch', short: 'Lịch', icon: 'calendar' },
   { to: '/quotations', label: 'Báo giá', short: 'Báo giá', icon: 'tag' },
   { to: '/dispatch', label: 'Điều xe', short: 'Điều xe', icon: 'truck' },
@@ -34,7 +35,7 @@ const SIDEBAR: NavItem[] = [
 /** Sidebar group breaks: a thin line before these items */
 const GROUP_START = new Set(['/dispatch', '/reports'])
 /** Phone bottom nav: Tổng quan · Booking · Lịch · Báo giá + "Thêm" */
-const BOTTOM = SIDEBAR.filter((n) => ['/', '/bookings', '/calendar', '/quotations'].includes(n.to))
+const BOTTOM: NavItem[] = [SIDEBAR[0], { to: '/bookings', label: 'Booking', short: 'Booking', icon: 'list' }, SIDEBAR[1], SIDEBAR[2]]
 /** Inside "Thêm" on the phone. Báo cáo and Dữ liệu & Sao lưu are web only (still open by link). */
 const MORE: NavItem[] = [
   { to: '/dispatch', label: 'Điều xe', short: 'Điều xe', icon: 'truck' },
@@ -60,7 +61,7 @@ function Shell({ children }: { children: ReactNode }) {
   const { session } = useAuth()
   const org = useOrg()
   const online = useOnline()
-  const { overdue } = useNotifications()
+  const { overdue, tick } = useNotifications()
   const [moreOpen, setMoreOpen] = useState(false)
   // Dang 22/12: laptop thu menu trái thành thanh biểu tượng (mặc định), nút » / « để mở / thu, nhớ lựa chọn
   const [rail, setRail] = useState(() => localStorage.getItem('la-rail') !== '0')
@@ -93,20 +94,32 @@ function Shell({ children }: { children: ReactNode }) {
   }, [navTo])
   const env = import.meta.env.VITE_APP_ENV
   const envBadge = env && env !== 'production' ? <span className="env-badge">{env}</span> : null
+  // Số khoản phí cảng mình chi, chưa thu lại khách (Dang 22/12: ô ở Tổng quan chuyển thành số trên biểu tượng)
+  const [owed, setOwed] = useState(0)
+  useEffect(() => {
+    let live = true
+    loadPortDebt(org.orgId).then((d) => { if (live) setOwed(d?.owedCount ?? 0) }).catch(() => {})
+    return () => { live = false }
+  }, [org.orgId, loc.pathname, tick])
   const moreActive = MORE.some((m) => loc.pathname === m.to.split('#')[0])
 
   return (
     <>
       <aside className="sidebar">
-        <div className="brand"><BrandMark /><span>Logistics Assistant</span>{envBadge}<BellButton className="on-dark" /></div>
+        <div className="brand"><Link to="/" className="brand-home" title="Về Tổng quan" aria-label="Về Tổng quan"><BrandMark /><span className="brand-name">{org.orgName}</span></Link>{envBadge}</div>
         <button type="button" className="rail-toggle" onClick={() => setRail((v) => !v)} aria-pressed={rail}
           title={rail ? 'Mở rộng menu' : 'Thu gọn menu'} aria-label={rail ? 'Mở rộng menu' : 'Thu gọn menu'}>{rail ? '»' : '«'}</button>
         <nav aria-label="Điều hướng chính">
           {SIDEBAR.filter((n) => n.to !== '/admin' || org.isAdmin).map((n) => (
-            <NavLink key={n.to} to={n.to} end={n.to === '/'} title={n.label} className={GROUP_START.has(n.to) ? 'nav-group' : undefined}>
+            <Fragment key={n.to}>
+            <NavLink to={n.to} end={n.to === '/'} title={n.label} className={({ isActive }) => [GROUP_START.has(n.to) && 'nav-group', (isActive || (n.to === '/' && loc.pathname.startsWith('/bookings'))) && 'active'].filter(Boolean).join(' ')}>
               <Icon name={n.icon} /><span>{n.label}</span>
               {n.to === '/reminders' && overdue > 0 && <span className="nav-count" title={`${overdue} việc quá hạn`}>{overdue}</span>}
+              {n.to === '/phi-cang' && owed > 0 && <span className="nav-count phi" title={`${owed} khoản phí chưa thu lại khách`}>{owed}</span>}
             </NavLink>
+            {/* Dang 23/12: chuông nằm ngay dưới Tổng quan, đầu thanh dành cho logo công ty */}
+            {n.to === '/' && <BellButton className="nav-bell" text="Thông báo" />}
+            </Fragment>
           ))}
         </nav>
         <div className="sidebar-user">

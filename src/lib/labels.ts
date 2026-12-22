@@ -21,7 +21,11 @@ export const TRANSPORT_LABEL: Record<TransportType, string> = {
   Import: 'Nhập khẩu',
   Export: 'Xuất khẩu',
   Domestic: 'Nội địa',
+  Other: 'Khác',
 }
+/** Loại hình của booking; "Khác" thì hiện chữ gõ tay (migration 0021) */
+export const typeLabel = (b: { transport_type: TransportType; transport_type_other?: string | null }) =>
+  (b.transport_type === 'Other' && b.transport_type_other?.trim()) || TRANSPORT_LABEL[b.transport_type] || b.transport_type
 export const ROLE_LABEL: Record<MemberRole, string> = {
   owner: 'Chủ sở hữu',
   admin: 'Quản trị',
@@ -64,4 +68,9 @@ export const FIELD_LABEL: Record<string, string> = {
   // Gói 1 (0006)
   packing_area: 'Khu vực đóng hàng',
   inspection: 'Kiểm hoá',
+  // Màn hình booking laptop (0021)
+  need_co: 'Xin CO',
+  need_quarantine: 'Kiểm dịch',
+  transport_type_other: 'Loại hình (gõ tay)',
+  sell_price: 'Giá bán',
 }

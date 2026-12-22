@@ -6,7 +6,7 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type BookingStatus =
   | 'New' | 'Pending' | 'Confirmed' | 'Dispatched' | 'In Transit' | 'Delivered' | 'Completed' | 'Cancelled'
-export type TransportType = 'Import' | 'Export' | 'Domestic'
+export type TransportType = 'Import' | 'Export' | 'Domestic' | 'Other'
 export type MemberRole = 'owner' | 'admin' | 'staff' | 'viewer'
 
 type Audit = {
@@ -71,6 +71,8 @@ export type BookingRow = Audit & {
   order_expiry_at?: string | null
   /** Khu vực đóng hàng of the booking (migration 0009) */
   packing_area?: string | null
+  /** Loại hình gõ tay khi transport_type = 'Other' (migration 0021) */
+  transport_type_other?: string | null
 }
 
 export type BookingUnitRow = Audit & {
@@ -99,6 +101,12 @@ export type BookingUnitRow = Audit & {
   inspection?: boolean
   // Phase 3C (0013): giá bán của xe/cont. Absent before migration 0013.
   sell_price?: number | null
+  // Màn hình booking laptop (0021): Xin CO, Kiểm dịch, mốc riêng từng xe. Absent before migration 0021.
+  need_co?: boolean
+  need_quarantine?: boolean
+  cutoff_at?: string | null
+  empty_return_at?: string | null
+  order_expiry_at?: string | null
 }
 
 /** Gói 2D (0008): driver list */
@@ -120,7 +128,8 @@ export type QuarantineLotRow = Audit & {
 }
 
 /** migration 0018: Phí cảng & cược (Dang 22/12) */
-export type PortFeeKind = 'import_delivery' | 'repair_deposit' | 'repair_fee' | 'other'
+/** lift, cont_deposit, extra: migration 0021 */
+export type PortFeeKind = 'import_delivery' | 'lift' | 'cont_deposit' | 'repair_deposit' | 'repair_fee' | 'extra' | 'other'
 export type PortFeeRow = Audit & {
   id: string
   org_id: string
@@ -220,6 +229,7 @@ export type ReminderStatus = 'open' | 'done' | 'cancelled'
 export type ReminderPriority = 'low' | 'normal' | 'high'
 export type ReminderSource = 'manual' | 'booking_transport' | 'unit_pickup' | 'unit_delivery'
   | 'booking_cutoff' | 'booking_empty_return' | 'booking_order_expiry'
+  | 'unit_cutoff' | 'unit_empty_return' | 'unit_order_expiry'
 
 export type ReminderRow = Audit & {
   id: string

@@ -59,6 +59,7 @@ const LABEL: Record<string, string> = {
   packing_area: 'Khu vực đóng hàng', seq: 'STT', driver_name: 'Tài xế', driver_phone: 'SĐT tài xế', truck_plate: 'Biển số xe',
   trailer_plate: 'Biển số mooc', container_no: 'Số cont', seal_no: 'Số seal', pickup_at: 'Giờ lấy hàng', delivery_at: 'Giờ giao hàng',
   cont_stage: 'Giai đoạn cont', packed_at: 'Đóng xong lúc', delivered_at: 'Giao xong lúc', inspection: 'Kiểm hoá', sell_price: 'Giá bán',
+  need_co: 'Xin CO', need_quarantine: 'Kiểm dịch', transport_type_other: 'Loại hình (gõ tay)',
   trip_no: 'Lần', purpose: 'Mục đích', trip_at: 'Thời điểm', state: 'Tình trạng',
   kind: 'Loại', title: 'Tiêu đề', due_at: 'Deadline', remind_at: 'Thời điểm nhắc', remind_before_min: 'Nhắc trước (phút)',
   source: 'Nguồn', priority: 'Ưu tiên', snooze_count: 'Số lần hoãn', snoozed_at: 'Hoãn lúc', completed_at: 'Hoàn thành lúc',

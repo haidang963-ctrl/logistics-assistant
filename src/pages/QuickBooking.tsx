@@ -231,7 +231,7 @@ export default function QuickBooking() {
           <Pick label="1. Tên khách" required value={customer} onChange={setCustomer} list={names(cust)} />
           <Field label="2. Loại hình">
             <select value={ttype} onChange={(e) => setTtype(e.target.value as TransportType)}>
-              {TRANSPORT_TYPES.slice().reverse().map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
+              {[...TRANSPORT_TYPES.slice().reverse(), ...(ttype === 'Other' ? ['Other' as const] : [])].map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
             </select>
           </Field>
         </div>
