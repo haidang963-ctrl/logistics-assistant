@@ -5,9 +5,8 @@ import { useAuth } from './lib/auth'
 import { isConfigured, supabase } from './lib/supabase'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
-import BookingList from './pages/BookingList'
+import Bookings from './pages/Bookings'
 import BookingForm from './pages/BookingForm'
-import BookingDetail from './pages/BookingDetail'
 import Dispatch from './pages/Dispatch'
 import Quotations from './pages/Quotations'
 import DataBackup from './pages/DataBackup'
@@ -65,9 +64,9 @@ function AppShell() {
     <Layout>
       <Routes>
         <Route path="/" element={<Dashboard />} />
-        <Route path="/bookings" element={<BookingList />} />
+        {/* Dang 22/12: một route cho danh sách + chi tiết, để laptop chia đôi không tải lại danh sách khi chọn booking */}
+        <Route path="/bookings/:id?" element={<Bookings />} />
         <Route path="/bookings/new" element={<NewBooking />} />
-        <Route path="/bookings/:id" element={<BookingDetail />} />
         <Route path="/bookings/:id/edit" element={<NewBooking />} />
         <Route path="/dispatch" element={<Dispatch />} />
         <Route path="/reminders" element={<Reminders />} />

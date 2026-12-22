@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { DateInput } from '../components/DateTimeInputs'
 import { EmptyState, ErrorBox, Loading, PageHeader, Dialog } from '../components/ui'
@@ -19,9 +19,11 @@ import { loadAllMaster, type MasterLists } from '../lib/master'
 import { loadFeeSums } from '../lib/portFees'
 import { fmtMoney } from '../lib/rates'
 
-export default function BookingList() {
+/** split: laptop chia đôi (Dang 22/12) — danh sách gọn bên trái, chi tiết booking đang chọn bên phải */
+export default function BookingList({ split }: { split?: { selectedId: string | null } } = {}) {
   const org = useOrg()
   const nav = useNavigate()
+  const location = useLocation()
   const [params, setParams] = useSearchParams()
   const latest = useRef(params)
   useEffect(() => { latest.current = params }, [params])
@@ -149,7 +151,7 @@ export default function BookingList() {
   function exportGate(purpose: 'pack' | 'deliver' | 'ask') { setXlsNote(''); setError(''); setGate(purpose) }
 
   return (
-    <section className="bk-page">
+    <section className={`bk-page${split ? ' bk-split-list' : ''}`}>
       {gate && <BrotexGatePicker orgId={org.orgId} filter={filter} purpose={gate === 'ask' ? undefined : gate} onClose={() => setGate(null)}
         onDone={(msg) => { setGate(null); setXlsNote(msg) }} />}
       <PageHeader title="Booking" subtitle={<span className="only-desktop">Tạo, tìm và cập nhật booking</span>}
@@ -245,7 +247,24 @@ export default function BookingList() {
 
         {rows.length > 0 && (
           <>
-            <div className="table-scroll only-desktop">
+            {split && (
+              <ul className="bk-mini only-desktop" data-testid="bk-mini">
+                {groupBookings(rows).map((g) => [
+                  <li key={`h-${g.key}`} className={`bk-mini-head bk-sep-${g.key}`}>{g.label} · {g.rows.length}</li>,
+                  ...g.rows.map((b) => (
+                    <li key={b.id} className={`bk-mini-row bk-g-${g.key}${split.selectedId === b.id ? ' sel' : ''}`}>
+                      <Link to={`/bookings/${b.id}${location.search}`} aria-current={split.selectedId === b.id ? 'true' : undefined}>
+                        <span className="bk-mini-l1"><b className="bk-code">{b.booking_code}</b><Status3 status={b.status} /></span>
+                        <span className="bk-mini-l2"><span className="bk-mini-cust">{b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</span>
+                          <span className="muted">{vehicleMix(b, b.booking_units ?? [])}</span></span>
+                        <ProgressCell list={prog.get(b.id)} />
+                      </Link>
+                    </li>
+                  )),
+                ])}
+              </ul>
+            )}
+            {!split && <div className="table-scroll only-desktop">
               <table className="table">
                 <thead>
                   <tr>
@@ -280,7 +299,7 @@ export default function BookingList() {
                   </Fragment>))}
                 </tbody>
               </table>
-            </div>
+            </div>}
 
             <ul className="list only-mobile pg-cards">
               {groupBookings(rows).map((g, gi) => [

@@ -1313,3 +1313,57 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .bd-unit.open { box-shadow: none; }
   .bd-unit .bd-unit-head { cursor: default; }
 }
+
+/* =========================================================================
+   Dang 22/12 (mock booking-chia-doi.html): menu trái thu thành thanh biểu tượng trên laptop (html.rail, nút » / «),
+   trang Booking chia đôi: danh sách gọn ~300px bên trái, chi tiết booking bên phải. iPhone không đổi.
+   ========================================================================= */
+.rail-toggle { display: none; }
+@media (min-width: 761px) {
+  .rail-toggle { display: block; align-self: flex-end; margin: -12px 2px 8px auto; background: rgba(255,255,255,.08); border: 0; color: #cbd5e1;
+    width: 26px; height: 24px; border-radius: 6px; cursor: pointer; font-size: 15px; line-height: 1; }
+  .rail-toggle:hover { background: rgba(255,255,255,.16); color: #fff; }
+  html.rail { --sidebar-w: 68px; }
+  html.rail .sidebar { padding: var(--sp-3) var(--sp-2); }
+  html.rail .sidebar .brand { justify-content: center; padding: 4px 0 16px; flex-wrap: wrap; }
+  html.rail .sidebar .brand span, html.rail .sidebar nav a span:not(.nav-count), html.rail .sidebar-user .org, html.rail .sidebar-user .who,
+  html.rail .sidebar-user .role, html.rail .sidebar-user button span { display: none; }
+  html.rail .sidebar nav a { justify-content: center; padding: 11px 0; position: relative; }
+  html.rail .sidebar nav a .nav-count { position: absolute; top: 2px; right: 2px; }
+  html.rail .sidebar-user { padding: var(--sp-3) 0 0; text-align: center; }
+  html.rail .rail-toggle { margin: -8px auto 10px; }
+
+  /* Booking chia đôi */
+  .bk-split { display: grid; grid-template-columns: 310px minmax(0, 1fr); gap: 18px; align-items: start; }
+  .bk-split-left { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; border-radius: var(--radius);
+    background: var(--surface); border: 1px solid var(--line); }
+  .bk-split-right { min-width: 0; }
+  .bk-split-right .bd-back { display: none; }
+  .bk-split-list .page-header { padding: 12px 12px 4px; margin: 0; flex-direction: column; align-items: stretch; gap: 8px; }
+  .bk-split-list .page-header h1 { font-size: 20px; }
+  .bk-split-list .page-header .page-actions-inline { display: flex !important; flex-wrap: wrap; gap: 6px; }
+  .bk-split-list .page-header .page-actions-inline .btn { height: 32px; padding: 0 10px; font-size: 13px; }
+  .bk-split-list .page-subtitle { display: none; }
+  .bk-split-list .bk-card { border: 0; box-shadow: none; border-radius: 0; }
+  .bk-split-list .toolbar { flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+  .bk-split-list .toolbar .search { flex: 1 1 100%; }
+  .bk-split-list .toolbar select { flex: 1 1 calc(50% - 6px); min-width: 0; }
+  .bk-split-list .toolbar .range { flex: 1 1 100%; display: flex; gap: 4px; align-items: center; }
+  .bk-split-list .toolbar .range .dt-input { flex: 1; width: auto; }
+  .bk-split-list .toolbar .count { flex: 1 1 100%; }
+  .bk-mini { list-style: none; margin: 0; padding: 0; }
+  .bk-mini-head { background: #f3f4f6; color: var(--text-2); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; padding: 6px 12px; }
+  .bk-mini-head.bk-sep-done, .bk-mini-head.bk-sep-cancel { margin-top: 12px; }
+  .bk-mini-row a { display: flex; flex-direction: column; gap: 3px; padding: 8px 12px 9px; border-bottom: 1px solid #f1f3f6; border-left: 4px solid transparent;
+    color: var(--text); text-decoration: none; }
+  .bk-mini-row a:hover { background: #f8fafc; }
+  .bk-mini-row.sel a { background: var(--blue-50); border-left-color: var(--blue); }
+  .bk-mini-l1 { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .bk-mini-l1 .bk-code { font-size: 14px; }
+  .bk-mini-l2 { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+  .bk-mini-cust { color: var(--blue-700); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bk-mini-l2 .muted { white-space: nowrap; flex: none; }
+  .bk-mini-row .pg-cell { font-size: 12px; }
+  .bk-mini-row.bk-g-done a, .bk-mini-row.bk-g-cancel a { opacity: .55; }
+  .bk-mini-row.bk-g-cancel .bk-code { text-decoration: line-through; }
+}

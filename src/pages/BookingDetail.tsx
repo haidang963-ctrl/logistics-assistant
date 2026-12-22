@@ -165,7 +165,7 @@ export default function BookingDetail() {
   return (
     <section>
       <div className="page-header">
-        <Link to="/bookings" className="btn btn-ghost"><Icon name="back" size={16} /> Danh sách booking</Link>
+        <Link to="/bookings" className="btn btn-ghost bd-back"><Icon name="back" size={16} /> Danh sách booking</Link>
         {org.canEdit && (
           <div className="page-actions only-desktop">
             <button className="btn" onClick={() => setStatusOpen(true)}>Đổi trạng thái</button>
