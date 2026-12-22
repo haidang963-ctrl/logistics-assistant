@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { DateInput } from '../components/DateTimeInputs'
@@ -18,6 +18,10 @@ import { ContLines, ProgressCell, ProgressDetail, useProgress } from '../compone
 import { loadAllMaster, type MasterLists } from '../lib/master'
 import { loadFeeSums } from '../lib/portFees'
 import { fmtMoney } from '../lib/rates'
+
+const LEFT_KEY = 'la-bk-left'
+const LEFT_DEFAULT = 310
+const clampW = (w: number) => Math.min(640, Math.max(240, Math.round(w)))
 
 /** split: laptop chia đôi (Dang 22/12) — danh sách gọn bên trái, chi tiết booking đang chọn bên phải */
 export default function BookingList({ split }: { split?: { selectedId: string | null; detail: ReactNode } } = {}) {
@@ -150,6 +154,21 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
   const [gate, setGate] = useState<'pack' | 'deliver' | 'ask' | null>(null)
   function exportGate(purpose: 'pack' | 'deliver' | 'ask') { setXlsNote(''); setError(''); setGate(purpose) }
 
+  // Laptop chia đôi: kéo vạch giữa để đổi độ rộng danh sách (Dang 22/12), nhớ trên máy, bấm đúp về mặc định
+  const [leftW, setLeftW] = useState(() => clampW(Number(localStorage.getItem(LEFT_KEY)) || LEFT_DEFAULT))
+  function saveLeftW(w: number) { const v = clampW(w); setLeftW(v); localStorage.setItem(LEFT_KEY, String(v)) }
+  function startDrag(e: ReactPointerEvent<HTMLDivElement>) {
+    e.preventDefault()
+    const startX = e.clientX, startW = leftW
+    let last = startW
+    const move = (ev: PointerEvent) => { last = clampW(startW + ev.clientX - startX); setLeftW(last) }
+    const up = () => {
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up)
+      document.body.classList.remove('bk-dragging'); localStorage.setItem(LEFT_KEY, String(last))
+    }
+    document.body.classList.add('bk-dragging')
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
+  }
   // Laptop chia đôi: danh sách gọn (đặt dưới khối tiêu đề + bộ lọc, bên trái), chi tiết bên phải
   const miniList = split && rows.length > 0 ? (
               <ul className="bk-mini only-desktop" data-testid="bk-mini">
@@ -331,11 +350,13 @@ export default function BookingList({ split }: { split?: { selectedId: string | 
         )}
       </div>
       {split && (
-        <div className="bk-split only-desktop">
+        <div className="bk-split only-desktop" style={{ gridTemplateColumns: `${leftW}px 10px minmax(0, 1fr)` }}>
           <div className="bk-split-left">
             {miniList}
             {more && <div style={{ padding: 10 }}><button className="btn btn-block btn-sm" onClick={loadMore} disabled={loading}>Tải thêm</button></div>}
           </div>
+          <div className="bk-divider" role="separator" aria-orientation="vertical" aria-label="Kéo để đổi độ rộng danh sách"
+            title="Kéo sang trái / phải để đổi độ rộng · bấm đúp để về mặc định" onPointerDown={startDrag} onDoubleClick={() => saveLeftW(LEFT_DEFAULT)} />
           <div className="bk-split-right">{split.detail}</div>
         </div>
       )}
