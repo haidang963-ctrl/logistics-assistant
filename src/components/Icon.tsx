@@ -30,6 +30,7 @@ const PATHS = {
   note: 'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h6',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   check: 'M20 6L9 17l-5-5',
+  cash: 'M2 7h20v10H2zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5M6 12h.01M18 12h.01',
   snooze: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2M4 3l3 3M20 3l-3 3',
 } as const
 
