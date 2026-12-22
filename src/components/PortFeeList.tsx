@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { DateInput } from './DateTimeInputs'
 import { ConfirmDialog, Dialog } from './ui'
 import {
-  DEPOSIT_LABEL, KINDS, KIND_LABEL, PAYER_LABEL, PLACE_HINTS, contLabel, deletePortFee, portTotals, updatePortFee,
+  DEPOSIT_LABEL, KINDS, KIND_LABEL, PAYER_LABEL, PLACE_HINTS, contLabel, deletePortFee, isDeposit, portTotals, updatePortFee,
   type PortFee, type PortFeeField,
 } from '../lib/portFees'
 import { fmtMoney, moneyDigits } from '../lib/rates'
@@ -15,7 +15,7 @@ type Val = string | number | boolean | null
 export interface UnitOpt { id: string; label: string }
 
 /** Lưu từng ô, lần lượt theo dòng, luôn dùng version mới nhất */
-function useSaver(rows: PortFee[], setRows: Dispatch<SetStateAction<PortFee[]>>, onError: (m: string) => void) {
+export function useSaver(rows: PortFee[], setRows: Dispatch<SetStateAction<PortFee[]>>, onError: (m: string) => void) {
   const ref = useRef(rows)
   useEffect(() => { ref.current = rows }, [rows])
   const queue = useRef(new Map<string, Promise<void>>())
@@ -133,7 +133,7 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
             <label>Ai trả<PayerSelect r={editRow} readOnly={readOnly} save={save} /></label>
             <label>Số tiền<Cell r={editRow} f="amount" readOnly={readOnly} save={save} placeholder="0" /></label>
             <label>Số HĐ<Cell r={editRow} f="invoice_no" readOnly={readOnly} save={save} placeholder="Số HĐ" /></label>
-            {editRow.fee_kind === 'repair_deposit' && <label>Cược<Deposit r={editRow} readOnly={readOnly} save={save} /></label>}
+            {isDeposit(editRow.fee_kind) && <label>Cược<Deposit r={editRow} readOnly={readOnly} save={save} /></label>}
             <label>Ghi chú<Cell r={editRow} f="notes" readOnly={readOnly} save={save} placeholder="Ghi chú" /></label>
           </div>
         </Dialog>
@@ -148,9 +148,9 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
   )
 }
 
-type Save = (id: string, f: PortFeeField, v: Val) => void
+export type Save = (id: string, f: PortFeeField, v: Val) => void
 
-function Cell({ r, f, readOnly, save, placeholder, list }: {
+export function Cell({ r, f, readOnly, save, placeholder, list }: {
   r: PortFee; f: 'place' | 'amount' | 'invoice_no' | 'notes'; readOnly: boolean; save: Save; placeholder: string; list?: string
 }) {
   const money = f === 'amount'
@@ -176,7 +176,7 @@ function Cell({ r, f, readOnly, save, placeholder, list }: {
   )
 }
 
-function KindSelect({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
+export function KindSelect({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
   if (readOnly) return <span className="pf-ro">{KIND_LABEL[r.fee_kind]}</span>
   return (
     <select aria-label="Loại phí" value={r.fee_kind} onChange={(e) => save(r.id, 'fee_kind', e.target.value)}>
@@ -184,7 +184,7 @@ function KindSelect({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save
     </select>
   )
 }
-function PayerSelect({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
+export function PayerSelect({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
   if (readOnly) return <span className="pf-ro">{PAYER_LABEL[r.payer]}</span>
   return (
     <select aria-label="Ai trả" value={r.payer} onChange={(e) => save(r.id, 'payer', e.target.value)}>
@@ -200,13 +200,13 @@ function UnitSelect({ r, units, save }: { r: PortFee; units: UnitOpt[]; save: Sa
     </select>
   )
 }
-function Collected({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
+export function Collected({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
   if (r.payer === 'customer') return <span className="muted">—</span>
   return <input type="checkbox" className="pf-ck" aria-label="Đã thu khách" checked={r.collected} disabled={readOnly}
     onChange={(e) => save(r.id, 'collected', e.target.checked)} />
 }
-function Deposit({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
-  if (r.fee_kind !== 'repair_deposit') return <span className="muted">—</span>
+export function Deposit({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
+  if (!isDeposit(r.fee_kind)) return <span className="muted">—</span>
   if (readOnly) return <span className="pf-ro">{r.deposit_state === 'refunded' ? `Đã hoàn${r.refunded_on ? ` ${fmtDate(r.refunded_on)}` : ''}` : 'Đang giữ'}</span>
   return (
     <span className="pf-dep">

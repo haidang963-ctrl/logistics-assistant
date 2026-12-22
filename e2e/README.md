@@ -34,3 +34,6 @@ staff/viewer permissions; 360/390/768/1366 layouts; dashboard counts. Needs migr
 overdue reminders that stay and notify once across devices, >300 completed/cancelled rows (server paging + filters),
 Vietnam time on devices set to US / Japan time zones, two-device conflict + sync, "Sắp tới (7 ngày)".
 Screenshots: `e2e/screenshots/acceptance-2a/`.
+
+`node e2e/laptop-board.mjs` (needs migration 0021, fresh database + `e2e/seed-users.sql`) covers the laptop booking screen: new / edit booking,
+per-truck cards, progress, fees, reminders, Brotex, filters + Excel, unsaved-changes guard, viewer role, 900–1440 px, phone unchanged.

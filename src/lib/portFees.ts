@@ -16,12 +16,17 @@ export const MISSING_PORT_MSG = 'Cần chạy migration 0018 (bảng Phí cảng
 export const PORT_CONFLICT_MSG = 'Khoản này vừa được người khác sửa. Hãy tải lại trang.'
 
 export const KIND_LABEL: Record<PortFeeKind, string> = {
-  import_delivery: 'Phí giao cont hàng nhập',
+  import_delivery: 'Phí làm hàng nhập',
+  lift: 'Phí nâng hạ',
+  cont_deposit: 'Cược cont',
   repair_deposit: 'Cược sửa chữa cont',
   repair_fee: 'Phí sửa chữa cont',
+  extra: 'Phí phát sinh',
   other: 'Phí khác',
 }
 export const KINDS = Object.keys(KIND_LABEL) as PortFeeKind[]
+/** Cược (có Đang giữ / Đã hoàn), không phải phí thu lại khách */
+export const isDeposit = (k: PortFeeKind) => k === 'repair_deposit' || k === 'cont_deposit'
 export const PAYER_LABEL = { us: 'Mình chi', customer: 'Khách tự trả' } as const
 export const DEPOSIT_LABEL = { holding: 'Đang giữ', refunded: 'Đã hoàn' } as const
 /** Gợi ý ô Nơi thu (gõ tự do được) */
@@ -47,7 +52,7 @@ export function portTotals(rows: TotRow[]): PortTotals {
     const a = Number(r.amount ?? 0) || 0
     if (r.payer === 'customer') { t.customerPaid += a; continue }
     t.paid += a
-    if (r.fee_kind === 'repair_deposit') {
+    if (isDeposit(r.fee_kind)) {
       if (r.deposit_state !== 'refunded') { t.holding += a; t.holdingCount++ }
     } else if (!r.collected) { t.owed += a; t.owedCount++ }
   }
@@ -115,7 +120,7 @@ export async function addPortFee(orgId: string, bookingId: string, unitId: strin
 /** Sửa một ô, có kiểm version: 0 dòng → người khác vừa sửa */
 export async function updatePortFee(id: string, version: number, patch: Partial<Pick<PortFeeRow, PortFeeField>>): Promise<PortFee> {
   const { data, error } = await supabase.from('port_fees').update(patch).eq('id', id).eq('version', version).select(SELECT)
-  if (error) throw error
+  if (error) throw /port_fees_fee_kind_check/.test(error.message ?? '') ? new Error('Loại phí này cần chạy migration 0021 trên database trước.') : error
   if (!data?.length) throw new Error(PORT_CONFLICT_MSG)
   return data[0] as unknown as PortFee
 }

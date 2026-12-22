@@ -157,6 +157,12 @@ export interface UnitDraft {
   /** Gói 1 (migration 0006): saved right after save_booking, matched by position (= seq) */
   packing_area: string
   inspection: boolean
+  /** Màn hình booking laptop (migration 0021); undefined = form không có ô này, giữ nguyên */
+  need_co?: boolean
+  need_quarantine?: boolean
+  cutoff_at?: string | null
+  empty_return_at?: string | null
+  order_expiry_at?: string | null
 }
 
 export interface BookingDraft {
@@ -180,7 +186,26 @@ export interface BookingDraft {
   order_expiry_at: string | null
   /** Khu vực đóng hàng of the booking (migration 0009), saved right after save_booking */
   packing_area: string
+  /** Loại hình gõ tay khi transport_type = 'Other' (migration 0021) */
+  transport_type_other?: string
 }
+
+const str = (v: string | null | undefined) => v ?? ''
+/** Booking đang lưu -> bản nháp để sửa rồi lưu lại bằng saveBooking */
+export const bookingDraftOf = (x: Booking): BookingDraft => ({
+  id: x.id, version: x.version, booking_date: x.booking_date, transport_type: x.transport_type,
+  customer_name: x.customer_name, pickup_location: str(x.pickup_location), delivery_location: str(x.delivery_location),
+  transport_at: x.transport_at, vehicle_type: str(x.vehicle_type), unit_count: x.unit_count,
+  supplier_name: str(x.supplier_name), status: x.status, special_instructions: str(x.special_instructions),
+  internal_notes: str(x.internal_notes), cutoff_at: x.cutoff_at ?? null, empty_return_at: x.empty_return_at ?? null,
+  order_expiry_at: x.order_expiry_at ?? null, packing_area: str(x.packing_area), transport_type_other: str(x.transport_type_other),
+})
+export const unitDraftOf = (u: BookingUnit): UnitDraft => ({
+  id: u.id, version: u.version, vehicle_type: str(u.vehicle_type), driver_name: str(u.driver_name), driver_phone: str(u.driver_phone),
+  truck_plate: str(u.truck_plate), trailer_plate: str(u.trailer_plate), container_no: str(u.container_no), seal_no: str(u.seal_no),
+  pickup_at: u.pickup_at, delivery_at: u.delivery_at, status: u.status, notes: str(u.notes), packing_area: str(u.packing_area),
+  inspection: u.inspection ?? false,
+})
 
 export const DEADLINE_FIELDS = [
   { key: 'cutoff_at', label: 'Giao hàng trước cut-off' },
@@ -197,7 +222,7 @@ export async function saveBooking(
 ): Promise<Booking> {
   const args = {
     p_org: orgId,
-    p_booking: (({ packing_area: _a, ...x }) => x)(booking) as unknown as Json,
+    p_booking: (({ packing_area: _a, transport_type_other: _o, ...x }) => x)(booking) as unknown as Json,
     p_units: units.map(({ packing_area: _p, inspection: _i, ...u }) => u) as unknown as Json,
     p_new_master: newMaster as unknown as Json,
   }
@@ -213,8 +238,9 @@ export async function saveBooking(
     await saveUnitExtras(old.data as unknown as Booking, units)
     return old.data as unknown as Booking
   }
-  if (error) throw error
+  if (error) throw /bookings_transport_type_check/.test(error.message ?? '') ? new Error(NEED_0021) : error
   await saveBookingPackingArea(data as unknown as Booking, booking.packing_area)
+  await saveTypeOther(data as unknown as Booking, booking)
   await saveUnitExtras(data as unknown as Booking, units)
   return data as unknown as Booking
 }
@@ -232,6 +258,15 @@ async function saveBookingPackingArea(b: Booking, value: string) {
   }
 }
 
+export const NEED_0021 = 'Phần này cần cập nhật cơ sở dữ liệu trước (migration 0021).'
+/** Loại hình "Khác": chữ gõ tay (0021), ghi ngay sau save_booking */
+async function saveTypeOther(b: Booking, d: BookingDraft) {
+  const v = (d.transport_type === 'Other' && d.transport_type_other?.trim()) || null
+  if ((b.transport_type_other ?? null) === v) return
+  const { error } = await supabase.from('bookings').update({ transport_type_other: v }).eq('id', b.id).select('id')
+  if (error) throw new Error(`Booking đã lưu, nhưng chưa lưu được tên loại hình: ${error.code === 'PGRST204' ? NEED_0021 : error.message}`)
+}
+
 /** Khu vực đóng hàng + Kiểm hoá per xe/cont: save_booking does not know these columns, so they are written
  *  right after it (units are stored in form order, seq 1..n). Only changed values are sent. */
 async function saveUnitExtras(b: Booking, units: UnitDraft[]) {
@@ -244,11 +279,20 @@ async function saveUnitExtras(b: Booking, units: UnitDraft[]) {
     const area = u.packing_area.trim() || null
     if ((r.packing_area ?? null) !== area) patch.packing_area = area
     if ((r.inspection ?? false) !== u.inspection) patch.inspection = u.inspection
+    if ('need_co' in r) {
+      if (u.need_co !== undefined && r.need_co !== u.need_co) patch.need_co = u.need_co
+      if (u.need_quarantine !== undefined && r.need_quarantine !== u.need_quarantine) patch.need_quarantine = u.need_quarantine
+      for (const k of ['cutoff_at', 'empty_return_at', 'order_expiry_at'] as const)
+        if (u[k] !== undefined && !sameTime(r[k], u[k])) patch[k] = u[k]
+    }
     if (!Object.keys(patch).length) continue
     const up = await supabase.from('booking_units').update(patch).eq('id', r.id).select('id')
-    if (up.error) throw new Error(`Booking đã lưu, nhưng chưa lưu được Khu vực đóng hàng / Kiểm hoá của xe ${i + 1}: ${up.error.message}`)
+    if (up.error) throw new Error(`Booking đã lưu, nhưng chưa lưu được Khu vực đóng hàng / Kiểm hoá / mốc ngày của xe ${i + 1}: ${up.error.message}`)
   }
 }
+
+export const sameTime = (a: string | null | undefined, b: string | null | undefined) =>
+  a && b ? Date.parse(a) === Date.parse(b) : !a && !b
 
 /** "2 × 40HC" hoặc khi trộn loại xe (Dang 21/12): "1 × 40HC + 1 × Tải 5T" — theo các xe chưa huỷ */
 export function vehicleMix(b: Pick<Booking, 'unit_count' | 'vehicle_type'>, units: { status: BookingStatus; vehicle_type?: string | null }[]): string {
@@ -322,4 +366,12 @@ export async function getHistory(bookingId: string): Promise<{ logs: AuditLogRow
 
 export function route(b: Pick<Booking, 'pickup_location' | 'delivery_location'>): string {
   return [b.pickup_location, b.delivery_location].filter(Boolean).join(' → ')
+}
+
+/** Sửa vài ô của booking, có khoá phiên bản */
+export async function updateBooking(b: Booking, patch: Partial<Booking>): Promise<Booking> {
+  const { data, error } = await supabase.from('bookings').update(patch).eq('id', b.id).eq('version', b.version).select()
+  if (error) throw error
+  if (!data?.length) throw new Error('Booking vừa được người khác cập nhật. Hãy tải lại trang.')
+  return data[0]
 }

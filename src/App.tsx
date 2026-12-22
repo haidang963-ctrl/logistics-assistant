@@ -1,11 +1,14 @@
-import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import Layout from './components/Layout'
+import { useWide } from './lib/hooks'
 import { Loading } from './components/ui'
 import { useAuth } from './lib/auth'
 import { isConfigured, supabase } from './lib/supabase'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
-import Bookings from './pages/Bookings'
+import BookingBoard from './pages/BookingBoard'
+import BookingDetail from './pages/BookingDetail'
+import BookingList from './pages/BookingList'
 import BookingForm from './pages/BookingForm'
 import Dispatch from './pages/Dispatch'
 import Quotations from './pages/Quotations'
@@ -24,6 +27,20 @@ import PortFees from './pages/PortFees'
 function NewBooking() {
   const [p] = useSearchParams()
   return p.get('full') ? <BookingForm /> : <QuickBooking />
+}
+
+/** Dang 22/12: laptop dùng chung một màn hình cho Tổng quan, danh sách, chi tiết, New Booking và Sửa booking (BookingBoard);
+ *  điện thoại giữ các trang riêng như cũ. Cùng một component ở mọi route nên mở / đóng booking không tải lại bảng. */
+function Home() {
+  const wide = useWide()
+  const { id } = useParams()
+  const { pathname } = useLocation()
+  const [p] = useSearchParams()
+  const form = pathname === '/bookings/new' || pathname.endsWith('/edit')
+  if (wide && !(form && p.get('full'))) return <BookingBoard />
+  if (form) return <NewBooking />
+  if (pathname === '/') return <Dashboard />
+  return id ? <BookingDetail /> : <BookingList />
 }
 
 export default function App() {
@@ -63,11 +80,10 @@ function AppShell() {
   return (
     <Layout>
       <Routes>
-        <Route path="/" element={<Dashboard />} />
-        {/* Dang 22/12: một route cho danh sách + chi tiết, để laptop chia đôi không tải lại danh sách khi chọn booking */}
-        <Route path="/bookings/:id?" element={<Bookings />} />
-        <Route path="/bookings/new" element={<NewBooking />} />
-        <Route path="/bookings/:id/edit" element={<NewBooking />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/bookings/:id?" element={<Home />} />
+        <Route path="/bookings/new" element={<Home />} />
+        <Route path="/bookings/:id/edit" element={<Home />} />
         <Route path="/dispatch" element={<Dispatch />} />
         <Route path="/reminders" element={<Reminders />} />
         <Route path="/calendar" element={<Calendar />} />

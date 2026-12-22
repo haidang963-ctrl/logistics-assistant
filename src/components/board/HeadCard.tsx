@@ -1,0 +1,75 @@
+// Đầu booking: tên khách, khu vực đóng hàng, tuyến, loại hình, ngày dự kiến gom từ các xe, nhà vận tải, ghi chú.
+import { useState } from 'react'
+import { dateGroupText, dateGroups } from '../../lib/board'
+import type { Head, SaveCtx } from '../../lib/boardSave'
+import type { TransportType } from '../../lib/database.types'
+import { TRANSPORT_LABEL } from '../../lib/labels'
+import type { MasterItem } from '../../lib/master'
+import Icon from '../Icon'
+import Status3 from '../Status3'
+import { AreaPicker, Arrow, T } from './inputs'
+
+const names = (l: MasterItem[]) => l.filter((x) => x.active).map((x) => x.name)
+const TYPES: TransportType[] = ['Import', 'Export', 'Domestic', 'Other']
+const MAX_LINES = 3
+
+export default function HeadCard({ h, set, code, status, typeText, mix, units, editing, isNew, readOnly, busy, brxWarn, ctx, onEdit, onUndo, onSave, onClose, onNote }: {
+  h: Head; set: (p: Partial<Head>) => void; code?: string; status?: string; typeText: string; mix: string
+  units: { status: string; pickup_at: string | null; delivery_at: string | null }[]
+  editing: boolean; isNew: boolean; readOnly: boolean; busy: boolean; brxWarn: boolean; ctx: SaveCtx
+  onEdit: () => void; onUndo: () => void; onSave: () => void; onClose: () => void; onNote: (v: string) => void
+}) {
+  const [all, setAll] = useState(false)
+  const imp = h.transport_type === 'Import'
+  const groups = dateGroups(units)
+  const shown = all || groups.length <= MAX_LINES ? groups : groups.slice(0, MAX_LINES)
+  const rest = groups.slice(shown.length).reduce((n, g) => n + g.n, 0)
+  return (
+    <div className="bh">
+      <div className="act">
+        {editing ? <>
+          <button type="button" className="b sm" disabled={busy} onClick={isNew ? onClose : onUndo}>{isNew ? 'Huỷ' : 'Bỏ thay đổi'}</button>
+          <button type="button" className="b pri sm" disabled={busy} onClick={onSave}>{busy ? 'Đang lưu…' : 'Lưu booking'}</button>
+        </> : <>
+          {!readOnly && <button type="button" className="b sm" disabled={busy} onClick={onEdit}><Icon name="edit" size={14} /> Sửa booking</button>}
+          <button type="button" className="b txt sm" onClick={onClose}>Thu lại <Arrow dir="up" /></button>
+        </>}
+      </div>
+      {editing ? (
+        <div className="l one"><T name="Tên khách hàng" className="big" width={300} placeholder="Tên khách hàng *" value={h.customer_name} list={names(ctx.master.customer)} onChange={(v) => set({ customer_name: v })} />
+          <AreaPicker value={h.packing_area} onChange={(v) => set({ packing_area: v })} /></div>
+      ) : <div className="nm">{h.customer_name}{h.packing_area ? ` - ${h.packing_area}` : ''}</div>}
+      <div className="l">{code ? <><span className="code">{code}</span><Status3 status={status ?? ''} /></> : <span className="auto">Số booking: máy tự đặt khi lưu</span>}</div>
+      {editing ? (
+        <div className="l">
+          <T name="Từ: điểm lấy hàng" placeholder="Từ: điểm lấy hàng" width={250} value={h.pickup_location} list={names(ctx.master.location)} onChange={(v) => set({ pickup_location: v })} /> →
+          <T name="Đến: điểm giao hàng" placeholder="Đến: điểm giao hàng" width={250} value={h.delivery_location} list={names(ctx.master.location)} onChange={(v) => set({ delivery_location: v })} /> ·
+          <span className="auto">{mix} (theo thẻ xe)</span> ·
+          <select className="i" aria-label="Loại hình" style={{ width: 150 }} value={h.transport_type} onChange={(e) => set({ transport_type: e.target.value as TransportType })}>
+            {TYPES.map((t) => <option key={t} value={t} disabled={t === 'Other' && !ctx.has21}>{t === 'Other' ? 'Khác (nhập tay)' : TRANSPORT_LABEL[t]}</option>)}
+          </select>
+          {h.transport_type === 'Other' && <T name="Loại hình khác" placeholder="Gõ loại hình" width={170} max={60} value={h.transport_type_other} onChange={(v) => set({ transport_type_other: v })} />}
+        </div>
+      ) : <div className="l">{[[h.pickup_location, h.delivery_location].filter(Boolean).join(' → ') || 'Chưa có tuyến', mix, typeText].join(' · ')}</div>}
+      {brxWarn && <p className="canh" role="alert">Khách Brotex: chọn loại hình Nội địa thì mới có tài xế đóng hàng / kéo giao riêng và ngày neo cho từng cont.</p>}
+      {isNew && !units.some((u) => u.pickup_at || u.delivery_at)
+        ? <div className="l"><span className="auto">{imp ? 'Pickup' : 'Đóng'} dự kiến · Giao dự kiến: tự gom từ thẻ xe</span></div>
+        : <div className="dts" data-testid="head-dates">
+            {shown.map((g, i) => <div key={i}>{groups.length > 1 && <b>{g.n} xe: </b>}{dateGroupText(g, imp).replace(/^c/, (c) => (groups.length > 1 ? c : 'C'))}</div>)}
+            {groups.length > MAX_LINES && <button type="button" className="lk" onClick={() => setAll((x) => !x)}>{all ? 'Thu gọn' : `+ ${rest} xe khác`}</button>}
+          </div>}
+      <div className="l m">Nhà vận tải: {editing ? <T name="Nhà vận tải" placeholder="Chọn nhà vận tải" width={220} value={h.supplier_name} list={names(ctx.master.supplier)} onChange={(v) => set({ supplier_name: v })} /> : h.supplier_name || '—'}</div>
+      <label className="note"><b>Ghi chú</b>
+        <NoteBox key={editing ? 'edit' : h.note} value={h.note} live={editing} disabled={readOnly || busy} onChange={(v) => (editing ? set({ note: v }) : onNote(v))} /></label>
+    </div>
+  )
+}
+
+/** Đang sửa booking: theo từng chữ. Ngoài ra: rời ô (hoặc Ctrl+Enter) là lưu. */
+function NoteBox({ value, live, disabled, onChange }: { value: string; live: boolean; disabled: boolean; onChange: (v: string) => void }) {
+  const [t, setT] = useState(value)
+  return <textarea rows={1} aria-label="Ghi chú" value={live ? value : t} disabled={disabled} maxLength={2000} placeholder="Ghi chung cho cả lô; riêng xe nào thì ghi rõ"
+    onChange={(e) => (live ? onChange(e.target.value) : setT(e.target.value))}
+    onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.blur(); else if (e.key === 'Escape') { setT(value) } }}
+    onBlur={() => { if (!live && t.trim() !== value.trim()) onChange(t) }} />
+}

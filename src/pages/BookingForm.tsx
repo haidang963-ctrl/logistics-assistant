@@ -230,7 +230,7 @@ export default function BookingForm() {
             </Field>
             <Field label="Loại vận chuyển" required>
               <select value={b.transport_type} onChange={(e) => setField('transport_type', e.target.value as TransportType)}>
-                {TRANSPORT_TYPES.map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
+                {[...TRANSPORT_TYPES, ...(b.transport_type === 'Other' ? ['Other' as const] : [])].map((t) => <option key={t} value={t}>{TRANSPORT_LABEL[t]}</option>)}
               </select>
             </Field>
             <MasterInput label="Khách hàng" required className="span-2" value={b.customer_name} list={master.customer}

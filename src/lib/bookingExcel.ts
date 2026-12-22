@@ -9,7 +9,7 @@
 import { supabase } from './supabase'
 import { listBookings, route, type BookingFilter, type BookingListRow } from './bookings'
 import { loadBrotexForBookings, type BrotexContainer, type UnitTrip } from './brotex'
-import { TRANSPORT_LABEL } from './labels'
+import { typeLabel } from './labels'
 import type { BookingStatus, BookingUnitRow, TransportType, TripPurpose } from './database.types'
 import { fmtDate, fmtDateTime, vnToday } from './time'
 
@@ -25,6 +25,7 @@ export const PURPOSE_TEXT: Record<TransportType, string> = {
   Export: 'Giao hàng xuất',
   Import: 'Giao hàng nhập',
   Domestic: 'Giao hàng',
+  Other: 'Giao hàng',
 }
 const BRX_PURPOSE: Record<TripPurpose, string> = { pack: 'Đóng hàng', deliver: 'Giao hàng' }
 
@@ -56,7 +57,7 @@ export function buildSummaryRows(bookings: BookingListRow[], units: UnitLite[], 
 
   const out: Cell[][] = [SUMMARY_HEADER]
   for (const b of bookings) {
-    const head = [b.booking_code, fmtDate(b.booking_date), TRANSPORT_LABEL[b.transport_type] ?? b.transport_type,
+    const head = [b.booking_code, fmtDate(b.booking_date), typeLabel(b),
       b.customer_name ?? '', route(b)]
     const bookingCancelled = b.status === 'Cancelled'
     const list = [...(unitsOf.get(b.id) ?? [])].sort((a, z) => a.seq - z.seq)

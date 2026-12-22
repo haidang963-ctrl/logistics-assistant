@@ -1497,3 +1497,14 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .content > section:not(.ov) .toolbar .count { font-size: 12px; }
   .content > section:not(.ov) > .card, .content > section:not(.ov) > .bk-card { margin-bottom: 8px; }
 }
+
+/* Dang 22/12 (mẫu laptop đã duyệt): laptop bỏ hiệu ứng bóng nước, nút chính phẳng màu navy. Điện thoại giữ như cũ. */
+@media (min-width: 761px) {
+  .btn-primary, .btn-primary:hover:not(:disabled) { background: var(--navy); border-color: var(--navy); box-shadow: none; text-shadow: none; transform: none; border-radius: 8px; }
+  .btn-primary:hover:not(:disabled) { background: var(--navy-700); }
+  .btn-primary::before { display: none; }
+  .content > section:not(.ov) > .page-header .btn:not(.btn-primary):not(.btn-ghost), .content > section:not(.ov) .toolbar .btn:not(.btn-primary):not(.btn-ghost),
+  .content > section:not(.ov) > .page-header .btn:not(.btn-primary):not(.btn-ghost):hover:not(:disabled), .content > section:not(.ov) .toolbar .btn:not(.btn-primary):not(.btn-ghost):hover:not(:disabled) {
+    background: #fff; border-color: var(--line-strong); box-shadow: none; }
+  .nav-count.phi { background: #be185d; }
+}

@@ -29,10 +29,13 @@ export const SOURCE_LABEL: Record<ReminderSource, string> = {
   manual: 'Nhập tay', booking_transport: 'Giờ vận chuyển (booking)', unit_pickup: 'Giờ lấy hàng (xe)', unit_delivery: 'Giờ giao hàng (xe)',
   booking_cutoff: 'Tự động từ mốc cut-off của booking', booking_empty_return: 'Tự động từ hạn trả rỗng của booking',
   booking_order_expiry: 'Tự động từ hạn lệnh của booking',
+  unit_cutoff: 'Tự động từ giờ cắt máng của xe', unit_empty_return: 'Tự động từ hạn trả rỗng của xe',
+  unit_order_expiry: 'Tự động từ hạn lệnh của xe',
 }
 /** Gói 2A: fixed "nhắc trước": 1 day (reminder time) + a second notification 2 hours before the deadline */
 export const FIXED_BEFORE_MIN = 1440
-export const isAutoSource = (s: ReminderSource) => s === 'booking_cutoff' || s === 'booking_empty_return' || s === 'booking_order_expiry'
+export const isAutoSource = (s: ReminderSource) =>
+  /^(booking|unit)_(cutoff|empty_return|order_expiry)$/.test(s)
 /** "Nhắc trước" choices in minutes */
 export const BEFORE_OPTIONS: { min: number; label: string }[] = [
   { min: 0, label: 'Đúng hạn' }, { min: 30, label: '30 phút' }, { min: 120, label: '2 giờ' },
