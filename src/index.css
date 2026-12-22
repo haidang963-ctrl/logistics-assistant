@@ -1461,3 +1461,39 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .ov-tiles.only-mobile { display: none; }
 @media (max-width: 760px) { .ov-tiles.only-desktop { display: none !important; } }
 .ov-tile, .ov-tile:hover, .ov-tile:focus, .ov-tile * { text-decoration: none !important; }
+
+/* =========================================================================
+   Dang 22/12: cả app trên laptop dùng khối trên gọn như Booking chia đôi:
+   dòng tiêu đề ~40px, nút bóng nước không màu cao 30px, hàng lọc một dòng sát nhau.
+   Tổng quan (.ov) giữ như đã duyệt. iPhone không đổi.
+   ========================================================================= */
+@media (min-width: 761px) {
+  .content { padding: 10px 16px 16px; max-width: none; }
+  .content > section:not(.ov) > .page-header { min-height: 40px; align-items: center; margin-bottom: 6px; gap: 8px; flex-wrap: nowrap; }
+  .content > section:not(.ov) > .page-header h1 { font-size: 18px; line-height: 1.2; margin: 0; white-space: nowrap; }
+  .content > section:not(.ov) > .page-header .page-header-main > div { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+  .content > section:not(.ov) > .page-header .page-subtitle { margin: 0; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .content > section.bk-page > .page-header .page-subtitle { display: none; }
+  .content > section:not(.ov) > .page-header .page-actions,
+  .content > section:not(.ov) > .page-header .page-actions-inline { gap: 6px; flex-wrap: nowrap; }
+  .content > section:not(.ov) > .page-header .btn,
+  .content > section:not(.ov) .toolbar .btn {
+    height: 30px; padding: 0 10px; font-size: 13px; border-radius: 8px; gap: 5px; }
+  .content > section:not(.ov) > .page-header .btn:not(.btn-primary):not(.btn-ghost),
+  .content > section:not(.ov) .toolbar .btn:not(.btn-primary):not(.btn-ghost) {
+    background: linear-gradient(180deg, #ffffff 0%, #f6f8fb 48%, #e9edf3 100%); border: 1px solid #cfd6df; color: var(--text);
+    box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(16, 24, 40, .08); }
+  .content > section:not(.ov) > .page-header .btn:not(.btn-primary):not(.btn-ghost):hover:not(:disabled),
+  .content > section:not(.ov) .toolbar .btn:not(.btn-primary):not(.btn-ghost):hover:not(:disabled) {
+    background: linear-gradient(180deg, #ffffff, #eef2f7); border-color: #b8c2cf; }
+  .content > section:not(.ov) > .page-header .btn svg, .content > section:not(.ov) .toolbar .btn svg { width: 14px; height: 14px; }
+  /* Hàng lọc */
+  .content > section:not(.ov) .toolbar { padding: 6px 10px; gap: 6px; }
+  .content > section:not(.ov) .toolbar select,
+  .content > section:not(.ov) .toolbar input { height: 32px; font-size: 13px; padding-top: 0; padding-bottom: 0; }
+  .content > section:not(.ov) .toolbar select { min-width: 130px; }
+  .content > section:not(.ov) .toolbar .search { flex: 1 1 220px; }
+  .content > section:not(.ov) .toolbar .search input { padding-left: 32px; }
+  .content > section:not(.ov) .toolbar .count { font-size: 12px; }
+  .content > section:not(.ov) > .card, .content > section:not(.ov) > .bk-card { margin-bottom: 8px; }
+}
