@@ -10,7 +10,7 @@
 --      lần đã thay / đã huỷ giữ nguyên như lịch sử.
 --   3. Thêm / sửa / huỷ / xoá xe                 -> ngày đóng chung của booking = ngày đóng SỚM NHẤT của các xe chưa huỷ.
 --      Booking chưa có xe nào có ngày đóng thì giữ nguyên ngày của booking.
--- Và sửa MỘT LẦN các dòng đang lệch (xem trước bằng acceptance/0019_1_preview.sql):
+-- Và sửa MỘT LẦN các dòng đang lệch (xem trước bằng acceptance/0019_0020_xem_truoc.sql):
 --   a. Cont Brotex: ngày của xe khác ngày của lần điều xe đang thực hiện -> lấy bên được sửa SAU CÙNG (updated_at).
 --   b. Booking: ngày đóng chung khác ngày đóng sớm nhất của các xe chưa huỷ -> lấy ngày của xe.
 -- Dang 22/12 thêm: rà các trường khác cũng lưu ở nhiều nơi:

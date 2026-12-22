@@ -1,6 +1,6 @@
--- XEM TRƯỚC migration 0019 (đồng bộ ngày, tài xế, nhắc việc, tên Danh mục). CHỈ ĐỌC, không sửa gì.
+-- XEM TRƯỚC migration 0019 (đồng bộ ngày, tài xế, nhắc việc, tên Danh mục) và 0020 (trạng thái booking theo xe). CHỈ ĐỌC, không sửa gì.
 -- Chạy TRƯỚC khi chạy 0019 để biết những dòng nào sẽ được sửa cho khớp. Mỗi dòng: booking, chỗ sửa, giá trị đang có -> giá trị mới.
--- Không ra dòng nào (trừ dòng 0) = dữ liệu đang khớp, 0019 chỉ thêm phần tự đồng bộ cho sau này.
+-- Không ra dòng nào (trừ dòng 0) = dữ liệu đang khớp, 0019 / 0020 chỉ thêm phần tự đồng bộ cho sau này.
 with
 pk as (  -- lần điều xe đang thực hiện mới nhất theo cont và mục đích
   select distinct on (unit_id, purpose) * from public.unit_trips where state = 'active' order by unit_id, purpose, trip_no desc),
@@ -78,4 +78,20 @@ union all
 select 'e. Loại xe của xe (theo Danh mục)', b.booking_code, 'Xe ' || u.seq, u.vehicle_type, c.name
 from public.booking_units u join public.vehicle_types c on c.id = u.vehicle_type_id join public.bookings b on b.id = u.booking_id
 where lower(btrim(coalesce(u.vehicle_type, ''))) <> lower(btrim(c.name))
+union all
+select 'f. Trạng thái booking (theo xe, 0020)', b.booking_code, '', case b.status when 'New' then 'Mới' when 'Pending' then 'Chờ xử lý' when 'Confirmed' then 'Đã xác nhận' when 'Dispatched' then 'Đã điều xe'
+         when 'In Transit' then 'Đang vận chuyển' when 'Delivered' then 'Đã giao' when 'Completed' then 'Hoàn tất' when 'Cancelled' then 'Huỷ chuyến' else b.status end, case s.v when 'New' then 'Mới' when 'Pending' then 'Chờ xử lý' when 'Confirmed' then 'Đã xác nhận' when 'Dispatched' then 'Đã điều xe'
+         when 'In Transit' then 'Đang vận chuyển' when 'Delivered' then 'Đã giao' when 'Completed' then 'Hoàn tất' when 'Cancelled' then 'Huỷ chuyến' else s.v end
+from public.bookings b
+cross join lateral (
+  select case
+    when b.status = 'Cancelled' or count(*) = 0 then null
+    when count(*) filter (where u.status <> 'Cancelled') = 0 then 'Cancelled'
+    when count(*) filter (where u.status <> 'Cancelled' and (array_position(array['New','Pending','Confirmed','Dispatched','In Transit','Delivered','Completed'], u.status) - 1) >= 5) = count(*) filter (where u.status <> 'Cancelled')
+      then case when (array_position(array['New','Pending','Confirmed','Dispatched','In Transit','Delivered','Completed'], b.status) - 1) >= 5 then null else 'Delivered' end
+    when (array_position(array['New','Pending','Confirmed','Dispatched','In Transit','Delivered','Completed'], b.status) - 1) < 5 then null
+    else (select u2.status from public.booking_units u2 where u2.booking_id = b.id and u2.status <> 'Cancelled'
+          order by (array_position(array['New','Pending','Confirmed','Dispatched','In Transit','Delivered','Completed'], u2.status) - 1) limit 1) end v
+  from public.booking_units u where u.booking_id = b.id) s
+where s.v is not null and s.v is distinct from b.status
 order by 1, 2, 3;

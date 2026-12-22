@@ -56,6 +56,9 @@ select '6e. Migration 0019 (đồng bộ ngày / tài xế / nhắc việc / tê
                   'bookings_follow_time', 'customers_rename_follow', 'suppliers_rename_follow', 'locations_rename_follow',
                   'vehicle_types_rename_follow')) = 7 then 'PASS' else 'FAIL' end, ''
 union all
+select '6f. Migration 0020 (trạng thái booking tự cập nhật theo xe)',
+       case when exists (select 1 from pg_trigger where not tgisinternal and tgname = 'booking_units_sync_status') then 'PASS' else 'FAIL' end, ''
+union all
 select '7. Chủ tổ chức (sau bước tạo tổ chức)', 'INFO',
        coalesce((select string_agg(p.email || ' @ ' || o.name, ', ') from public.organization_members m join public.profiles p on p.id = m.user_id
                  join public.organizations o on o.id = m.org_id where m.role = 'owner'), 'chưa có');
