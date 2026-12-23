@@ -74,9 +74,9 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
       <div className="act">
         {editing ? <>
           <button type="button" className="b sm" disabled={busy} onClick={isNew ? onClose : onUndo}>{isNew ? 'Huỷ' : 'Bỏ thay đổi'}</button>
-          <button type="button" className="b pri sm" disabled={busy} onClick={onSave}>{busy ? 'Đang lưu…' : 'Lưu booking'}</button>
+          <button type="button" className="b pri sm" disabled={busy} onClick={onSave}>{busy ? 'Đang lưu…' : 'Lưu shipment'}</button>
         </> : <>
-          {!readOnly && <button type="button" className="b sm" disabled={busy} onClick={onEdit}><Icon name="edit" size={14} /> Sửa booking</button>}
+          {!readOnly && <button type="button" className="b sm" disabled={busy} onClick={onEdit}><Icon name="edit" size={14} /> Sửa shipment</button>}
           <button type="button" className="b txt sm" onClick={onClose}>Thu lại <Arrow dir="up" /></button>
         </>}
       </div>
@@ -84,7 +84,7 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
         <div className="l one"><T name="Tên khách hàng" className="big" width={300} placeholder="Tên khách hàng *" value={h.customer_name} list={names(ctx.master.customer)} onChange={(v) => set({ customer_name: v })} />
           <AreaPicker value={h.packing_area} onChange={(v) => set({ packing_area: v })} /></div>
       ) : <button type="button" className="nm" aria-expanded="true" title="Bấm để thu lại" onClick={onClose}>{h.customer_name}{h.packing_area ? ` - ${h.packing_area}` : ''}</button>}
-      <div className="l">{code ? <><span className="code">{code}</span><Status3 status={status ?? ''} /></> : <span className="auto">Số booking: máy tự đặt khi lưu</span>}</div>
+      <div className="l">{code ? <><span className="code">{code}</span><Status3 status={status ?? ''} /></> : <span className="auto">Số shipment: máy tự đặt khi lưu</span>}</div>
       {editing ? (
         <div className="l">
           <T name="Từ: điểm lấy hàng" placeholder="Từ: điểm lấy hàng" width={250} value={h.pickup_location} list={names(ctx.master.location)} onChange={(v) => set({ pickup_location: v })} /> →

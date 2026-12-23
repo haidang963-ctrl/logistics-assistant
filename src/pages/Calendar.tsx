@@ -1,11 +1,12 @@
-// Phase 2B-1: Lịch — reminders placed by Deadline (Vietnam days) + vehicle pickup / delivery times (view only, on/off).
+// Calendar (Dang duyệt 23/12: gộp Nhắc việc, mẫu docs/mock/shipment): việc cần làm bên phải, tick xong ngay.
+// Phase 2B-1: reminders placed by Deadline (Vietnam days) + vehicle pickup / delivery times (view only, on/off).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
-import ReminderDetail from '../components/ReminderDetail'
+import ReminderDetail, { useCanAct, useComplete } from '../components/ReminderDetail'
 import ReminderForm from '../components/ReminderForm'
 import { useToast } from '../components/toast'
-import { Dialog, ErrorBox, Loading, PageHeader, Segmented } from '../components/ui'
+import { Dialog, ErrorBox, Loading, Segmented } from '../components/ui'
 import { useAuth, useOrg } from '../lib/auth'
 import { useWide } from '../lib/hooks'
 import {
@@ -14,9 +15,9 @@ import {
 } from '../lib/calendar'
 import { loadMaster, type MasterItem } from '../lib/master'
 import { useNotifications } from '../lib/notifications'
-import { KINDS, KIND_LABEL, KIND_SHORT, customerText, linkText, loadMembers, type Member, type ReminderItem } from '../lib/reminders'
+import { KINDS, KIND_LABEL, KIND_SHORT, NO_DEADLINE, customerText, isOverdue, linkText, loadMembers, loadOpenReminders, tabOf, type Member, type ReminderItem } from '../lib/reminders'
 import { errorText } from '../lib/supabase'
-import { combineVn, fmtTime, vnToday } from '../lib/time'
+import { combineVn, fmtDateTime, fmtTime, splitVn, vnToday } from '../lib/time'
 
 const MAX_IN_CELL = 3
 const VIEWS: { value: CalView; label: string }[] = [{ value: 'day', label: 'Ngày' }, { value: 'week', label: 'Tuần' }, { value: 'month', label: 'Tháng' }]
@@ -50,11 +51,14 @@ export default function Calendar() {
   const showVeh = params.get('xe') !== '0'
   const showClosed = params.get('xong') === '1'
   const openId = params.get('r')
+  // Điện thoại: 2 phần "Việc cần làm" (mặc định) / "Lịch tháng"
+  const part = params.get('phan') === 'lich' || params.has('xem') || params.has('ngay') ? 'lich' : 'viec'
 
   const days = useMemo(() => viewDays(view, date), [view, date])
   const from = days[0], to = days[days.length - 1]
 
   const [rems, setRems] = useState<ReminderItem[] | null>(null)
+  const [todo, setTodo] = useState<ReminderItem[] | null>(null)
   const [veh, setVeh] = useState<VehicleTime[]>([])
   const [error, setError] = useState('')
   const [reload, setReload] = useState(0)
@@ -72,6 +76,11 @@ export default function Calendar() {
     return () => { live = false }
   }, [org.orgId, from, to, showClosed, showVeh, tick, reload])
   useEffect(() => {
+    let live = true
+    loadOpenReminders(org.orgId).then((x) => { if (live) setTodo(x) }).catch((e) => { if (live) setError(errorText(e)) })
+    return () => { live = false }
+  }, [org.orgId, tick, reload])
+  useEffect(() => {
     loadMembers(org.orgId).then(setMembers).catch(() => {})
     loadMaster(org.orgId, 'customer').then(setCustomers).catch(() => {})
   }, [org.orgId])
@@ -80,9 +89,7 @@ export default function Calendar() {
   const shownRems = useMemo(() => (rems ?? []).filter((r) => matchReminder(r, { who, me, kind, customer })), [rems, who, me, kind, customer])
   const shownVeh = useMemo(() => showVeh ? veh.filter((v) => !customer || v.customerId === customer) : [], [veh, showVeh, customer])
   const byDay = useMemo(() => groupByDay([...reminderEvents(shownRems), ...vehicleEvents(shownVeh)]), [shownRems, shownVeh])
-  const inRange = (e: CalEvent) => view === 'month' ? e.day.startsWith(date.slice(0, 7)) : e.day >= from && e.day <= to
-  const remCount = [...byDay.values()].flat().filter((e) => e.type === 'reminder' && inRange(e)).length
-  const vehCount = [...byDay.values()].flat().filter((e) => e.type === 'vehicle' && inRange(e)).length
+  const shownTodo = useMemo(() => todo && todo.filter((r) => matchReminder(r, { who, me, kind, customer })), [todo, who, me, kind, customer])
 
   const openEvent = (e: CalEvent) => e.type === 'reminder' ? set('r', e.reminder.id) : nav(`/bookings/${e.bookingId}`)
   const goDay = (d: string) => setMany({ xem: VIEW_PARAM.day, ngay: d })
@@ -109,27 +116,19 @@ export default function Calendar() {
     </>
   )
   const filterCount = [who !== 'me', kind, customer, !showVeh, showClosed].filter(Boolean).length
-  return (
-    <section className="cal">
-      <PageHeader title="Lịch" subtitle="Nhắc việc theo Deadline và giờ xe"
-        actions={org.canEdit && <button className="btn btn-primary only-desktop" onClick={() => setCreating(true)}><Icon name="plus" /> Nhắc việc mới</button>} />
-
-      <div className="card flush">
-        <div className="toolbar cal-nav">
-          <Segmented options={VIEWS} value={view} onChange={(v) => set('xem', v === 'month' ? '' : VIEW_PARAM[v])} />
-          <div className="cal-move">
-            <button className="btn btn-icon-only" aria-label="Trước" onClick={() => set('ngay', shiftDate(view, date, -1))}><Icon name="back" /></button>
-            <button className="btn" onClick={() => set('ngay', '')} disabled={date === today}>Hôm nay</button>
-            <button className="btn btn-icon-only" aria-label="Sau" onClick={() => set('ngay', shiftDate(view, date, 1))}><Icon name="chevron" /></button>
-          </div>
-          <h2 className="cal-title" data-testid="cal-title">{viewTitle(view, date)}</h2>
-          <span className="muted cal-count" data-testid="cal-count">{remCount} nhắc việc{showVeh ? ` · ${vehCount} giờ xe` : ''}</span>
-        </div>
-        {wide ? <div className="toolbar r-filters">{filters}</div>
-          : <div className="r-loc"><button type="button" className="btn" onClick={() => setSheet(true)} data-testid="m-filter"><Icon name="filter" size={16} /> Lọc{filterCount > 0 && ` (${filterCount})`}</button></div>}
-        {!wide && sheet && <Dialog title="Lọc" onClose={() => setSheet(false)} footer={<button type="button" className="btn btn-primary" onClick={() => setSheet(false)}>Xong</button>}>
-          <div className="m-sheet">{filters}</div></Dialog>}
-
+  const listQs = new URLSearchParams(Object.entries({ nguoi: who === 'me' ? '' : who, loai: kind, kh: customer }).filter(([, v]) => v)).toString()
+  const moves = (
+    <div className="cal-move">
+      <button className="btn btn-icon-only" aria-label="Trước" onClick={() => set('ngay', shiftDate(view, date, -1))}><Icon name="back" /></button>
+      <h2 className="cal-title" data-testid="cal-title">{viewTitle(view, date)}</h2>
+      <button className="btn btn-icon-only" aria-label="Sau" onClick={() => set('ngay', shiftDate(view, date, 1))}><Icon name="chevron" /></button>
+      {date !== today && <button className="btn" onClick={() => setMany({ ngay: '', phan: 'lich' })}>Hôm nay</button>}
+    </div>
+  )
+  const views = <Segmented options={VIEWS} value={view} onChange={(v) => setMany({ xem: v === 'month' ? '' : VIEW_PARAM[v], phan: 'lich' })} />
+  const filterBtn = <button type="button" className="btn" onClick={() => setSheet(true)} data-testid="m-filter"><Icon name="filter" size={16} /> Lọc{filterCount > 0 && ` (${filterCount})`}</button>
+  const grid = (
+      <div className="card flush cal-grid">
         {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
         {!rems && !error && <div style={{ padding: 16 }}><Loading /></div>}
         {rems && view === 'month' && (
@@ -138,12 +137,71 @@ export default function Calendar() {
         {rems && view === 'week' && <WeekView days={days} today={today} byDay={byDay} onDay={goDay} onOpen={openEvent} />}
         {rems && view === 'day' && <DayList day={date} events={byDay.get(date) ?? []} onOpen={openEvent} />}
       </div>
+  )
+  const todoCard = <TodoCard items={shownTodo} onOpen={(id) => set('r', id)} onChanged={reloadAll} allTo={`/reminders${listQs ? `?${listQs}` : ''}`} />
+  return (
+    <section className="cal">
+      <div className="cal-bar">
+        <h1>Calendar</h1>
+        {wide && <>{views}{moves}</>}
+        <span className="sp" />
+        {filterBtn}
+        {org.canEdit && <button className="btn btn-primary only-desktop" onClick={() => setCreating(true)}><Icon name="plus" /> Thêm nhắc việc</button>}
+      </div>
+      {sheet && <Dialog title="Lọc" onClose={() => setSheet(false)} footer={<button type="button" className="btn btn-primary" onClick={() => setSheet(false)}>Xong</button>}>
+        <div className="m-sheet cal-sheet">{filters}</div></Dialog>}
+      {wide ? <div className="cal-2">{grid}{todoCard}</div> : <>
+        <div className="cal-parts"><Segmented options={[{ value: 'viec', label: 'Việc cần làm' }, { value: 'lich', label: 'Lịch tháng' }]} value={part}
+          onChange={(v) => setMany(v === 'lich' ? { phan: 'lich' } : { phan: '', xem: '', ngay: '' })} /></div>
+        {part === 'viec' ? todoCard : <><div className="cal-mbar">{views}{moves}</div>{grid}</>}
+      </>}
 
-      {org.canEdit && <button className="fab only-mobile" onClick={() => setCreating(true)} aria-label="Nhắc việc mới"><Icon name="plus" size={26} /></button>}
+      {org.canEdit && <button className="fab only-mobile" onClick={() => setCreating(true)} aria-label="Thêm nhắc việc"><Icon name="plus" size={26} /></button>}
       {creating && <ReminderForm preset={{ due_at: combineVn(date, '09:00') }} onClose={() => setCreating(false)}
         onSaved={() => { setCreating(false); toast('Đã tạo nhắc việc.'); reloadAll(); void refresh() }} />}
       {openId && <ReminderDetail id={openId} onClose={() => set('r', '')} onChanged={reloadAll} />}
     </section>
+  )
+}
+
+const TODO_MAX = 40
+/** Việc cần làm: quá hạn, hôm nay, sắp tới; tick là xong ngay (có Hoàn tác) */
+function TodoCard({ items, onOpen, onChanged, allTo }: { items: ReminderItem[] | null; onOpen: (id: string) => void; onChanged: () => void; allTo: string }) {
+  const complete = useComplete(onChanged)
+  const canAct = useCanAct()
+  const now = Date.now()
+  const today = vnToday()
+  const groups: { over: ReminderItem[]; today: ReminderItem[]; next: ReminderItem[] } = { over: [], today: [], next: [] }
+  for (const r of items ?? []) { const t = tabOf(r, now); groups[t === 'overdue' ? 'over' : t === 'today' ? 'today' : 'next'].push(r) }
+  const byDue = (a: ReminderItem, b: ReminderItem) => (a.due_at ?? '9').localeCompare(b.due_at ?? '9')
+  const list = [...groups.over.sort(byDue), ...groups.today.sort(byDue), ...groups.next.sort(byDue)]
+  const when = (r: ReminderItem) => {
+    if (!r.due_at) return NO_DEADLINE
+    if (isOverdue(r, now)) {
+      const h = Math.floor((now - Date.parse(r.due_at)) / 3600_000)
+      return h >= 24 ? `Quá hạn ${Math.floor(h / 24)} ngày` : h >= 1 ? `Quá hạn ${h} giờ` : 'Vừa quá hạn'
+    }
+    const d = splitVn(r.due_at)
+    return d.date === today ? `Hôm nay ${d.time}` : `${fmtDateTime(r.due_at).slice(0, 5)} ${d.time}`
+  }
+  return (
+    <div className="card todo" data-testid="todo">
+      <h2 className="only-desktop">Việc cần làm</h2>
+      {!items ? <Loading /> : <>
+        <p className="todo-n"><b className={groups.over.length ? 'danger-text' : 'muted'}>Quá hạn {groups.over.length}</b> · <b>Hôm nay {groups.today.length}</b> · <b className="muted">Sắp tới {groups.next.length}</b></p>
+        {!list.length && <p className="muted">Không có việc nào.</p>}
+        <ul>{list.slice(0, TODO_MAX).map((r) => {
+          const sub = r.bookings?.booking_code && !r.title.includes(r.bookings.booking_code) ? r.bookings.booking_code : customerText(r)
+          return (
+            <li key={r.id} className={isOverdue(r, now) ? 'over' : ''}>
+              {canAct(r) ? <button type="button" className="todo-ck" aria-label={`Hoàn thành: ${r.title}`} title="Đánh dấu đã xong" onClick={() => complete(r)}><Icon name="check" size={13} /></button> : <span className="todo-ck off" />}
+              <button type="button" className="todo-t" onClick={() => onOpen(r.id)}><b>{r.title}</b><span><i>{when(r)}</i>{sub && ` · ${sub}`}</span></button>
+            </li>)
+        })}</ul>
+        <Link to={allTo} className="todo-all">{list.length > TODO_MAX ? `Xem đủ ${list.length} việc và việc đã xong` : 'Xem danh sách và việc đã xong'}</Link>
+        <div className="todo-leg"><span className="veh">Giờ xe</span><span className="rem">Nhắc việc</span><span className="over">Quá hạn</span></div>
+      </>}
+    </div>
   )
 }
 
@@ -162,8 +220,7 @@ function Chip({ e, onOpen }: { e: CalEvent; onOpen: Open }) {
   return (
     <button type="button" className={`${evClass(e)} chip-1`} onClick={(x) => { x.stopPropagation(); onOpen(e) }}
       title={`${evTime(e)} ${evTitle(e)}`} data-testid={e.type === 'reminder' ? 'cal-rem' : 'cal-veh'}>
-      {e.type === 'vehicle' && <Icon name="truck" size={12} />}
-      <span className="ev-time">{evTime(e)}</span> <span className="ev-title">{evTitle(e)}</span>
+      <span className="ev-time">{e.type === 'reminder' && e.overdue ? 'Quá hạn ·' : evTime(e)}</span> <span className="ev-title">{e.type === 'vehicle' ? e.short : e.reminder.title}</span>
     </button>
   )
 }

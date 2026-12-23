@@ -23,7 +23,7 @@ select public.save_booking(:'org_a',
 select (:'b1'::jsonb)->>'id' as b1_id, (:'b1'::jsonb)->>'booking_code' as b1_code, (:'b1'::jsonb)->>'version' as b1_ver \gset
 \echo booking code: :b1_code
 do $$ begin
-  assert (select booking_code ~ '^BK-\d{4}-0001$' from bookings), 'booking code format';
+  assert (select booking_code ~ '^HD\d{4}-001$' from bookings), 'booking code format';
   assert (select count(*) from booking_units) = 2, 'two units';
   assert (select customer_id is not null and pickup_location_id is not null and delivery_location_id is null from bookings), 'master links';
   assert (select count(*) from customers) = 1, 'customer saved';
@@ -33,7 +33,7 @@ end $$;
 
 -- Second booking gets the next number
 select public.save_booking(:'org_a', '{"transport_type":"Domestic","customer_name":"Y"}') is not null as ok;
-do $$ begin assert (select count(*) from bookings where booking_code like '%-0002') = 1, 'sequence'; end $$;
+do $$ begin assert (select count(*) from bookings where booking_code like '%-002') = 1, 'sequence'; end $$;
 
 -- ===== Edit: change supplier and status, remove one unit, edit the other
 select id as u1, version as u1v from booking_units where booking_id = :'b1_id' and seq = 1 \gset
@@ -43,26 +43,26 @@ select public.save_booking(:'org_a',
   jsonb_build_array(jsonb_build_object('id', :'u1', 'version', :u1v, 'vehicle_type', '40HC', 'driver_name', 'An Nguyễn',
     'truck_plate', '51C-12345', 'status', 'Dispatched'))) is not null as ok;
 do $$ begin
-  assert (select status from bookings where booking_code like '%-0001') = 'Confirmed', 'status updated';
-  assert (select version from bookings where booking_code like '%-0001') >= 2, 'version bumped';
+  assert (select status from bookings where booking_code like '%-001') = 'Confirmed', 'status updated';
+  assert (select version from bookings where booking_code like '%-001') >= 2, 'version bumped';
   assert (select count(*) from booking_units) = 1, 'unit removed';
   assert (select count(*) from audit_logs where table_name = 'bookings' and field = 'status'
           and old_value = 'New' and new_value = 'Confirmed') = 1, 'status history';
   assert (select count(*) from audit_logs where table_name = 'booking_units' and action = 'DELETE') = 1, 'unit delete history';
   assert (select count(*) from audit_logs where table_name = 'booking_units' and field = 'driver_name'
           and new_value = 'An Nguyễn') = 1, 'unit field history';
-  assert (select supplier_id is null from bookings where booking_code like '%-0001'), 'supplier not saved to master unless asked';
+  assert (select supplier_id is null from bookings where booking_code like '%-001'), 'supplier not saved to master unless asked';
 end $$;
 
 -- ===== Stale version is rejected and nothing changes
 do $$ declare ok boolean := false; begin
   begin
     perform public.save_booking((select org_id from bookings limit 1),
-      jsonb_build_object('id', (select id from bookings where booking_code like '%-0001'), 'version', 1,
+      jsonb_build_object('id', (select id from bookings where booking_code like '%-001'), 'version', 1,
         'transport_type', 'Import', 'customer_name', 'Z', 'status', 'New', 'booking_date', '2026-12-17'));
   exception when sqlstate 'PT409' then ok := true; end;
   assert ok, 'stale save must fail';
-  assert (select customer_name from bookings where booking_code like '%-0001') = 'Công ty X', 'no overwrite';
+  assert (select customer_name from bookings where booking_code like '%-001') = 'Công ty X', 'no overwrite';
 end $$;
 
 -- ===== Audit log cannot be changed by users
@@ -89,7 +89,7 @@ do $$ declare ok boolean := false; begin
   exception when insufficient_privilege then ok := true; end;
   assert ok, 'cannot save into another org';
 end $$;
-do $$ begin assert (select booking_code from bookings) ~ '-0001$', 'org B has its own counter'; end $$;
+do $$ begin assert (select booking_code from bookings) ~ '-001$', 'org B has its own counter'; end $$;
 
 -- ===== Viewer in org A can read but not write
 set local request.jwt.claim.sub = '00000000-0000-0000-0000-00000000000c';

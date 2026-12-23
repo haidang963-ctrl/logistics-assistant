@@ -26,8 +26,8 @@ function rowStatus(r: DispatchRow): BookingStatus {
 function timeCell(r: DispatchRow) {
   if (r.ownTime) return fmtDateTime(r.time)
   if (!r.unit) return fmtDateTime(r.time) || <span className="muted">Chưa có giờ</span>
-  return <span className="muted" title="Xe chưa có giờ lấy hàng, hiển thị giờ dự kiến của booking">
-    Chưa có giờ lấy hàng{r.time && <span className="sub">Booking: {fmtDateTime(r.time)}</span>}</span>
+  return <span className="muted" title="Xe chưa có giờ lấy hàng, hiển thị giờ dự kiến của shipment">
+    Chưa có giờ lấy hàng{r.time && <span className="sub">Shipment: {fmtDateTime(r.time)}</span>}</span>
 }
 
 /** "Xe 2/3" for bookings with several units, so it is clear the other units exist */
@@ -101,7 +101,7 @@ export default function Dispatch() {
         <div className="toolbar">
           <div className="search">
             <Icon name="search" size={16} />
-            <input type="search" placeholder="Tìm booking, container, biển số, tài xế…" aria-label="Tìm kiếm" value={q} onChange={(e) => setQ(e.target.value)} />
+            <input type="search" placeholder="Tìm shipment, container, biển số, tài xế…" aria-label="Tìm kiếm" value={q} onChange={(e) => setQ(e.target.value)} />
           </div>
           <select aria-label="Nhà vận tải" value={supplier} onChange={(e) => setSupplier(e.target.value)}>
             <option value="">Nhà vận tải</option>
@@ -127,7 +127,7 @@ export default function Dispatch() {
             <div className="table-scroll only-desktop">
               <table className="table">
                 <thead>
-                  <tr><th>Giờ</th><th>Booking</th><th>Tuyến</th><th>Nhà vận tải</th><th>Xe / Container</th>
+                  <tr><th>Giờ</th><th>Shipment</th><th>Tuyến</th><th>Nhà vận tải</th><th>Xe / Container</th>
                     <th>Tài xế</th><th title="Trạng thái của từng xe/container">Trạng thái xe</th><th></th></tr>
                 </thead>
                 <tbody>

@@ -144,7 +144,7 @@ export async function exportPortExcel(title: string, fileName: string, rows: Por
   ws.addRow([title]).font = { bold: true, size: 14 }
   const t = portTotals(rows)
   ws.addRow([`Mình đã chi ${t.paid.toLocaleString('de-DE')} · Khách còn nợ ${t.owed.toLocaleString('de-DE')} · Cược đang giữ ${t.holding.toLocaleString('de-DE')} · Khách tự trả ${t.customerPaid.toLocaleString('de-DE')}`])
-  const head = ws.addRow(['Ngày chi', 'Booking', 'Khách', 'Cont', 'Loại phí', 'Nơi thu', 'Ai trả', 'Số tiền', 'Số HĐ', 'Đã thu khách', 'Cược', 'Ngày hoàn', 'Ghi chú'])
+  const head = ws.addRow(['Ngày chi', 'Shipment', 'Khách', 'Cont', 'Loại phí', 'Nơi thu', 'Ai trả', 'Số tiền', 'Số HĐ', 'Đã thu khách', 'Cược', 'Ngày hoàn', 'Ghi chú'])
   head.font = { bold: true }
   const sum = ws.addRow([`SUM · Mình chi`, '', '', '', '', '', '', t.paid, '', '', '', '', ''])
   sum.font = { bold: true }

@@ -16,6 +16,6 @@ describe('system notifications, each device once', () => {
     expect(pickNew(rows, { on: true, since: '2026-12-19T00:00:00Z', shown: ['1'] }).map((x) => x.id)).toEqual(['2'])
   })
   it('opens the right reminder', () => {
-    expect(openUrl(rows[0])).toBe('/reminders?r=r2')
+    expect(openUrl(rows[0])).toBe('/calendar?r=r2')
   })
 })

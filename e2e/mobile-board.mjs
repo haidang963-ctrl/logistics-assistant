@@ -69,7 +69,7 @@ try {
   ok('New Booking đúng thứ tự: Tên khách, Từ/Đến, Khu vực, Loại hình, Nhà vận tải, Ghi chú, Xe')
 
   // ---- 2. Thiếu tên khách: lỗi hiện trong màn hình
-  await nb.getByRole('button', { name: 'Lưu booking' }).click()
+  await nb.getByRole('button', { name: 'Lưu shipment' }).click()
   const box = await nb.getByText('Cần nhập tên khách hàng.').boundingBox()
   must(box && box.y > 0 && box.y + box.height < 844, 'lỗi nằm ngoài màn hình')
   ok('lỗi hiện ngay trên thanh Lưu')
@@ -89,7 +89,7 @@ try {
   await pick('Hạn trả rỗng xe 1', 5)
   must((await nb.getByLabel('Hạn trả rỗng xe 1').innerText()) === vn(5, '17:00'), 'ô hạn không tự điền 17:00')
   await noOverflow('new'); await shot('new')
-  await nb.getByRole('button', { name: 'Lưu booking' }).click()
+  await nb.getByRole('button', { name: 'Lưu shipment' }).click()
   await op.waitFor()
   const id = page.url().split('/').pop()
   const u1 = await one(`booking_units?select=*&booking_id=eq.${id}`)
@@ -133,10 +133,22 @@ try {
   must(us[1].cont_stage !== 'delivered', 'xe 2 bị đổi theo')
   ok('bấm "Đã giao hàng": chỉ xe đó đổi, có giờ thực tế')
 
+  // ---- 6b. Thanh dưới, More, Calendar
+  const keep = page.url()
+  must((await page.locator('.bottom-nav').innerText()).split(/\s+/).join('|') === 'Home|Shipments|Calendar|Quotations|More', 'thanh dưới')
+  await page.locator('.bottom-nav a', { hasText: 'More' }).click()
+  await page.getByRole('link', { name: 'Reports' }).click(); await page.getByTestId('rep-kpis').waitFor()
+  await page.locator('.bottom-nav a', { hasText: 'Calendar' }).click()
+  await page.getByTestId('todo').locator('li').first().waitFor()
+  await page.getByRole('button', { name: 'Lịch tháng' }).click(); await page.getByTestId('cal-month').waitFor()
+  await page.goto(keep); await op.waitFor()
+  if (await op.getByLabel('Số seal 1').count() === 0) await op.getByLabel('Mở xe 1', { exact: true }).click()
+  ok('More mở Reports; Calendar có Việc cần làm / Lịch tháng')
+
   // ---- 7. Rời trang khi chưa lưu
   await op.getByLabel('Số seal 1').fill('KHAC')
   await op.getByLabel('Số seal 1').blur() // đang gõ thì thanh dưới ẩn (bàn phím mở)
-  await page.locator('.bottom-nav a', { hasText: 'Booking' }).click()
+  await page.locator('.bottom-nav a', { hasText: 'Shipments' }).click()
   await page.getByText('Chưa lưu thay đổi').waitFor()
   await page.getByRole('button', { name: 'Bỏ thay đổi' }).last().click()
   await page.waitForURL(/\/bookings\/?$/)
@@ -157,7 +169,7 @@ try {
   await page.goto(BASE + '/bookings/new')
   await nb.getByLabel('Tên khách hàng').fill('[TEST] BROTEX')
   await nb.getByLabel('Loại xe 1').fill('Cont 40HC')
-  await nb.getByRole('button', { name: 'Lưu booking' }).click()
+  await nb.getByRole('button', { name: 'Lưu shipment' }).click()
   await op.waitFor()
   const bx = await one(`booking_units?select=need_co&booking_id=eq.${page.url().split('/').pop()}`)
   must(bx.need_co === true, 'Brotex tạo từ điện thoại mất Neo chờ CO')
@@ -174,7 +186,7 @@ try {
 
   // ---- 11. Lịch trên laptop
   page = await open(browser, OWNER, { width: 1440, height: 900 })
-  await page.getByRole('link', { name: 'New Booking' }).click()
+  await page.getByRole('link', { name: 'New shipment' }).click()
   const lb = page.getByTestId('new-booking')
   const p1 = lb.getByLabel('Đóng dự kiến xe 1'), cal = page.locator('.lich-noi')
   await p1.click(); await cal.waitFor()

@@ -44,8 +44,8 @@ export default function PortFees() {
 
   return (
     <div className="pf-page">
-      <PageHeader title="Phí cảng & cược cont"
-        subtitle={missing ? '' : readOnly ? (online ? 'Chỉ xem' : 'Đang mất mạng · chỉ xem') : 'Gõ thẳng như Excel · tự lưu · thêm khoản ở thẻ Chi phí trong booking'}
+      <PageHeader title="Port fees & deposits"
+        subtitle={missing ? '' : readOnly ? (online ? 'Chỉ xem' : 'Đang mất mạng · chỉ xem') : 'Gõ thẳng như Excel · tự lưu · thêm khoản ở thẻ Chi phí trong shipment'}
         actions={<div className="kd-ctl">
           <select aria-label="Tháng" value={month} onChange={(e) => setMonth(e.target.value)}>
             {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}

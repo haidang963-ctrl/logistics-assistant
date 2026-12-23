@@ -107,9 +107,9 @@ export default function Dashboard() {
   const exports = (hasBrx || isOwner) && (
     <div className="ov-export">
       {hasBrx && <button className="btn" disabled={!!busy} onClick={() => exportGate('pack')} data-testid="xls-pack"
-        title="Excel Brotex đóng hàng (gửi khách): chọn booking"><Icon name="download" size={16} /> Đóng</button>}
+        title="Excel Brotex đóng hàng (gửi khách): chọn shipment"><Icon name="download" size={16} /> Đóng</button>}
       {hasBrx && <button className="btn" disabled={!!busy} onClick={() => exportGate('deliver')} data-testid="xls-deliver"
-        title="Excel Brotex kéo giao (gửi khách): chọn booking"><Icon name="download" size={16} /> Giao</button>}
+        title="Excel Brotex kéo giao (gửi khách): chọn shipment"><Icon name="download" size={16} /> Giao</button>}
       {isOwner && <button className="btn btn-danger" disabled={!!busy} onClick={exportAll} data-testid="xls-all"
         title="Xuất toàn bộ: file sao lưu Excel toàn bộ dữ liệu (nội bộ, không gửi khách)"><Icon name="download" size={16} /> Tất cả</button>}
       {busy && <span className="muted small">Đang xuất {busy}…</span>}
@@ -120,7 +120,7 @@ export default function Dashboard() {
 
   return (
     <section className="ov">
-      <PageHeader title="Tổng quan" subtitle={fmtDate(vnToday())}
+      <PageHeader title="Home" subtitle={fmtDate(vnToday())}
         actions={exports} />
       <ErrorBox>{error}</ErrorBox>
       {!data && !error && <Loading />}
@@ -128,7 +128,7 @@ export default function Dashboard() {
         <>
           <div className="ov-grid">
             <Card title="Hôm nay cần xử lý" flush
-              actions={<Link to="/reminders" className="small">{urgent.length > TODAY_MAX ? `${shown.length} / ${urgent.length} · Xem tất cả` : 'Mở Nhắc việc'}</Link>}>
+              actions={<Link to="/calendar" className="small">{urgent.length > TODAY_MAX ? `${shown.length} / ${urgent.length} · Xem tất cả` : 'Mở Calendar'}</Link>}>
               {shown.length === 0 ? (
                 <EmptyState icon="check" title="Không có việc gấp" />
               ) : (
@@ -136,7 +136,7 @@ export default function Dashboard() {
                   {shown.map((r) => (
                     <li key={r.id} className={`r-dash ${isOverdue(r, now) ? 'is-overdue' : ''}`} data-testid="urgent-reminder">
                       {canAct(r) && <button className="r-check" aria-label={`Hoàn thành: ${r.title}`} onClick={() => complete(r)}><Icon name="check" size={14} /></button>}
-                      <Link to={`/reminders?r=${r.id}`} className="list-item">
+                      <Link to={`/calendar?r=${r.id}`} className="list-item">
                         <div className="li-top"><span className="li-title">{r.title}</span><ReminderBadges r={r} /></div>
                         <div className="li-line"><span className="kind-tag">{KIND_SHORT[r.kind]}</span>
                           <span className={isOverdue(r, now) ? 'danger-text' : ''}>{isOverdue(r, now) ? 'Quá hạn · ' : ''}Deadline {fmtDateTime(r.due_at)}</span>
@@ -153,16 +153,16 @@ export default function Dashboard() {
           {/* Điện thoại: cùng kiểu ô nền trắng, 2 ô một hàng (Dang 22/12, mock tong-quan-o-trang.html) */}
           <div className="ov-tiles ov-tiles-m">
             {org.canEdit
-              ? <WideTile icon="plus" tone="blue" title="New Booking" sub="Tạo hôm nay" count={data.createdToday} to="/bookings/new" />
-              : <WideTile icon="plus" tone="blue" title="Mới hôm nay" sub="Booking tạo hôm nay" count={data.createdToday} to="/bookings" />}
+              ? <WideTile icon="plus" tone="blue" title="New shipment" sub="Tạo hôm nay" count={data.createdToday} to="/bookings/new" />
+              : <WideTile icon="plus" tone="blue" title="Mới hôm nay" sub="Shipment tạo hôm nay" count={data.createdToday} to="/bookings" />}
             <WideTile icon="list" tone="indigo" title="Current" sub="Chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
-            <WideTile icon="calendar" tone="cyan" title="Lịch" sub="Lịch làm hàng" to="/calendar" />
-            <WideTile icon="tag" tone="amber" title="Báo giá" sub="Chờ khách trả lời" count={data.quotesSent} to="/quotations?phan=khach" />
-            <WideTile icon="shield" tone="teal" title="Kiểm Dịch YT" sub="Đang làm tháng này" count={data.kdOpen} to="/kiem-dich" />
-            <WideTile icon="cash" tone="pink" title="Phí cảng" sub={data.portDebt ? `Nợ mọi tháng ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược'} count={data.portDebt?.owedCount} to="/phi-cang" />
-            <WideTile icon="chart" tone="green" title="Báo cáo" sub="Báo cáo" to="/reports" />
-            <WideTile icon="db" tone="slate" title="Dữ liệu" sub="Dữ liệu & Sao lưu" to="/data" />
-            {org.isAdmin && <WideTile icon="shield" tone="navy" title="Quản trị" sub="Thành viên, nhật ký" to="/admin" />}
+            <WideTile icon="calendar" tone="cyan" title="Calendar" sub="Nhắc việc, giờ xe" to="/calendar" />
+            <WideTile icon="tag" tone="amber" title="Quotations" sub="Chờ khách trả lời" count={data.quotesSent} to="/quotations?phan=khach" />
+            <WideTile icon="shield" tone="teal" title="Quarantine" sub="Đang làm" count={data.kdOpen} to="/kiem-dich" />
+            <WideTile icon="cash" tone="pink" title="Port fees" sub={data.portDebt ? `Nợ mọi tháng ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược'} count={data.portDebt?.owedCount} to="/phi-cang" />
+            <WideTile icon="chart" tone="green" title="Reports" sub="Biểu đồ, số" to="/reports" />
+            <WideTile icon="db" tone="slate" title="Data" sub="Sao lưu" to="/data" />
+            {org.isAdmin && <WideTile icon="shield" tone="navy" title="Admin" sub="Thành viên, nhật ký" to="/admin" />}
           </div>
         </>
       )}

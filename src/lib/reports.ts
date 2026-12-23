@@ -27,6 +27,13 @@ export function periodLabel(p: Period, key: string): string {
   return dmy(key)
 }
 
+/** Mọi kỳ từ ngày đầu đến ngày cuối, kể cả kỳ không có hàng (cho biểu đồ) */
+export function periodsBetween(p: Period, from: string, to: string): string[] {
+  const out: string[] = []
+  for (let d = from; d <= to; d = addDays(d, 1)) { const k = periodKey(p, d); if (out[out.length - 1] !== k) out.push(k) }
+  return out
+}
+
 export interface VolumeRow { key: string; label: string; bookings: number; units: number }
 /** Bookings (distinct) and vehicles per group, biggest first (periods: in time order) */
 export function volumeBy(units: RUnit[], keyOf: (u: RUnit) => string, labelOf: (k: string) => string = (k) => k, timeOrder = false): VolumeRow[] {

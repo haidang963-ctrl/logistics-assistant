@@ -36,7 +36,7 @@ do $$ declare bk uuid := current_setting('t.bk')::uuid; begin
   assert (select count(*) from reminders where booking_id = bk and status = 'open') = 3, '3 reminders';
   assert (select kind = 'cutoff' and due_at = now() + interval '3 day' and remind_at = due_at - interval '1 day'
             and remind_before_min = 1440 and assigned_to = '00000000-0000-0000-0000-00000000c2a2'
-            and customer_id is not null and title like 'Giao hàng trước cut-off · BK-%'
+            and customer_id is not null and title ~ '^Giao hàng trước cut-off · (BK-|HD)'
           from reminders where booking_id = bk and source = 'booking_cutoff'), 'cutoff reminder fields';
   assert (select kind from reminders where booking_id = bk and source = 'booking_empty_return') = 'empty_return', 'empty return kind';
   assert (select kind from reminders where booking_id = bk and source = 'booking_order_expiry') = 'free_time', 'order expiry kind';

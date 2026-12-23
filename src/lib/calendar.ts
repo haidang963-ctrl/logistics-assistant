@@ -61,9 +61,12 @@ export const vnDayOf = (iso: string) => splitVn(iso).date
 export type VehicleKind = 'pickup' | 'delivery' | 'transport'
 export const VEHICLE_LABEL: Record<VehicleKind, string> = { pickup: 'Lấy hàng', delivery: 'Giao hàng', transport: 'Vận chuyển' }
 
+/** Ô lịch hẹp trên laptop: động từ ngắn + tên khách */
+const VEHICLE_SHORT: Record<VehicleKind, string> = { pickup: 'Lấy', delivery: 'Giao', transport: 'Chạy' }
+
 export type CalEvent =
   | { type: 'reminder'; key: string; at: string | null; day: string; reminder: ReminderItem; overdue: boolean }
-  | { type: 'vehicle'; key: string; at: string; day: string; kind: VehicleKind; bookingId: string; title: string; sub: string }
+  | { type: 'vehicle'; key: string; at: string; day: string; kind: VehicleKind; bookingId: string; title: string; short: string; sub: string }
 
 export interface VehicleTime {
   unitId: string | null
@@ -90,6 +93,7 @@ export function vehicleEvents(list: VehicleTime[]): CalEvent[] {
     type: 'vehicle' as const, key: `v-${v.kind}-${v.unitId ?? v.bookingId}`, at: v.at, day: vnDayOf(v.at), kind: v.kind,
     bookingId: v.bookingId,
     title: `${VEHICLE_LABEL[v.kind]} · ${v.bookingCode}${v.seq !== null && v.unitTotal > 1 ? ` · Xe ${v.seq}/${v.unitTotal}` : ''}`,
+    short: `${VEHICLE_SHORT[v.kind]} · ${v.customerName || v.bookingCode}`,
     sub: [v.customerName, v.containerNo, v.truckPlate].filter(Boolean).join(' · '),
   }))
 }

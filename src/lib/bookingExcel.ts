@@ -16,7 +16,7 @@ import { fmtDate, fmtDateTime, vnToday } from './time'
 /** Safety cap so a huge list cannot freeze the browser. */
 export const EXPORT_MAX = 5000
 
-export const SUMMARY_HEADER = ['Mã booking', 'Ngày booking', 'Loại V/C', 'Khách hàng', 'Tuyến', 'SL x Loại',
+export const SUMMARY_HEADER = ['Mã shipment', 'Ngày shipment', 'Loại V/C', 'Khách hàng', 'Tuyến', 'SL x Loại',
   'Nhà vận tải', 'Tài xế', 'Điện thoại', 'Biển số xe', 'Số cont', 'Khu vực đóng hàng', 'Mục đích', 'Bắt đầu',
   'Hoàn thành', 'Trạng thái', 'Số ngày neo', 'Kiểm hoá', 'Remark']
 export const SUMMARY_WIDTHS = [16, 13, 11, 28, 36, 12, 22, 20, 13, 13, 14, 20, 16, 17, 17, 12, 12, 9, 40]

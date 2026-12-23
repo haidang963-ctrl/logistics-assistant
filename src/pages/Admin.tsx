@@ -29,10 +29,10 @@ async function loadMemberRows(orgId: string): Promise<MemberRow[]> {
 export default function Admin() {
   const org = useOrg()
   const [tab, setTab] = useState<'members' | 'log'>('members')
-  if (!org.isAdmin) return <section><PageHeader title="Quản trị" /><Card><p className="muted" style={{ margin: 0 }}>Chỉ chủ tổ chức và quản trị viên.</p></Card></section>
+  if (!org.isAdmin) return <section><PageHeader title="Admin" /><Card><p className="muted" style={{ margin: 0 }}>Chỉ chủ tổ chức và quản trị viên.</p></Card></section>
   return (
     <section>
-      <PageHeader title="Quản trị" subtitle={org.orgName} />
+      <PageHeader title="Admin" subtitle={org.orgName} />
       <div className="tabs">
         <button className={tab === 'members' ? 'active' : ''} onClick={() => setTab('members')}>Thành viên</button>
         <button className={tab === 'log' ? 'active' : ''} onClick={() => setTab('log')}>Nhật ký hoạt động</button>
@@ -113,7 +113,7 @@ function Members() {
           </select>
           <button className="btn btn-primary" disabled={busy}><Icon name="plus" /> Thêm</button>
         </form>
-        <p className="muted small">Quản trị: như chủ, trừ khôi phục dữ liệu, cấp quyền xem giá mua và cấp vai trò Quản trị. Nhân viên: tạo / sửa booking, điều xe, báo giá. Chỉ xem: không sửa gì.</p>
+        <p className="muted small">Quản trị: như chủ, trừ khôi phục dữ liệu, cấp quyền xem giá mua và cấp vai trò Quản trị. Nhân viên: tạo / sửa shipment, điều xe, báo giá. Chỉ xem: không sửa gì.</p>
       </Card>
       {lock && (
         <ConfirmDialog title={`Tạm khoá ${lock.name}?`} confirmLabel="Tạm khoá" danger onCancel={() => setLock(null)}
@@ -126,7 +126,7 @@ function Members() {
 }
 
 const TABLE_LABEL: Record<string, string> = {
-  bookings: 'Booking', booking_units: 'Xe - Container', reminders: 'Nhắc việc', customers: 'Khách hàng', suppliers: 'Nhà vận tải',
+  bookings: 'Shipment', booking_units: 'Xe - Container', reminders: 'Nhắc việc', customers: 'Khách hàng', suppliers: 'Nhà vận tải',
   locations: 'Địa điểm', vehicle_types: 'Loại xe', drivers: 'Tài xế', unit_trips: 'Lần điều xe', supplier_rates: 'Giá NVT',
   customer_quotes: 'Báo giá', unit_buy_prices: 'Giá mua', customer_rates: 'Giá bán', attachments: 'File đính kèm',
 }

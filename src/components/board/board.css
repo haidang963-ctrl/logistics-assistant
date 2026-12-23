@@ -2,7 +2,7 @@
 .bb { --t2: #6b7280; --t3: #9ca3af; --ls: #d1d5db; --green: #15803d; --orange: #c2410c; --pink: #be185d; font-size: 14px; line-height: 1.45; }
 .bb .an { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 .bb .grow { flex: 1; }
-.bb .stk { position: sticky; top: 0; z-index: 20; background: var(--bg); margin-top: -10px; }
+.bb .stk { position: sticky; top: var(--top-h); z-index: 20; background: var(--bg); margin-top: -10px; }
 .bb .top { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 0; }
 .bb .top .st { color: var(--t2); font-size: 13px; text-align: right; }
 

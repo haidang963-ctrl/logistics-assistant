@@ -41,7 +41,7 @@ export function historyRows(h: { logs: AuditLogRow[]; users: Map<string, string>
     .map((l) => {
       const target = l.table_name === 'reminders' ? 'Nhắc việc: ' : l.table_name === 'booking_units' ? (unitLabel.get(l.record_id) ?? deletedUnitLabel(l.old_value)) + ': ' : ''
       const what =
-        l.action === 'INSERT' ? (l.table_name === 'bookings' ? 'Tạo booking' : `${target}Thêm mới`)
+        l.action === 'INSERT' ? (l.table_name === 'bookings' ? 'Tạo shipment' : `${target}Thêm mới`)
         : l.action === 'DELETE' ? `${target}Đã xoá`
         : target + (FIELD_LABEL[l.field ?? ''] ?? l.field)
       return {

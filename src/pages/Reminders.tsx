@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import ReminderDetail, { ReminderBadges, useCanAct, useComplete } from '../components/ReminderDetail'
 import ReminderForm from '../components/ReminderForm'
@@ -128,7 +128,7 @@ export default function Reminders() {
           </select>
           <div className="search">
             <Icon name="search" size={16} />
-            <input type="search" placeholder="Mã booking" aria-label="Booking" value={bookingQ} onChange={(e) => set('bk', e.target.value)} />
+            <input type="search" placeholder="Mã shipment" aria-label="Shipment" value={bookingQ} onChange={(e) => set('bk', e.target.value)} />
           </div>
           <select aria-label="Ưu tiên" value={prio} onChange={(e) => set('ut', e.target.value)}>
             <option value="">Mọi mức ưu tiên</option>
@@ -140,8 +140,9 @@ export default function Reminders() {
   const filterCount = [who !== 'me', kind, customer, bookingQ, prio].filter(Boolean).length
   return (
     <section>
-      <PageHeader title="Nhắc việc" subtitle="Deadline, thời điểm nhắc và người phụ trách"
-        actions={org.canEdit && <button className="btn btn-primary only-desktop" onClick={() => setCreating(true)}><Icon name="plus" /> Nhắc việc mới</button>} />
+      <PageHeader title="Nhắc việc" subtitle="Danh sách đầy đủ, kể cả việc đã xong"
+        back={<Link to="/calendar" className="btn btn-sm">‹ Calendar</Link>}
+        actions={org.canEdit && <button className="btn btn-primary only-desktop" onClick={() => setCreating(true)}><Icon name="plus" /> Thêm nhắc việc</button>} />
 
       <div className="card flush">
         <div className="r-tabs" role="tablist" aria-label="Lọc nhắc việc">
@@ -182,7 +183,7 @@ export default function Reminders() {
           <>
             <div className="table-scroll only-desktop">
               <table className="table">
-                <thead><tr><th></th><th>Thời điểm nhắc</th><th>Nhắc việc</th><th>Booking / xe</th><th>Khách hàng</th>
+                <thead><tr><th></th><th>Thời điểm nhắc</th><th>Nhắc việc</th><th>Shipment / xe</th><th>Khách hàng</th>
                   <th>Deadline</th><th>Phụ trách</th><th></th></tr></thead>
                 <tbody>
                   {list.map((r) => (
