@@ -1,6 +1,6 @@
 -- Lùi 0023: mọi mã HD2612-008 trở lại BK-2612-0008 (kể cả shipment tạo sau 0022; số thứ tự dùng chung nên không trùng).
 begin;
-create function pg_temp.bk(t text) returns text language sql immutable as $$
+create or replace function pg_temp.bk(t text) returns text language sql immutable as $$
   select regexp_replace(regexp_replace(t, '\mHD(\d{4})-(\d{3})(?!\d)', 'BK-\1-0\2', 'g'), '\mHD(\d{4})-(\d{4,})(?!\d)', 'BK-\1-\2', 'g')
 $$;
 update public.bookings set booking_code = pg_temp.bk(booking_code) where booking_code <> pg_temp.bk(booking_code);

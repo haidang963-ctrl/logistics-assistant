@@ -10,7 +10,7 @@ do $$ begin
   end if;
 end $$;
 
-create function pg_temp.hd(t text) returns text language sql immutable as $$
+create or replace function pg_temp.hd(t text) returns text language sql immutable as $$
   select regexp_replace(regexp_replace(t, '\mBK-(\d{4})-0(\d{3})(?!\d)', 'HD\1-\2', 'g'), '\mBK-(\d{4})-([1-9]\d{3,})(?!\d)', 'HD\1-\2', 'g')
 $$;
 
