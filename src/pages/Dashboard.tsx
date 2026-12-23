@@ -155,7 +155,7 @@ export default function Dashboard() {
             {org.canEdit
               ? <WideTile icon="plus" tone="blue" title="New shipment" sub="Tạo hôm nay" count={data.createdToday} to="/bookings/new" />
               : <WideTile icon="plus" tone="blue" title="Mới hôm nay" sub="Shipment tạo hôm nay" count={data.createdToday} to="/bookings" />}
-            <WideTile icon="list" tone="indigo" title="Current" sub="Chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
+            <WideTile icon="list" tone="indigo" title="Current" sub="Đang chạy" count={data.openCount} to="/bookings?status=open" />
             <WideTile icon="calendar" tone="cyan" title="Calendar" sub="Nhắc việc, giờ xe" to="/calendar" />
             <WideTile icon="note" tone="teal" title="Quarantine" sub="Đang làm" count={data.kdOpen} to="/kiem-dich" />
             <WideTile icon="cash" tone="pink" title="Port fees" sub={data.portDebt ? `Nợ mọi tháng ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược'} count={data.portDebt?.owedCount} to="/phi-cang" />

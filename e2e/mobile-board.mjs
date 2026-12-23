@@ -161,6 +161,20 @@ try {
   await noOverflow('danh sách'); await shot('ds')
   ok('rời trang khi chưa lưu thì hỏi lại')
 
+  // ---- 7b. Ô Current chỉ đếm shipment đang chạy, bấm vào ra đúng số đó
+  const [src] = await api(`bookings?select=org_id,transport_type,booking_date&id=eq.${id}`)
+  const [xong] = await api('bookings', { method: 'POST', body: JSON.stringify({ ...src, customer_name: '[TEST] ĐÃ GIAO', status: 'Delivered' }) })
+  const run = (await api('bookings?select=status')).filter((b) => !['Delivered', 'Completed', 'Cancelled'].includes(b.status)).length
+  await page.goto(`${BASE}/`)
+  const tile = page.getByTestId('tile-list'); await tile.waitFor()
+  const n = Number(await tile.locator('.ov-count').textContent().catch(() => 0)) || 0
+  must(run > 0 && n === run, `Current ${n}, đang chạy ${run}`)
+  await tile.click(); await page.waitForURL(/status=open/)
+  await page.getByText(`${n} shipment đang chạy`).waitFor()
+  must(await page.locator('.pg-card.k-dg').count() === 0, 'danh sách Current có shipment đã giao')
+  await api(`bookings?id=eq.${xong.id}`, { method: 'DELETE' })
+  ok('ô Current chỉ đếm shipment đang chạy')
+
   // ---- 8. Chi phí, Việc, Khác
   await page.goto(`${BASE}/bookings/${id}`)
   for (const t of [/^Chi phí/, /^Việc/, /^Khác/]) { await op.locator('.fold button').filter({ hasText: t }).click(); await page.waitForTimeout(250); await noOverflow(String(t)) }

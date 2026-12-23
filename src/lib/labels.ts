@@ -14,7 +14,8 @@ export const STATUS_LABEL: Record<BookingStatus, string> = {
   Cancelled: 'Đã huỷ',
 }
 /** Bookings that still need work */
-export const CLOSED_STATUSES: BookingStatus[] = ['Completed', 'Cancelled']
+/** Không còn chạy: đã giao, xong hẳn, huỷ (Dang 23/12: ô Current đếm đúng nhóm Đang chạy như laptop) */
+export const CLOSED_STATUSES: BookingStatus[] = ['Delivered', 'Completed', 'Cancelled']
 
 export const TRANSPORT_TYPES: TransportType[] = ['Import', 'Export', 'Domestic']
 export const TRANSPORT_LABEL: Record<TransportType, string> = {

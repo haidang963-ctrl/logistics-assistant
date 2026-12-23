@@ -164,7 +164,7 @@ export default function BookingList() {
           <button type="button" className="btn" onClick={() => setSheet(true)} data-testid="m-filter">
             <Icon name="filter" size={16} /> Lọc{activeCount > 0 && ` (${activeCount})`}</button>
         </div>
-        <div className="m-count only-mobile">{loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} shipment${filter.status === 'open' ? ' chưa hoàn thành' : ''}${xlsNote ? ` · ${xlsNote}` : ''}`}</div>
+        <div className="m-count only-mobile">{loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} shipment${filter.status === 'open' ? ' đang chạy' : ''}${xlsNote ? ` · ${xlsNote}` : ''}`}</div>
         {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
         {prog.error && rows.length > 0 && <div className="pg-err muted small" role="status">Không tải được tiến độ xe/cont: {prog.error}</div>}
         {loading && !rows.length && <div style={{ padding: '0 16px' }}><Loading /></div>}
@@ -206,7 +206,7 @@ export default function BookingList() {
             <label>Trạng thái
               <select value={filter.status} onChange={(e) => setParam('status', e.target.value)}>
                 <option value="">Tất cả</option>
-                <option value="open">Chưa hoàn thành</option>
+                <option value="open">Đang chạy</option>
                 <option value="Delivered">Đã giao</option>
                 <option value="Cancelled">Huỷ chuyến</option>
               </select></label>
