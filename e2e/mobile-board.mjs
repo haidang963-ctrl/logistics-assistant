@@ -135,7 +135,12 @@ try {
 
   // ---- 6b. Thanh dưới, More, Calendar
   const keep = page.url()
-  must((await page.locator('.bottom-nav').innerText()).split(/\s+/).join('|') === 'Home|Shipments|Calendar|Quotations|More', 'thanh dưới')
+  must((await page.locator('.bottom-nav').locator('a').allInnerTexts()).map((x) => x.trim()).join('|') === 'Home|Shipments|Calendar|Quarantine|Port fees|More', 'thanh dưới')
+  for (const width of [320, 375, 390, 430]) {
+    await page.setViewportSize({ width, height: 844 })
+    must(await page.locator('.bottom-nav a').evaluateAll((as) => as.every((a) => a.lastElementChild.getBoundingClientRect().width <= a.getBoundingClientRect().width - 2)), `chữ thanh dưới chật ở ${width}`)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.locator('.bottom-nav a', { hasText: 'More' }).click()
   await page.getByRole('link', { name: 'Reports' }).click(); await page.getByTestId('rep-kpis').waitFor()
   await page.locator('.bottom-nav a', { hasText: 'Calendar' }).click()
