@@ -330,6 +330,10 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('[data-testid=bk-row]').length === 1)
   await page.goto(`${BASE}/bookings/${bx}?q=abcu123`)
   await op.getByText('[TEST] BROTEX').first().waitFor()
+  const code = (await api(`bookings?id=eq.${id}`))[0].booking_code
+  await page.goto(`${BASE}/?q=${code.replace(/^HD(\d{4})-(\d{3})$/, 'BK-$1-0$2')}`)
+  await page.getByTestId('bk-row').filter({ hasText: code }).waitFor()
+  must(await page.getByTestId('bk-row').count() === 1, 'gõ mã BK cũ ra đúng shipment mã HD')
   await page.goto(`${BASE}/bookings/${id}/edit`)
   await op.getByRole('button', { name: 'Lưu shipment' }).waitFor()
   ok('Lọc theo khách, Excel chỉ booking đang lọc, tìm số cont, mở booking ngoài bộ lọc bằng địa chỉ')
