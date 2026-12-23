@@ -108,7 +108,7 @@ export default function BookingBoard() {
 
   async function exportExcel() {
     setXls(true); setNote(''); setError('')
-    try { const r = await exportBookingExcel(org.orgId, filter); setNote(`Đã xuất ${r.bookings} booking, ${r.rows} dòng`) } catch (e) { setError(errorText(e)) } finally { setXls(false) }
+    try { const r = await exportBookingExcel(org.orgId, filter); setNote(`Đã xuất ${r.bookings} shipment, ${r.rows} dòng`) } catch (e) { setError(errorText(e)) } finally { setXls(false) }
   }
 
   // Còn chỗ chưa lưu: hỏi trước khi đóng / mở booking khác / sang trang khác
@@ -133,7 +133,7 @@ export default function BookingBoard() {
     if (!openId) return
     const el = box.current?.querySelector('.op')
     if (!(el instanceof HTMLElement)) return
-    const top = el.getBoundingClientRect().top, bar = stk.current?.offsetHeight ?? 0
+    const top = el.getBoundingClientRect().top, bar = (stk.current?.offsetHeight ?? 0) + (document.querySelector<HTMLElement>('.topbar')?.offsetHeight ?? 0)
     el.style.scrollMarginTop = `${bar}px`
     if (top < bar || top > window.innerHeight * 0.6) el.scrollIntoView({ block: 'start' })
   }, [openId, listed])
@@ -146,7 +146,7 @@ export default function BookingBoard() {
   if (openId && !listed) view.push(open || <div className="op" key={openId}><Loading /></div>)
   else if (isNew) view.push(open || <div className="op" key="new"><Loading /></div>)
   for (const g of groupBookings(rows.map((r) => (r.id === openId && pin.group ? { ...r, status: { run: 'New', done: 'Delivered', cancel: 'Cancelled' }[pin.group] } : r) as BookingListRow))) {
-    view.push(<div key={`g-${g.key}`} className="grp">{g.label} · {g.rows.length} booking</div>)
+    view.push(<div key={`g-${g.key}`} className="grp">{g.label} · {g.rows.length} shipment</div>)
     for (const r of g.rows) {
       if (r.id === openId) { view.push(open || <div className="op" key={r.id}><Loading /></div>); continue }
       const us = r.booking_units ?? [], to = `/bookings/${r.id}${loc.search}`
@@ -165,7 +165,7 @@ export default function BookingBoard() {
 
   return (
     <div className="bb" ref={box}>
-      <h1 className="an">Tổng quan</h1>
+      <h1 className="an">All shipment</h1>
       {!has21 && <p className="canh" role="status">Database chưa chạy migration 0021: Xin CO, Kiểm dịch, mốc ngày riêng từng xe, loại hình Khác và 3 loại phí mới đang khoá. Phần còn lại dùng bình thường.</p>}
       {/* Thanh tìm kiếm + hàng tiêu đề cột luôn đứng yên khi cuộn (Dang 23/12) */}
       <div className="stk" ref={stk}>
@@ -175,7 +175,7 @@ export default function BookingBoard() {
             <option value="all">Tất cả</option><option value="customer">Khách hàng</option><option value="status">Trạng thái</option><option value="date">Ngày</option>
           </select>
           <div className="v">
-            {kind === 'all' && <><Icon name="search" size={16} /><input type="search" aria-label="Tìm kiếm" placeholder="Mã booking, khách, số cont, biển số, tài xế…" value={search} onChange={(e) => setSearch(e.target.value)} /></>}
+            {kind === 'all' && <><Icon name="search" size={16} /><input type="search" aria-label="Tìm kiếm" placeholder="Mã shipment, khách, số cont, biển số, tài xế…" value={search} onChange={(e) => setSearch(e.target.value)} /></>}
             {kind === 'customer' && <select aria-label="Khách hàng" value={filter.customer} onChange={(e) => setMany({ customer: e.target.value })}><option value="">Chọn khách hàng…</option>
               {[...new Set([...(filter.customer ? [filter.customer] : []), ...(master?.customer ?? []).filter((x) => x.active).map((x) => x.name)])].map((n) => <option key={n} value={n}>{n}</option>)}</select>}
             {kind === 'status' && <select aria-label="Trạng thái" value={filter.status} onChange={(e) => setMany({ status: e.target.value })}><option value="">Chọn trạng thái…</option>
@@ -186,23 +186,23 @@ export default function BookingBoard() {
         </div>
         {filtered && <button type="button" className="b txt sm" onClick={() => { setKind('all'); setSearch(''); latest.current = new URLSearchParams(); setParams({}, { replace: true }) }}>Xoá lọc{extra ? ' (đang lọc thêm)' : ''}</button>}
         <span className="grow st" role="status">{note}</span>
-        <button type="button" className="b" disabled={xls} onClick={exportExcel} title="Chỉ các booking đang lọc (nội bộ, không có giá)"><Icon name="download" size={16} /> {xls ? 'Đang xuất…' : 'Xuất Excel'}</button>
-        {hasBrx && <><button type="button" className="b" onClick={() => { setNote(''); setGate('pack') }} title="Tài xế / xe / cont đóng hàng, làm giấy vào cổng"><Icon name="download" size={16} /> Excel Brotex lấy hàng</button>
-          <button type="button" className="b" onClick={() => { setNote(''); setGate('deliver') }} title="Tài xế / xe / cont giao hàng, làm giấy ra cổng"><Icon name="download" size={16} /> Excel Brotex giao hàng</button></>}
-        {org.canEdit && <Link to={`/bookings/new${loc.search}`} className="b pri"><Icon name="plus" size={16} /> New Booking</Link>}
+        <button type="button" className="b" disabled={xls} onClick={exportExcel} title="Chỉ các shipment đang lọc (nội bộ, không có giá)"><Icon name="download" size={16} /> {xls ? 'Đang xuất…' : 'Excel'}</button>
+        {hasBrx && <><button type="button" className="b" onClick={() => { setNote(''); setGate('pack') }} title="Tài xế / xe / cont đóng hàng, làm giấy vào cổng"><Icon name="download" size={16} /> Brotex pickup</button>
+          <button type="button" className="b" onClick={() => { setNote(''); setGate('deliver') }} title="Tài xế / xe / cont giao hàng, làm giấy ra cổng"><Icon name="download" size={16} /> Brotex delivery</button></>}
+        {org.canEdit && <Link to={`/bookings/new${loc.search}`} className="b pri"><Icon name="plus" size={16} /> New shipment</Link>}
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
-      <div className="g hd"><div>Mã booking</div><div>Khách · Tuyến</div><div>Số lượng</div><div className="c-sum">Tóm tắt từng xe</div><div>Tiến độ</div><div /></div>
+      <div className="g hd"><div>Mã shipment</div><div>Khách · Tuyến</div><div>Số lượng</div><div className="c-sum">Tóm tắt từng xe</div><div>Tiến độ</div><div /></div>
       </div>
       <div className="box">
         {view}
         {loading && !rows.length && <Loading />}
-        {!loading && !rows.length && !error && <EmptyState title={filtered ? 'Không có booking khớp bộ lọc' : 'Chưa có booking nào'}>{filtered ? 'Thử bỏ bớt bộ lọc.' : 'Bấm “New Booking” để bắt đầu.'}</EmptyState>}
+        {!loading && !rows.length && !error && <EmptyState title={filtered ? 'Không có shipment khớp bộ lọc' : 'Chưa có shipment nào'}>{filtered ? 'Thử bỏ bớt bộ lọc.' : 'Bấm “New shipment” để bắt đầu.'}</EmptyState>}
         {more && <button type="button" className="b txt them" disabled={loading} onClick={() => loadPages(page + 1)}>Tải thêm</button>}
       </div>
       {gate && <BrotexGatePicker orgId={org.orgId} filter={filter} purpose={gate} onClose={() => setGate(null)} onDone={(m) => { setGate(null); setNote(m) }} />}
       {blocker.state === 'blocked' && <ConfirmDialog title="Chưa lưu thay đổi" danger confirmLabel="Bỏ thay đổi" cancelLabel="Ở lại" onCancel={() => blocker.reset()} onConfirm={() => { onDirty(false); blocker.proceed() }}>
-        Booking đang mở có chỗ sửa chưa lưu. Rời đi thì phần đó mất.</ConfirmDialog>}
+        Shipment đang mở có chỗ sửa chưa lưu. Rời đi thì phần đó mất.</ConfirmDialog>}
     </div>
   )
 }

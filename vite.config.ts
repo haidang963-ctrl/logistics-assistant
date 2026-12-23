@@ -12,10 +12,12 @@ export default defineConfig({
       manifest: {
         name: 'Logistics Assistant',
         short_name: 'Logistics',
-        description: 'Bookings management with Excel backup & restore',
-        theme_color: '#1f4e79',
+        description: 'Quản lý vận tải và điều phối',
+        theme_color: '#152c4a',
         background_color: '#f4f6f9',
         display: 'standalone',
+        // Cài trên laptop: thanh trên của app liền với nút thu nhỏ / phóng to / đóng của Windows
+        display_override: ['window-controls-overlay', 'standalone'],
         start_url: '/',
         scope: '/',
         icons: [

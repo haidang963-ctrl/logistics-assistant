@@ -26,9 +26,9 @@ export const KIND_SHORT: Record<ReminderKind, string> = {
 export const STATUS_TEXT: Record<ReminderStatus, string> = { open: 'Chưa hoàn thành', done: 'Đã hoàn thành', cancelled: 'Đã huỷ' }
 export const PRIORITY_LABEL: Record<ReminderPriority, string> = { low: 'Thấp', normal: 'Bình thường', high: 'Cao' }
 export const SOURCE_LABEL: Record<ReminderSource, string> = {
-  manual: 'Nhập tay', booking_transport: 'Giờ vận chuyển (booking)', unit_pickup: 'Giờ lấy hàng (xe)', unit_delivery: 'Giờ giao hàng (xe)',
-  booking_cutoff: 'Tự động từ mốc cut-off của booking', booking_empty_return: 'Tự động từ hạn trả rỗng của booking',
-  booking_order_expiry: 'Tự động từ hạn lệnh của booking',
+  manual: 'Nhập tay', booking_transport: 'Giờ vận chuyển (shipment)', unit_pickup: 'Giờ lấy hàng (xe)', unit_delivery: 'Giờ giao hàng (xe)',
+  booking_cutoff: 'Tự động từ mốc cut-off của shipment', booking_empty_return: 'Tự động từ hạn trả rỗng của shipment',
+  booking_order_expiry: 'Tự động từ hạn lệnh của shipment',
   unit_cutoff: 'Tự động từ giờ cắt máng của xe', unit_empty_return: 'Tự động từ hạn trả rỗng của xe',
   unit_order_expiry: 'Tự động từ hạn lệnh của xe',
 }
@@ -208,7 +208,7 @@ export function linkText(r: ReminderItem): string {
   const parts: string[] = []
   if (r.bookings) parts.push(r.bookings.booking_code)
   if (r.booking_units) parts.push(`Xe ${r.booking_units.seq}${r.booking_units.container_no ? ` · ${r.booking_units.container_no}` : ''}`)
-  else if (r.unit_removed) parts.push(`${r.unit_removed} (đã xoá khỏi booking)`)
+  else if (r.unit_removed) parts.push(`${r.unit_removed} (đã xoá khỏi shipment)`)
   return parts.join(' · ')
 }
 export const customerText = (r: ReminderItem) => r.customers?.name ?? r.bookings?.customer_name ?? ''

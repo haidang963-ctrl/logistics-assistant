@@ -34,7 +34,7 @@ function GateList({ orgId, filter, purpose, onClose, onDone }: {
     let live = true
     loadBrotexBookingGates(orgId, filter, purpose).then(async (l) => {
       if (!live) return
-      if (l.length === 0) return onDone(`Chưa có booking Brotex nào có cont đã điều xe ${what}.`)
+      if (l.length === 0) return onDone(`Chưa có shipment Brotex nào có cont đã điều xe ${what}.`)
       if (l.length === 1) { await downloadBookingGate(l[0]); return onDone(`Đã tải ${l[0].fileName}`) }
       setList(l)
     }).catch((e) => live && setError(errorText(e)))
@@ -46,9 +46,9 @@ function GateList({ orgId, filter, purpose, onClose, onDone }: {
     try { await downloadBookingGate(g); onDone(`Đã tải ${g.fileName}`) } catch (e) { setError(errorText(e)); setBusy(false) }
   }
   return (
-    <Dialog title={`Excel Brotex ${what}: chọn booking`} onClose={onClose}>
+    <Dialog title={`Excel Brotex ${what}: chọn shipment`} onClose={onClose}>
       {error && <ErrorBox>{error}</ErrorBox>}
-      {!list && !error && <p className="muted">Đang tìm booking có cont đã điều xe…</p>}
+      {!list && !error && <p className="muted">Đang tìm shipment có cont đã điều xe…</p>}
       {list && (
         <div className="gate-pick" data-testid="gate-pick">
           {list.map((g) => (

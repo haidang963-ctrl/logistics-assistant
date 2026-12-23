@@ -188,7 +188,7 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
       if (busy) return
       if (!online) return setError('Không có mạng: chưa lưu được.')
       setBusy(true); setError('')
-      createBooking(ctx, head, news.map((n) => n.v)).then((x) => { toast(`Đã tạo booking ${x.booking_code}.`); onDirty(false); onCreated(x.id) })
+      createBooking(ctx, head, news.map((n) => n.v)).then((x) => { toast(`Đã tạo shipment ${x.booking_code}.`); onDirty(false); onCreated(x.id) })
         .catch((e) => {
           const made = (e as { bookingId?: string }).bookingId
           if (made) { toast(errorText(e), 'error'); onDirty(false); onCreated(made) } else { setError(errorText(e)); setBusy(false) }
@@ -264,7 +264,7 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
   const saveBar = phone && !!head && !locked && !openXe && (
     <div className="bm-bar save-bar">
       <button type="button" className="b txt" disabled={busy} onClick={isNew ? onClose : () => { setHead(null); setError('') }}>{isNew ? 'Huỷ' : 'Bỏ thay đổi'}</button>
-      <button type="button" className="b pri grow" disabled={busy} onClick={saveBookingAll}>{busy ? 'Đang lưu…' : 'Lưu booking'}</button>
+      <button type="button" className="b pri grow" disabled={busy} onClick={saveBookingAll}>{busy ? 'Đang lưu…' : 'Lưu shipment'}</button>
     </div>
   )
   const loi = phone && error && <button type="button" className="loi noi" role="alert" title="Bấm để đóng" onClick={() => setError('')}>{error}</button>
@@ -279,7 +279,7 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
   return (
     <div className="op" ref={root} data-testid={isNew ? 'new-booking' : 'open-booking'}>
       {phone && openXe > 0 && <div className="bm-xe-dau">
-        <button type="button" className="b txt" onClick={closeUnit}><Icon name="back" size={16} /> Về booking</button>
+        <button type="button" className="b txt" onClick={closeUnit}><Icon name="back" size={16} /> Về shipment</button>
         <span className="grow" /><span className="mut"><b>Xe {openXe} / {Math.max(count, openXe)}</b> · {b?.booking_code}</span></div>}
       {phone && openXe > count && <Loading />}
       <div hidden={openXe > 0}>
@@ -303,13 +303,13 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
         {tab === 'khac' && <OtherTab h={h} creator={creator} rows={hist ? historyRows(hist, units) : []} cancelled={b?.status === 'Cancelled'} readOnly={locked} busy={busy} isNew={isNew}
           set={isNew ? (p) => setHead((x) => ({ ...x!, ...p })) : undefined}
           onSave={(p) => void run(async () => { await updateBooking(b!, { booking_date: p.booking_date, internal_notes: p.internal_notes.trim() || null }); return 'Đã lưu.' })}
-          onCancel={() => void run(async () => { await setBookingStatus(b!, 'Cancelled'); return 'Đã huỷ booking.' })}
-          onReopen={() => (units.length && units.every((u) => u.status === 'Cancelled') ? setError('Mọi xe đều đã huỷ: bấm "Mở lại xe" ở thẻ Xe / cont, booking sẽ mở lại theo.')
-            : void run(async () => { await setBookingStatus(b!, 'New'); return 'Đã mở lại booking.' }))} />}
+          onCancel={() => void run(async () => { await setBookingStatus(b!, 'Cancelled'); return 'Đã huỷ shipment.' })}
+          onReopen={() => (units.length && units.every((u) => u.status === 'Cancelled') ? setError('Mọi xe đều đã huỷ: bấm "Mở lại xe" ở thẻ Xe / cont, shipment sẽ mở lại theo.')
+            : void run(async () => { await setBookingStatus(b!, 'New'); return 'Đã mở lại shipment.' }))} />}
       </div>
       {loi}{saveBar}
     </div>
   )
 }
 
-const Later = ({ what }: { what: string }) => <div className="in"><p className="mut">Lưu booking xong là thêm được {what} ở đây.</p></div>
+const Later = ({ what }: { what: string }) => <div className="in"><p className="mut">Lưu shipment xong là thêm được {what} ở đây.</p></div>

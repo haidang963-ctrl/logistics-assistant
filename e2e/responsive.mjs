@@ -39,12 +39,12 @@ try {
     const links = page.locator('a[href^="/bookings/"]:not([href$="/new"])')
     await links.first().waitFor({ state: 'attached' })
     // Prefer the booking with the most units (best layout stress test)
-    const preferred = links.filter({ hasText: process.env.DETAIL_CODE ?? 'BK-2612-0002' })
+    const preferred = links.filter({ hasText: process.env.DETAIL_CODE ?? 'HD2612-002' })
     const detail = await ((await preferred.count()) ? preferred : links).first().getAttribute('href')
 
     const screens = [
       ['dashboard', '/'], ['bookings', '/bookings'], ['booking-new', '/bookings/new'], ['booking-detail', detail],
-      ['booking-edit', `${detail}/edit`], ['dispatch', '/dispatch'], ['quotations', '/quotations'], ['data', '/data'],
+      ['booking-edit', `${detail}/edit`], ['dispatch', '/dispatch'], ['quotations', '/quotations'], ['data', '/data'], ['calendar', '/calendar'], ['calendar-month', '/calendar?phan=lich'], ['reports', '/reports'], ['more', '/more'], ['reminders', '/reminders'],
     ]
     for (const [name, path] of screens) {
       await page.goto(`${BASE}${path}`)

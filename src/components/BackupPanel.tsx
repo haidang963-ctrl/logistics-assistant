@@ -61,7 +61,7 @@ function BackupCard({ onDone }: { onDone: () => void }) {
 const MODES: { value: RestoreMode; label: string }[] = [{ value: 'merge', label: 'Gộp' }, { value: 'full', label: 'Toàn bộ' }]
 const MODE_HELP: Record<RestoreMode, string> = {
   merge: 'Thêm dòng chưa có, cập nhật dòng trong app cũ hơn file. Không tắt / huỷ gì.',
-  full: 'Đưa dữ liệu về đúng như file. Không xoá: booking không có trong file chuyển "Đã huỷ", danh mục / tài xế chuyển "Ngưng dùng", nhắc việc và báo giá chuyển "Đã huỷ".',
+  full: 'Đưa dữ liệu về đúng như file. Không xoá: shipment không có trong file chuyển "Đã huỷ", danh mục / tài xế chuyển "Ngưng dùng", nhắc việc và báo giá chuyển "Đã huỷ".',
 }
 
 function RestoreCard({ onDone }: { onDone: () => void }) {

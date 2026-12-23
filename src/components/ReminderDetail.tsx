@@ -57,8 +57,8 @@ export function useComplete(after: () => void) {
 
 const FIELD: Record<string, string> = {
   title: 'Tiêu đề', kind: 'Loại', notes: 'Nội dung', due_at: 'Deadline', remind_at: 'Thời điểm nhắc', status: 'Trạng thái',
-  priority: 'Ưu tiên', assigned_to: 'Người phụ trách', booking_id: 'Booking', unit_id: 'Xe/container', customer_id: 'Khách hàng',
-  cancel_reason: 'Lý do huỷ', unit_removed: 'Xe đã bị xoá khỏi booking',
+  priority: 'Ưu tiên', assigned_to: 'Người phụ trách', booking_id: 'Shipment', unit_id: 'Xe/container', customer_id: 'Khách hàng',
+  cancel_reason: 'Lý do huỷ', unit_removed: 'Xe đã bị xoá khỏi shipment',
 }
 
 export default function ReminderDetail({ id, onClose, onChanged }: { id: string; onClose: () => void; onChanged: () => void }) {
@@ -147,7 +147,7 @@ export default function ReminderDetail({ id, onClose, onChanged }: { id: string;
         {r.unit_removed && !r.unit_id && (
           <div className="status-note warn" role="status" data-testid="unit-removed-note">
             <Icon name="alert" size={16} />
-            <span>Nhắc việc này được tạo cho <strong>{r.unit_removed}</strong>, nhưng xe này đã bị xoá khỏi booking. Nhắc việc vẫn được giữ và nay thuộc cả booking. {allowed && r.status === 'open' ? 'Bấm "Sửa" để chọn lại xe nếu cần.' : ''}</span>
+            <span>Nhắc việc này được tạo cho <strong>{r.unit_removed}</strong>, nhưng xe này đã bị xoá khỏi shipment. Nhắc việc vẫn được giữ và nay thuộc cả shipment. {allowed && r.status === 'open' ? 'Bấm "Sửa" để chọn lại xe nếu cần.' : ''}</span>
           </div>
         )}
         {noDeadline(r) && (
@@ -172,7 +172,7 @@ export default function ReminderDetail({ id, onClose, onChanged }: { id: string;
           { label: 'Trạng thái', value: isOverdue(r) ? 'Chưa hoàn thành · Quá hạn' : STATUS_TEXT[r.status] },
           { label: 'Deadline', value: r.due_at ? <strong className={isOverdue(r) ? 'danger-text' : ''}>{fmtDateTime(r.due_at)}</strong> : <span className="muted">{NO_DEADLINE}</span> },
           { label: 'Thời điểm nhắc', value: r.remind_at === null ? '' : `${fmtDateTime(r.remind_at)}${r.remind_before_min !== null && !r.snooze_count ? ` (trước ${beforeLabel(r.remind_before_min).toLowerCase()})` : ''}` },
-          { label: 'Booking / xe', value: r.booking_id ? <Link to={`/bookings/${r.booking_id}`} onClick={onClose}>{linkText(r)}</Link> : '' },
+          { label: 'Shipment / xe', value: r.booking_id ? <Link to={`/bookings/${r.booking_id}`} onClick={onClose}>{linkText(r)}</Link> : '' },
           { label: 'Khách hàng', value: customerText(r) },
           { label: 'Người phụ trách', value: name(r.assigned_to) },
           { label: 'Ưu tiên', value: PRIORITY_LABEL[r.priority] },
@@ -183,7 +183,7 @@ export default function ReminderDetail({ id, onClose, onChanged }: { id: string;
           ...(r.notes ? [{ label: 'Nội dung', value: <span className="pre">{r.notes}</span>, wide: true }] : []),
         ]} />
         {r.booking_id && (
-          <Link to={`/bookings/${r.booking_id}`} className="btn btn-ghost" onClick={onClose}><Icon name="arrow" size={16} /> Mở booking liên quan</Link>
+          <Link to={`/bookings/${r.booking_id}`} className="btn btn-ghost" onClick={onClose}><Icon name="arrow" size={16} /> Mở shipment liên quan</Link>
         )}
 
         <h3 className="r-h3">Lịch sử</h3>

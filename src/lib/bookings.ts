@@ -253,8 +253,8 @@ async function saveBookingPackingArea(b: Booking, value: string) {
   if (error) {
     const missing = error.code === 'PGRST204' || /packing_area/.test(error.message ?? '')
     throw new Error(missing
-      ? 'Booking đã lưu, nhưng chưa lưu được Khu vực đóng hàng: cơ sở dữ liệu chưa cập nhật (migration 0009).'
-      : `Booking đã lưu, nhưng chưa lưu được Khu vực đóng hàng: ${error.message}`)
+      ? 'Shipment đã lưu, nhưng chưa lưu được Khu vực đóng hàng: cơ sở dữ liệu chưa cập nhật (migration 0009).'
+      : `Shipment đã lưu, nhưng chưa lưu được Khu vực đóng hàng: ${error.message}`)
   }
 }
 
@@ -264,7 +264,7 @@ async function saveTypeOther(b: Booking, d: BookingDraft) {
   const v = (d.transport_type === 'Other' && d.transport_type_other?.trim()) || null
   if ((b.transport_type_other ?? null) === v) return
   const { error } = await supabase.from('bookings').update({ transport_type_other: v }).eq('id', b.id).select('id')
-  if (error) throw new Error(`Booking đã lưu, nhưng chưa lưu được tên loại hình: ${error.code === 'PGRST204' ? NEED_0021 : error.message}`)
+  if (error) throw new Error(`Shipment đã lưu, nhưng chưa lưu được tên loại hình: ${error.code === 'PGRST204' ? NEED_0021 : error.message}`)
 }
 
 /** Khu vực đóng hàng + Kiểm hoá per xe/cont: save_booking does not know these columns, so they are written
@@ -287,7 +287,7 @@ async function saveUnitExtras(b: Booking, units: UnitDraft[]) {
     }
     if (!Object.keys(patch).length) continue
     const up = await supabase.from('booking_units').update(patch).eq('id', r.id).select('id')
-    if (up.error) throw new Error(`Booking đã lưu, nhưng chưa lưu được Khu vực đóng hàng / Kiểm hoá / mốc ngày của xe ${i + 1}: ${up.error.message}`)
+    if (up.error) throw new Error(`Shipment đã lưu, nhưng chưa lưu được Khu vực đóng hàng / Kiểm hoá / mốc ngày của xe ${i + 1}: ${up.error.message}`)
   }
 }
 
@@ -308,7 +308,7 @@ export async function setBookingNote(b: Booking, note: string): Promise<Booking>
   const { data, error } = await supabase.from('bookings').update({ special_instructions: note.trim() || null })
     .eq('id', b.id).eq('version', b.version).select()
   if (error) throw error
-  if (!data?.length) throw new Error('Booking vừa được người khác cập nhật. Hãy tải lại trang.')
+  if (!data?.length) throw new Error('Shipment vừa được người khác cập nhật. Hãy tải lại trang.')
   return data[0]
 }
 
@@ -328,7 +328,7 @@ export async function setBookingStatus(b: Booking, status: BookingStatus): Promi
     .eq('version', b.version)
     .select()
   if (error) throw error
-  if (!data?.length) throw new Error('Booking vừa được người khác cập nhật. Hãy tải lại trang.')
+  if (!data?.length) throw new Error('Shipment vừa được người khác cập nhật. Hãy tải lại trang.')
   return data[0]
 }
 
@@ -372,6 +372,6 @@ export function route(b: Pick<Booking, 'pickup_location' | 'delivery_location'>)
 export async function updateBooking(b: Booking, patch: Partial<Booking>): Promise<Booking> {
   const { data, error } = await supabase.from('bookings').update(patch).eq('id', b.id).eq('version', b.version).select()
   if (error) throw error
-  if (!data?.length) throw new Error('Booking vừa được người khác cập nhật. Hãy tải lại trang.')
+  if (!data?.length) throw new Error('Shipment vừa được người khác cập nhật. Hãy tải lại trang.')
   return data[0]
 }

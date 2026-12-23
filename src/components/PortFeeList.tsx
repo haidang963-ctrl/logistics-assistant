@@ -70,7 +70,7 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
       <div className="pf-wrap only-desktop">
         <table className="pf-table">
           <thead><tr>
-            <th>Ngày chi</th>{sum && <><th>Booking</th><th>Khách</th></>}<th>Cont</th><th>Loại phí</th><th>Nơi thu</th><th>Ai trả</th>
+            <th>Ngày chi</th>{sum && <><th>Shipment</th><th>Khách</th></>}<th>Cont</th><th>Loại phí</th><th>Nơi thu</th><th>Ai trả</th>
             <th className="n">Số tiền</th><th>Số HĐ</th><th className="c">Đã thu khách</th><th>Cược</th>{!sum && <th>Ghi chú</th>}
             {!readOnly && <th aria-label="Xoá" />}
           </tr></thead>

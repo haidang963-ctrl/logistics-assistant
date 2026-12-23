@@ -65,7 +65,7 @@ export function pickNew(rows: NotifyRow[], s: DeviceState): NotifyRow[] {
     .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
 }
 
-export const openUrl = (n: Pick<NotifyRow, 'reminder_id'>) => `/reminders?r=${n.reminder_id}`
+export const openUrl = (n: Pick<NotifyRow, 'reminder_id'>) => `/calendar?r=${n.reminder_id}`
 
 async function showOne(title: string, body: string, url: string, tag: string) {
   const options: NotificationOptions = { body, tag, icon: '/pwa-192.png', badge: '/pwa-192.png', data: { url } }
@@ -99,7 +99,7 @@ export async function showNewSystemNotifications(userId: string): Promise<number
     writeState(userId, { ...readState(userId), shown: [...readState(userId).shown, ...fresh.map((n) => n.id)] })
     try {
       if (fresh.length > MAX_SINGLE) {
-        await showOne(`🔔 Bạn có ${fresh.length} thông báo nhắc việc mới`, 'Bấm để mở Nhắc việc', '/reminders', 'la-summary')
+        await showOne(`🔔 Bạn có ${fresh.length} thông báo nhắc việc mới`, 'Bấm để mở Calendar', '/calendar', 'la-summary')
       } else {
         for (const n of fresh) await showOne(`🔔 ${n.title}`, n.body ?? '', openUrl(n), `la-${n.id}`)
       }
@@ -112,5 +112,5 @@ export async function showNewSystemNotifications(userId: string): Promise<number
 
 /** Small test notification after turning on */
 export async function showTest() {
-  try { await showOne('🔔 Đã bật thông báo trên máy này', 'Nhắc việc sẽ hiện ở đây khi app đang mở.', '/reminders', 'la-test') } catch { /* ignore */ }
+  try { await showOne('🔔 Đã bật thông báo trên máy này', 'Nhắc việc sẽ hiện ở đây khi app đang mở.', '/calendar', 'la-test') } catch { /* ignore */ }
 }

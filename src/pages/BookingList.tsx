@@ -132,7 +132,7 @@ export default function BookingList() {
     setXlsBusy(true); setXlsNote(''); setError('')
     try {
       const r = await exportBookingExcel(org.orgId, filter)
-      setXlsNote(`Đã xuất ${r.bookings} booking, ${r.rows} dòng`)
+      setXlsNote(`Đã xuất ${r.bookings} shipment, ${r.rows} dòng`)
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -147,30 +147,30 @@ export default function BookingList() {
     <section className="bk-page">
       {gate && <BrotexGatePicker orgId={org.orgId} filter={filter} purpose={gate === 'ask' ? undefined : gate} onClose={() => setGate(null)}
         onDone={(msg) => { setGate(null); setXlsNote(msg) }} />}
-      <PageHeader title="Booking" actions={<>{org.canEdit && <Link to="/bookings/new" className="btn btn-sm btn-primary only-mobile m-xls" data-testid="m-new"><Icon name="plus" size={14} /> Mới</Link>}
+      <PageHeader title="Shipments" actions={<>{org.canEdit && <Link to="/bookings/new" className="btn btn-sm btn-primary only-mobile m-xls" data-testid="m-new"><Icon name="plus" size={14} /> Mới</Link>}
           <button type="button" className="btn btn-sm only-mobile m-xls" disabled={xlsBusy} onClick={exportExcel} data-testid="m-xls"
-          title="Xuất danh sách booking đang lọc ra Excel (nội bộ, không có giá)"><Icon name="download" size={14} /> {xlsBusy ? 'Đang xuất…' : 'Excel'}</button>
+          title="Xuất danh sách shipment đang lọc ra Excel (nội bộ, không có giá)"><Icon name="download" size={14} /> {xlsBusy ? 'Đang xuất…' : 'Excel'}</button>
           {hasBrx && <button type="button" className="btn btn-sm only-mobile m-xls" disabled={xlsBusy} onClick={() => exportGate('ask')} data-testid="m-brx"
-            title="Excel Brotex đóng hàng / kéo giao: chọn booking"><Icon name="download" size={14} /> Brotex</button>}
+            title="Excel Brotex đóng hàng / kéo giao: chọn shipment"><Icon name="download" size={14} /> Brotex</button>}
         </>} />
 
       <div className="card flush bk-card">
         <div className="m-tool only-mobile">
           <div className="search">
             <Icon name="search" size={16} />
-            <input type="search" placeholder="Mã booking, khách, số cont…" aria-label="Tìm kiếm"
+            <input type="search" placeholder="Mã shipment, khách, số cont…" aria-label="Tìm kiếm"
               value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
           <button type="button" className="btn" onClick={() => setSheet(true)} data-testid="m-filter">
             <Icon name="filter" size={16} /> Lọc{activeCount > 0 && ` (${activeCount})`}</button>
         </div>
-        <div className="m-count only-mobile">{loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} booking${filter.status === 'open' ? ' chưa hoàn thành' : ''}${xlsNote ? ` · ${xlsNote}` : ''}`}</div>
+        <div className="m-count only-mobile">{loading ? 'Đang tải…' : `${rows.length}${more ? '+' : ''} shipment${filter.status === 'open' ? ' chưa hoàn thành' : ''}${xlsNote ? ` · ${xlsNote}` : ''}`}</div>
         {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
         {prog.error && rows.length > 0 && <div className="pg-err muted small" role="status">Không tải được tiến độ xe/cont: {prog.error}</div>}
         {loading && !rows.length && <div style={{ padding: '0 16px' }}><Loading /></div>}
         {!loading && !rows.length && !error && (
-          <EmptyState title={hasFilter ? 'Không có booking khớp bộ lọc' : 'Chưa có booking nào'}>
-            {hasFilter ? 'Thử bỏ bớt bộ lọc.' : 'Bấm “Booking mới” để bắt đầu.'}
+          <EmptyState title={hasFilter ? 'Không có shipment khớp bộ lọc' : 'Chưa có shipment nào'}>
+            {hasFilter ? 'Thử bỏ bớt bộ lọc.' : 'Bấm “Mới” để bắt đầu.'}
           </EmptyState>
         )}
 
@@ -178,7 +178,7 @@ export default function BookingList() {
           <>
             <ul className="list only-mobile pg-cards">
               {groupBookings(rows).map((g, gi) => [
-                <li key={`h-${g.key}`} className={`bk-grp-head bk-sep-${g.key}${gi > 0 ? ' gap' : ''}`}>{g.label} · {g.rows.length} booking</li>,
+                <li key={`h-${g.key}`} className={`bk-grp-head bk-sep-${g.key}${gi > 0 ? ' gap' : ''}`}>{g.label} · {g.rows.length} shipment</li>,
                 ...g.rows.map((b) => (
                 <li key={b.id} className={`pg-card ${b.status === 'Cancelled' ? 'k-hc' : b.status === 'Delivered' || b.status === 'Completed' ? 'k-dg' : 'k-cg'}`}>
                   <Link to={`/bookings/${b.id}`} className="list-item">
@@ -199,7 +199,7 @@ export default function BookingList() {
         )}
       </div>
       {sheet && (
-        <Dialog title="Lọc booking" onClose={() => setSheet(false)}
+        <Dialog title="Lọc shipment" onClose={() => setSheet(false)}
           footer={<><button type="button" className="btn" disabled={!hasFilter} onClick={() => { setSearch(''); setParams({}, { replace: true }) }}>Xoá lọc</button>
             <button type="button" className="btn btn-primary" onClick={() => setSheet(false)}>Xong</button></>}>
           <div className="m-sheet">

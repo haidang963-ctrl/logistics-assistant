@@ -113,7 +113,7 @@ export default function Quarantine() {
   const t = quarantineTotals(active)
   const d = quarantineTotals(done)
   const cols = readOnly ? 9 : 10
-  const title = customer ? `Kiểm Dịch Y Tế – ${customer}` : 'Kiểm Dịch Y Tế'
+  const title = customer ? `Medical quarantine – ${customer}` : 'Medical quarantine'
   const sub = missing ? '' : readOnly ? (online ? 'Chỉ xem' : 'Đang mất mạng · chỉ xem') : 'Gõ thẳng vào ô như Excel · tự lưu khi rời ô · tick Xong khi lô xong'
   const row = (r: QuarantineLot) => (
     <QRow key={r.id} row={r} readOnly={readOnly} isNew={fresh.has(r.id)}

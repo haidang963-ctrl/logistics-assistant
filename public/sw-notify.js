@@ -2,7 +2,7 @@
 // Loaded into the generated service worker (vite.config.ts: workbox.importScripts).
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = (event.notification.data && event.notification.data.url) || '/reminders'
+  const url = (event.notification.data && event.notification.data.url) || '/calendar'
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     for (const c of all) {

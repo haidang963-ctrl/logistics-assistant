@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import Layout from './components/Layout'
+import Layout, { More } from './components/Layout'
 import { useWide } from './lib/hooks'
 import { Loading } from './components/ui'
 import { useAuth } from './lib/auth'
@@ -75,6 +75,7 @@ function AppShell() {
         <Route path="/bookings/:id/edit" element={<Home />} />
         <Route path="/dispatch" element={<Dispatch />} />
         <Route path="/reminders" element={<Reminders />} />
+        <Route path="/more" element={<More />} />
         <Route path="/calendar" element={<Calendar />} />
         <Route path="/kiem-dich" element={<Quarantine />} />
         <Route path="/phi-cang" element={<PortFees />} />

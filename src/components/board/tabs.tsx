@@ -202,28 +202,28 @@ export function OtherTab({ h, creator, rows, cancelled, readOnly, busy, isNew, s
       <div className="sec">
         <h4>Thông tin khác</h4>
         <div className="f">
-          <L label="Ngày booking">{readOnly ? <span>{fmtDate(v.booking_date)}</span> : <DateInput aria-label="Ngày booking" value={v.booking_date} onChange={(x) => { if (x) upd({ booking_date: x }) }} />}</L>
+          <L label="Ngày shipment">{readOnly ? <span>{fmtDate(v.booking_date)}</span> : <DateInput aria-label="Ngày shipment" value={v.booking_date} onChange={(x) => { if (x) upd({ booking_date: x }) }} />}</L>
           <L label="Người tạo"><T name="Người tạo" value={isNew ? 'Tài khoản đang dùng' : creator} disabled onChange={() => {}} /></L>
           <L label="Ghi chú nội bộ (không xuất cho khách)" className="sp2"><textarea className="i" rows={3} aria-label="Ghi chú nội bộ" maxLength={2000} disabled={readOnly} placeholder="Chỉ nội bộ xem" value={v.internal_notes}
             onChange={(e) => upd({ internal_notes: e.target.value })} /></L>
         </div>
         {!isNew && !readOnly && <div className="ft">
-          {cancelled ? <button type="button" className="b" disabled={busy} onClick={onReopen}>Mở lại booking</button>
-            : <button type="button" className="b red" disabled={busy} onClick={() => setAsk(true)}>Huỷ booking</button>}
+          {cancelled ? <button type="button" className="b" disabled={busy} onClick={onReopen}>Mở lại shipment</button>
+            : <button type="button" className="b red" disabled={busy} onClick={() => setAsk(true)}>Huỷ shipment</button>}
           <span className="grow" /><button type="button" className="b pri" disabled={busy || !changed} onClick={() => onSave?.(d)}>Lưu</button>
         </div>}
       </div>
       <div className="sec">
         <h4>Lịch sử sửa</h4>
-        {isNew ? <p className="mut">Có sau khi lưu booking.</p> : <table>
+        {isNew ? <p className="mut">Có sau khi lưu shipment.</p> : <table>
           <thead><tr><th style={{ width: 130 }}>Thời gian</th><th style={{ width: 130 }}>Người sửa</th><th>Nội dung</th><th style={{ width: '20%' }}>Cũ</th><th style={{ width: '28%' }}>Mới</th></tr></thead>
           <tbody>{(all ? rows : rows.slice(0, FIRST)).map((r) => <tr key={r.id}><td>{fmtDateTime(r.at)}</td><td>{r.who}</td><td>{r.what}</td><td>{r.oldV}</td><td>{r.newV}</td></tr>)}
             {!rows.length && <tr><td colSpan={5} className="mut trong">Chưa có.</td></tr>}</tbody>
         </table>}
         {!all && rows.length > FIRST && <button type="button" className="lk" onClick={() => setAll(true)}>Xem hết {rows.length} dòng</button>}
       </div>
-      {ask && <ConfirmDialog title="Huỷ booking?" danger confirmLabel="Huỷ booking" cancelLabel="Không" onCancel={() => setAsk(false)} onConfirm={() => { setAsk(false); onCancel?.() }}>
-        Booking chuyển xuống nhóm "Hủy chuyến", không mất dữ liệu. Mở lại được ở thẻ Khác.</ConfirmDialog>}
+      {ask && <ConfirmDialog title="Huỷ shipment?" danger confirmLabel="Huỷ shipment" cancelLabel="Không" onCancel={() => setAsk(false)} onConfirm={() => { setAsk(false); onCancel?.() }}>
+        Shipment chuyển xuống nhóm "Hủy chuyến", không mất dữ liệu. Mở lại được ở thẻ Khác.</ConfirmDialog>}
     </div>
   )
 }

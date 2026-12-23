@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, useOrg } from '../lib/auth'
 import { useMobileKeyboard, useOnline, useWide } from '../lib/hooks'
@@ -7,7 +7,7 @@ import { NotificationsProvider, useNotifications } from '../lib/notifications'
 import { supabase } from '../lib/supabase'
 import Icon, { type IconName } from './Icon'
 import { BellButton, NotifySwitch } from './NotificationBell'
-import { Dialog } from './ui'
+import { PageHeader } from './ui'
 import PasswordDialog from './PasswordDialog'
 import BackupReminder from './BackupReminder'
 import { WARM_EVERY_MS, offlineAt, warmOffline } from '../lib/offline'
@@ -16,34 +16,42 @@ import { fmtDateTime } from '../lib/time'
 
 interface NavItem { to: string; label: string; short: string; icon: IconName }
 
-/** Desktop sidebar */
-// Dang 22/12: Tổng quan trên laptop = bảng booking, nên không còn mục Booking riêng.
-// U1 (trang tổng duyệt bản 3, Dang chốt 20/12): mục chính giống điện thoại, rồi việc hằng ngày,
-// cuối cùng là phần chỉ có trên web (Báo cáo, Dữ liệu & Sao lưu, Quản trị).
+/** Menu trái trên laptop (Dang duyệt 23/12, mẫu docs/mock/shipment): tên tiếng Anh; nhắc việc nằm trong Calendar;
+ *  Điều xe không còn trên menu, trang /dispatch vẫn mở được bằng đường dẫn. */
 const SIDEBAR: NavItem[] = [
-  { to: '/', label: 'Tổng quan', short: 'Tổng quan', icon: 'home' },
-  { to: '/calendar', label: 'Lịch', short: 'Lịch', icon: 'calendar' },
-  { to: '/quotations', label: 'Báo giá', short: 'Báo giá', icon: 'tag' },
-  { to: '/dispatch', label: 'Điều xe', short: 'Điều xe', icon: 'truck' },
-  { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
-  { to: '/kiem-dich', label: 'Kiểm Dịch Y Tế', short: 'Kiểm Dịch Y Tế', icon: 'note' },
-  { to: '/phi-cang', label: 'Phí cảng & cược', short: 'Phí cảng', icon: 'cash' },
-  { to: '/reports', label: 'Báo cáo', short: 'Báo cáo', icon: 'chart' },
-  { to: '/data', label: 'Dữ liệu & Sao lưu', short: 'Dữ liệu', icon: 'db' },
-  { to: '/admin', label: 'Quản trị', short: 'Quản trị', icon: 'shield' },
+  { to: '/', label: 'All shipment', short: 'Home', icon: 'home' },
+  { to: '/calendar', label: 'Calendar', short: 'Calendar', icon: 'calendar' },
+  { to: '/kiem-dich', label: 'Medical quarantine', short: 'Medical quarantine', icon: 'note' },
+  { to: '/phi-cang', label: 'Port fees & deposits', short: 'Port fees', icon: 'cash' },
+  { to: '/quotations', label: 'Quotations', short: 'Quotations', icon: 'tag' },
+  { to: '/reports', label: 'Reports', short: 'Reports', icon: 'chart' },
+  { to: '/data', label: 'Data & backup', short: 'Data', icon: 'db' },
+  { to: '/admin', label: 'Admin', short: 'Admin', icon: 'shield' },
 ]
 /** Sidebar group breaks: a thin line before these items */
-const GROUP_START = new Set(['/dispatch', '/reports'])
-/** Phone bottom nav: Tổng quan · Booking · Lịch · Báo giá + "Thêm" */
-const BOTTOM: NavItem[] = [SIDEBAR[0], { to: '/bookings', label: 'Booking', short: 'Booking', icon: 'list' }, SIDEBAR[1], SIDEBAR[2]]
-/** Inside "Thêm" on the phone. Báo cáo and Dữ liệu & Sao lưu are web only (still open by link). */
-const MORE: NavItem[] = [
-  { to: '/dispatch', label: 'Điều xe', short: 'Điều xe', icon: 'truck' },
-  { to: '/reminders', label: 'Nhắc việc', short: 'Nhắc việc', icon: 'clock' },
-  { to: '/kiem-dich', label: 'Kiểm Dịch Y Tế', short: 'Kiểm Dịch Y Tế', icon: 'note' },
-  { to: '/phi-cang', label: 'Phí cảng & cược', short: 'Phí cảng', icon: 'cash' },
-  { to: '/admin', label: 'Quản trị', short: 'Quản trị', icon: 'shield' },
-]
+const GROUP_START = new Set(['/kiem-dich', '/reports'])
+const item = (to: string) => SIDEBAR.find((n) => n.to === to)!
+/** Phone bottom nav: Home · Shipments · Calendar · Quotations + More */
+const BOTTOM: NavItem[] = [item('/'), { to: '/bookings', label: 'Shipments', short: 'Shipments', icon: 'list' }, item('/calendar'), item('/quotations')]
+/** Trang More trên điện thoại */
+const MORE: NavItem[] = ['/kiem-dich', '/phi-cang', '/reports', '/data', '/admin'].map(item)
+/** Danh sách nhắc việc đầy đủ (/reminders) là một phần của Calendar */
+const isOn = (to: string, path: string) => to === '/' ? path === '/' || path.startsWith('/bookings')
+  : path === to || (to === '/calendar' && path === '/reminders')
+
+/** Số khoản phí cảng mình chi, chưa thu lại khách */
+function usePortOwed(): number {
+  const org = useOrg()
+  const { tick } = useNotifications()
+  const { pathname } = useLocation()
+  const [owed, setOwed] = useState(0)
+  useEffect(() => {
+    let live = true
+    loadPortDebt(org.orgId).then((d) => { if (live) setOwed(d?.owedCount ?? 0) }).catch(() => {})
+    return () => { live = false }
+  }, [org.orgId, pathname, tick])
+  return owed
+}
 
 export function BrandMark() {
   return <span className="brand-mark"><img src="/brand-mark.png" alt="" width={28} height={28} /></span>
@@ -61,14 +69,9 @@ function Shell({ children }: { children: ReactNode }) {
   const { session } = useAuth()
   const org = useOrg()
   const online = useOnline()
-  const { overdue, tick } = useNotifications()
-  const [moreOpen, setMoreOpen] = useState(false)
-  // Dang 22/12: laptop thu menu trái thành thanh biểu tượng (mặc định), nút » / « để mở / thu, nhớ lựa chọn
-  const [rail, setRail] = useState(() => localStorage.getItem('la-rail') !== '0')
-  useEffect(() => {
-    document.documentElement.classList.toggle('rail', rail)
-    localStorage.setItem('la-rail', rail ? '1' : '0')
-  }, [rail])
+  const { overdue } = useNotifications()
+  // Menu tự thu gọn: chỉ biểu tượng; rê chuột (hoặc phím Tab) vào thì mở đè lên trang; rời chuột hoặc chọn xong thì thu
+  const [open, setOpen] = useState(false)
   const [pwOpen, setPwOpen] = useState(false)
   const loc = useLocation()
   const navTo = useNavigate()
@@ -95,49 +98,38 @@ function Shell({ children }: { children: ReactNode }) {
   }, [navTo])
   const env = import.meta.env.VITE_APP_ENV
   const envBadge = env && env !== 'production' ? <span className="env-badge">{env}</span> : null
-  // Số khoản phí cảng mình chi, chưa thu lại khách (Dang 22/12: ô ở Tổng quan chuyển thành số trên biểu tượng)
-  const [owed, setOwed] = useState(0)
-  useEffect(() => {
-    let live = true
-    loadPortDebt(org.orgId).then((d) => { if (live) setOwed(d?.owedCount ?? 0) }).catch(() => {})
-    return () => { live = false }
-  }, [org.orgId, loc.pathname, tick])
-  const moreActive = MORE.some((m) => loc.pathname === m.to.split('#')[0])
+  const owed = usePortOwed()
+  const moreActive = loc.pathname === '/more' || MORE.some((m) => loc.pathname === m.to)
 
   return (
     <>
-      <aside className="sidebar">
-        <div className="brand"><Link to="/" className="brand-home" title="Về Tổng quan" aria-label="Về Tổng quan"><BrandMark /><span className="brand-name">{org.orgName}</span></Link>{envBadge}</div>
-        <button type="button" className="rail-toggle" onClick={() => setRail((v) => !v)} aria-pressed={rail}
-          title={rail ? 'Mở rộng menu' : 'Thu gọn menu'} aria-label={rail ? 'Mở rộng menu' : 'Thu gọn menu'}>{rail ? '»' : '«'}</button>
+      <header className="topbar">
+        <Link to="/" className="brand" aria-label="Logistics Assistant, về trang đầu">
+          <BrandMark />
+          <span className="brand-text"><b>LOGISTICS ASSISTANT {envBadge}</b><span>Quản lý vận tải và điều phối</span></span>
+        </Link>
+        <BellButton className="on-dark" />
+      </header>
+
+      <aside className={`sidebar ${open ? 'open' : ''}`} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
+        onFocus={(e) => { if (e.target.matches(':focus-visible')) setOpen(true) }}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}>
         <nav aria-label="Điều hướng chính">
           {SIDEBAR.filter((n) => n.to !== '/admin' || org.isAdmin).map((n) => (
-            <Fragment key={n.to}>
-            <NavLink to={n.to} end={n.to === '/'} title={n.label} className={({ isActive }) => [GROUP_START.has(n.to) && 'nav-group', (isActive || (n.to === '/' && loc.pathname.startsWith('/bookings'))) && 'active'].filter(Boolean).join(' ')}>
-              <Icon name={n.icon} /><span>{n.label}</span>
-              {n.to === '/reminders' && overdue > 0 && <span className="nav-count" title={`${overdue} việc quá hạn`}>{overdue}</span>}
+            <Link key={n.to} to={n.to} onClick={() => setOpen(false)} aria-current={isOn(n.to, loc.pathname) ? 'page' : undefined}
+              className={[GROUP_START.has(n.to) && 'nav-group', isOn(n.to, loc.pathname) && 'active'].filter(Boolean).join(' ')}>
+              <Icon name={n.icon} size={22} /><span className="t">{n.label}</span>
+              {n.to === '/calendar' && overdue > 0 && <span className="nav-count" title={`${overdue} việc quá hạn`}>{overdue}</span>}
               {n.to === '/phi-cang' && owed > 0 && <span className="nav-count phi" title={`${owed} khoản phí chưa thu lại khách`}>{owed}</span>}
-            </NavLink>
-            {/* Dang 23/12: chuông nằm ngay dưới Tổng quan, đầu thanh dành cho logo công ty */}
-            {n.to === '/' && <BellButton className="nav-bell" text="Thông báo" />}
-            </Fragment>
+            </Link>
           ))}
         </nav>
         <div className="sidebar-user">
-          <div className="org">{org.orgName}</div>
-          <div className="who" title={session?.user.email ?? ''}>{session?.user.email}</div>
-          <div className="role">{ROLE_LABEL[org.role]}</div>
-          <div className="sidebar-actions">
-            <button onClick={() => setPwOpen(true)} title="Đổi mật khẩu"><Icon name="edit" size={16} /><span>Đổi mật khẩu</span></button>
-            <button onClick={() => supabase.auth.signOut()} title="Đăng xuất"><Icon name="logout" size={16} /><span>Đăng xuất</span></button>
-          </div>
+          <div className="who"><Icon name="user" size={22} /><span className="t"><b>{ROLE_LABEL[org.role]}</b><small title={session?.user.email ?? ''}>{session?.user.email}</small></span></div>
+          <button type="button" onClick={() => { setOpen(false); setPwOpen(true) }}><Icon name="edit" size={22} /><span className="t">Change password</span></button>
+          <button type="button" onClick={() => supabase.auth.signOut()}><Icon name="logout" size={22} /><span className="t">Sign out</span></button>
         </div>
       </aside>
-
-      <header className="topbar">
-        <span className="brand"><BrandMark /> Logistics Assistant {envBadge}</span>
-        <BellButton className="on-dark" />
-      </header>
 
       <main className="content">
         {!online && <div className="offline" data-testid="offline-banner">Không có mạng – đang xem dữ liệu đã lưu{offlineAt() ? ` lúc ${fmtDateTime(offlineAt())}` : ''}.
@@ -148,48 +140,46 @@ function Shell({ children }: { children: ReactNode }) {
 
       <nav className="bottom-nav" aria-label="Điều hướng chính">
         {BOTTOM.map((n) => (
-          <NavLink key={n.to} to={n.to} end={n.to === '/'}>
-            <Icon name={n.icon} size={22} /><span>{n.short}</span>
+          <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => (isActive || (n.to === '/calendar' && loc.pathname === '/reminders') ? 'active' : '')}>
+            <span className="more-icon"><Icon name={n.icon} size={22} />{n.to === '/calendar' && overdue > 0 && <span className="dot" title={`${overdue} việc quá hạn`} />}</span><span>{n.short}</span>
           </NavLink>
         ))}
-        <button type="button" className={moreActive ? 'active' : ''} onClick={() => setMoreOpen(true)}
-          aria-label={overdue ? `Thêm, có ${overdue} nhắc việc quá hạn` : 'Thêm'}>
-          <span className="more-icon"><Icon name="more" size={22} />{overdue > 0 && <span className="dot" data-testid="more-dot" />}</span>
-          <span>Thêm</span>
-        </button>
+        <Link to="/more" className={moreActive ? 'active' : ''}>
+          <span className="more-icon"><Icon name="more" size={22} />{owed > 0 && <span className="dot phi" />}</span><span>More</span>
+        </Link>
       </nav>
-      {moreOpen && <MoreSheet overdue={overdue} onClose={() => setMoreOpen(false)} onPassword={() => { setMoreOpen(false); setPwOpen(true) }} />}
       {pwOpen && <PasswordDialog onClose={() => setPwOpen(false)} />}
     </>
   )
 }
 
-function MoreSheet({ overdue, onClose, onPassword }: { overdue: number; onClose: () => void; onPassword: () => void }) {
-  const nav = useNavigate()
+/** Trang More (điện thoại) */
+export function More() {
   const { isAdmin } = useOrg()
-  const go = (to: string) => { onClose(); nav(to) }
+  const owed = usePortOwed()
+  const [pwOpen, setPwOpen] = useState(false)
   return (
-    <Dialog title="Thêm" onClose={onClose}>
-      <ul className="more-list">
-        {MORE.filter((m) => m.to !== '/admin' || isAdmin).map((m) => (
-          <li key={m.to}>
-            <button type="button" onClick={() => go(m.to)}>
-              <Icon name={m.icon} size={20} /><span>{m.label}</span>
-              {m.to === '/reminders' && overdue > 0 && <span className="more-badge">{overdue} quá hạn</span>}
-              <Icon name="chevron" size={16} />
-            </button>
-          </li>
-        ))}
-        <li><NotifySwitch /></li>
-        <li>
-          <button type="button" onClick={onPassword}><Icon name="edit" size={20} /><span>Đổi mật khẩu</span><Icon name="chevron" size={16} /></button>
-        </li>
-        <li>
-          <button type="button" onClick={() => { onClose(); void supabase.auth.signOut() }}>
-            <Icon name="logout" size={20} /><span>Đăng xuất</span><Icon name="chevron" size={16} />
-          </button>
-        </li>
-      </ul>
-    </Dialog>
+    <section>
+      <PageHeader title="More" />
+      <div className="card flush">
+        <ul className="more-list">
+          {MORE.filter((m) => m.to !== '/admin' || isAdmin).map((m) => (
+            <li key={m.to}>
+              <Link to={m.to}><Icon name={m.icon} size={20} /><span>{m.label}</span>
+                {m.to === '/phi-cang' && owed > 0 && <span className="more-badge" title="Khoản phí chưa thu lại khách">{owed}</span>}
+                <Icon name="chevron" size={16} /></Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="card flush">
+        <ul className="more-list">
+          <li><NotifySwitch /></li>
+          <li><button type="button" onClick={() => setPwOpen(true)}><Icon name="edit" size={20} /><span>Change password</span><Icon name="chevron" size={16} /></button></li>
+          <li><button type="button" onClick={() => void supabase.auth.signOut()}><Icon name="logout" size={20} /><span>Sign out</span><Icon name="chevron" size={16} /></button></li>
+        </ul>
+      </div>
+      {pwOpen && <PasswordDialog onClose={() => setPwOpen(false)} />}
+    </section>
   )
 }

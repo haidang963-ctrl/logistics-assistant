@@ -205,7 +205,7 @@ export async function createBooking(c: SaveCtx, h: Head, list: UnitVals[]): Prom
     cutoff_at: first('cutoff_at'), empty_return_at: first('empty_return_at'), order_expiry_at: first('order_expiry_at'), packing_area: '',
   }, h), list.map((v) => draftOf(v, c)), newMaster(c, h, list.map((v) => v.vehicle_type)))
   await afterAdd(c, b.id, h.supplier_name.trim(), 0, list).catch((e) => {
-    throw Object.assign(new Error(`Booking ${b.booking_code} đã tạo, nhưng chưa lưu được tài xế: ${(e as Error).message}`), { bookingId: b.id })
+    throw Object.assign(new Error(`Shipment ${b.booking_code} đã tạo, nhưng chưa lưu được tài xế: ${(e as Error).message}`), { bookingId: b.id })
   })
   return b
 }

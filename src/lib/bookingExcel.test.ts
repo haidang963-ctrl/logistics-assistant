@@ -87,7 +87,7 @@ describe('buildSummaryRows', () => {
     expect(d2[col('Tài xế')]).toBe('') // no delivery trip yet
     expect(d2[col('Nhà vận tải')]).toBe('NVT') // falls back to the booking supplier
     expect([p3[col('Trạng thái')], d3[col('Trạng thái')]]).toEqual(['Huỷ chuyến', 'Huỷ chuyến'])
-    expect(d3[col('Mã booking')]).toBe('BK-B')
+    expect(d3[col('Mã shipment')]).toBe('BK-B')
     expect(p1[col('SL x Loại')]).toBe('1 × 40HC')
   })
 

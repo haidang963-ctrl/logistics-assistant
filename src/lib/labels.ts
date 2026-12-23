@@ -35,8 +35,8 @@ export const ROLE_LABEL: Record<MemberRole, string> = {
 
 /** Labels used in the booking history */
 export const FIELD_LABEL: Record<string, string> = {
-  booking_code: 'Mã booking',
-  booking_date: 'Ngày booking',
+  booking_code: 'Mã shipment',
+  booking_date: 'Ngày shipment',
   transport_type: 'Loại vận chuyển',
   customer_name: 'Khách hàng',
   pickup_location: 'Điểm lấy hàng',

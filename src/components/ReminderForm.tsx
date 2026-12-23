@@ -114,7 +114,7 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
     if (!due) return setError('Vui lòng nhập Deadline (ngày và giờ).')
     if (!remindAt) return setError('Vui lòng chọn thời điểm nhắc.')
     if (Date.parse(remindAt) > Date.parse(due)) return setError('Thời điểm nhắc phải trước hoặc đúng Deadline.')
-    if (bookingText.trim() && !bookingId) return setError(`Không tìm thấy booking "${bookingText.trim()}".`)
+    if (bookingText.trim() && !bookingId) return setError(`Không tìm thấy shipment "${bookingText.trim()}".`)
     const draft: ReminderDraft = {
       kind, title: shownTitle.trim(), notes: notes.trim() || null, booking_id: bookingId, unit_id: unitId,
       customer_id: customerId, due_at: due, remind_at: remindAt, remind_before_min: before, source, priority, assigned_to: assignee,
@@ -149,8 +149,8 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
           </div>
 
           <div className="form-grid">
-            <Field label="Booking" hint="Không bắt buộc. Gõ mã booking">
-              <input list="reminder-bookings" value={bookingText} placeholder="BK-…" autoCapitalize="characters" autoCorrect="off"
+            <Field label="Shipment" hint="Không bắt buộc. Gõ mã shipment">
+              <input list="reminder-bookings" value={bookingText} placeholder="HD…" autoCapitalize="characters" autoCorrect="off"
                 spellCheck={false} onChange={(e) => pickBooking(e.target.value)} />
             </Field>
             <datalist id="reminder-bookings">
@@ -159,7 +159,7 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
             <Field label="Xe / container">
               <select value={unitId ?? ''} onChange={(e) => { setUnitId(e.target.value || null); if (source.startsWith('unit')) setSource('manual') }}
                 disabled={!units.length}>
-                <option value="">{units.length ? 'Cả booking' : 'Chọn booking trước'}</option>
+                <option value="">{units.length ? 'Cả shipment' : 'Chọn shipment trước'}</option>
                 {units.map((u) => (
                   <option key={u.id} value={u.id}>Xe {u.seq}/{units.length}{u.container_no ? ` · ${u.container_no}` : ''}{u.truck_plate ? ` · ${u.truck_plate}` : ''}</option>
                 ))}
@@ -173,12 +173,12 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
             </Field>
 
             <Field label="Deadline *" className="span-all"
-              hint={auto ? `${SOURCE_LABEL[source]}: đổi ngày trong booking` : source !== 'manual' ? `Lấy từ: ${dueChoices.find((d) => d.source === source)?.label ?? 'booking'}` : 'Thời hạn phải hoàn thành'}>
+              hint={auto ? `${SOURCE_LABEL[source]}: đổi ngày trong shipment` : source !== 'manual' ? `Lấy từ: ${dueChoices.find((d) => d.source === source)?.label ?? 'booking'}` : 'Thời hạn phải hoàn thành'}>
               {auto ? <div className="mono" data-testid="auto-deadline">{fmtDateTime(due)}</div>
                 : <DateTimeInput label="Deadline" value={due} onChange={(v) => { setDue(v); setSource('manual') }} />}
             </Field>
             {dueChoices.length > 0 && !auto && (
-              <div className="chips span-all" aria-label="Lấy deadline từ booking">
+              <div className="chips span-all" aria-label="Lấy deadline từ shipment">
                 {dueChoices.map((d) => (
                   <button key={d.source} type="button" className={`chip ${source === d.source ? 'active' : ''}`}
                     onClick={() => { setDue(d.at); setSource(d.source) }}>{d.label}: {fmtDateTime(d.at)}</button>

@@ -41,7 +41,7 @@ function NotificationPanel({ onClose }: { onClose: () => void }) {
     try { await markRead([n.id]) } catch { /* opening still works */ }
     void refresh()
     onClose()
-    nav(`/reminders?r=${n.reminder_id}`)
+    nav(`/calendar?r=${n.reminder_id}`)
   }
   async function readAll() {
     try {
@@ -56,7 +56,7 @@ function NotificationPanel({ onClose }: { onClose: () => void }) {
     <Dialog title="Thông báo" onClose={onClose}
       footer={<>
         <button type="button" className="btn" onClick={readAll} disabled={!unread}>Đánh dấu tất cả đã đọc</button>
-        <button type="button" className="btn btn-primary" onClick={() => { onClose(); nav('/reminders') }}>Mở Nhắc việc</button>
+        <button type="button" className="btn btn-primary" onClick={() => { onClose(); nav('/calendar') }}>Mở Calendar</button>
       </>}>
       <NotifySwitch compact />
       <ErrorBox>{error}</ErrorBox>

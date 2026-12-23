@@ -100,7 +100,7 @@ export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, canc
       )}
       {askCancel && (
         <ConfirmDialog title={`Huỷ xe ${n}?`} danger confirmLabel="Huỷ xe" cancelLabel="Không" onCancel={() => setAskCancel(false)} onConfirm={() => { setAskCancel(false); onCancel?.() }}>
-          Xe vẫn nằm trong booking, chuyển thành "Đã huỷ" và không tính vào số lượng. Mở lại được.
+          Xe vẫn nằm trong shipment, chuyển thành "Đã huỷ" và không tính vào số lượng. Mở lại được.
         </ConfirmDialog>
       )}
     </div>

@@ -67,20 +67,20 @@ export function statusMismatch(booking: BookingStatus, units: { status: string }
 
   if (booking === 'Cancelled') {
     return p.active
-      ? { level: 'warn', text: `Booking đã huỷ nhưng còn ${p.active} xe chưa huỷ. Hãy huỷ từng xe hoặc đổi lại trạng thái booking.`, suggest: null }
+      ? { level: 'warn', text: `Shipment đã huỷ nhưng còn ${p.active} xe chưa huỷ. Hãy huỷ từng xe hoặc đổi lại trạng thái shipment.`, suggest: null }
       : null
   }
   if (p.stage === 'Cancelled') {
-    return { level: 'warn', text: 'Tất cả xe của booking đã huỷ nhưng booking vẫn đang hoạt động.', suggest: 'Cancelled' }
+    return { level: 'warn', text: 'Tất cả xe của shipment đã huỷ nhưng shipment vẫn đang hoạt động.', suggest: 'Cancelled' }
   }
   if (rank(booking) >= DELIVERED_RANK && notDelivered > 0) {
-    return { level: 'warn', text: `Booking ở trạng thái “${label(booking)}” nhưng còn ${notDelivered} xe chưa giao.`, suggest: p.stage }
+    return { level: 'warn', text: `Shipment ở trạng thái “${label(booking)}” nhưng còn ${notDelivered} xe chưa giao.`, suggest: p.stage }
   }
   if (rank(booking) < DELIVERED_RANK && notDelivered === 0) {
-    return { level: 'info', text: `Tất cả xe đã giao. Có thể cập nhật booking sang “${label(p.stage)}”.`, suggest: p.stage }
+    return { level: 'info', text: `Tất cả xe đã giao. Có thể cập nhật shipment sang “${label(p.stage)}”.`, suggest: p.stage }
   }
   if (rank(booking) < rank(p.stage)) {
-    return { level: 'info', text: `Mọi xe đã ít nhất ở bước “${label(p.stage)}”, booking vẫn là “${label(booking)}”.`, suggest: p.stage }
+    return { level: 'info', text: `Mọi xe đã ít nhất ở bước “${label(p.stage)}”, shipment vẫn là “${label(booking)}”.`, suggest: p.stage }
   }
   return null
 }

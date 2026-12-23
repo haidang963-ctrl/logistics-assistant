@@ -22,7 +22,7 @@ export default function DataBackup() {
   useEffect(() => { setTab(hash === '#sao-luu' ? 'backup' : 'customer') }, [hash])
   return (
     <section>
-      <PageHeader title="Dữ liệu & Sao lưu" subtitle="Danh mục dùng chung và sao lưu dữ liệu" />
+      <PageHeader title="Data & backup" subtitle="Danh mục dùng chung và sao lưu dữ liệu" />
       <div className="tabs">
         {KINDS.map((k) => (
           <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{MASTER_LABEL[k]}</button>
@@ -65,7 +65,7 @@ function MasterList({ kind }: { kind: MasterKind }) {
       {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
       {!items && !error && <div style={{ padding: '0 16px' }}><Loading /></div>}
       {items && shown.length === 0 && (
-        <EmptyState icon="db" title="Chưa có dữ liệu">Giá trị mới gõ trong booking có thể được lưu vào đây.</EmptyState>
+        <EmptyState icon="db" title="Chưa có dữ liệu">Giá trị mới gõ trong shipment có thể được lưu vào đây.</EmptyState>
       )}
       {shown.length > 0 && (
         <ul className="list">
@@ -131,7 +131,7 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
       <form id="master-edit" onSubmit={save}>
         <fieldset disabled={busy}>
           <div className="form-grid">
-            <Field label={party ? 'Tên gọi (dùng trong booking)' : 'Tên'} required className="span-all"><input value={f.name ?? ''} onChange={set('name')} required autoFocus /></Field>
+            <Field label={party ? 'Tên gọi (dùng trong shipment)' : 'Tên'} required className="span-all"><input value={f.name ?? ''} onChange={set('name')} required autoFocus /></Field>
             {party && <>
               <Field label="Tên công ty" className="span-all"><input value={f.company_name ?? ''} onChange={set('company_name')} maxLength={200} placeholder="Tên đầy đủ trên hoá đơn" /></Field>
               <Field label="Người liên hệ"><input value={f.contact_name ?? ''} onChange={set('contact_name')} maxLength={100} /></Field>
@@ -155,12 +155,12 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
             {item.id && (
               <label className="check span-all">
                 <input type="checkbox" checked={f.active ?? true} onChange={(e) => setF((x) => ({ ...x, active: e.target.checked }))} />
-                Đang sử dụng (bỏ chọn để ẩn khỏi gợi ý; booking cũ giữ nguyên)
+                Đang sử dụng (bỏ chọn để ẩn khỏi gợi ý; shipment cũ giữ nguyên)
               </label>
             )}
           </div>
         </fieldset>
-        {item.id && <p className="muted small">Đổi tên ở đây không thay đổi tên đã ghi trên các booking cũ.</p>}
+        {item.id && <p className="muted small">Đổi tên ở đây không thay đổi tên đã ghi trên các shipment cũ.</p>}
         {error && <ErrorBox>{error}</ErrorBox>}
       </form>
     </Dialog>
@@ -261,7 +261,7 @@ function DriverEdit({ item, suppliers, onClose, onSaved }: { item: DriverDraft; 
             {item.id && (
               <label className="check span-all">
                 <input type="checkbox" checked={f.active} onChange={(e) => setF((x) => ({ ...x, active: e.target.checked }))} />
-                Đang sử dụng (bỏ chọn để ẩn khỏi gợi ý; booking cũ giữ nguyên)
+                Đang sử dụng (bỏ chọn để ẩn khỏi gợi ý; shipment cũ giữ nguyên)
               </label>
             )}
           </div>

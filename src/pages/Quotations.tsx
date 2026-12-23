@@ -43,7 +43,7 @@ export default function Quotations() {
 
   return (
     <section>
-      <PageHeader title="Báo giá" subtitle="Giá mua của nhà vận tải và giá bán cho khách hàng" />
+      <PageHeader title="Quotations" subtitle="Giá mua của nhà vận tải và giá bán cho khách hàng" />
       <div className="qt-parts">
         <button type="button" className={`qt-part ${tab !== 'customer' ? 'active' : ''}`} onClick={() => setTab('lookup')} aria-pressed={tab !== 'customer'}>
           <b>Báo giá từ nhà cung cấp</b><span>Giá nhà vận tải theo tuyến · tra giá</span></button>
