@@ -24,7 +24,7 @@ Không cần migration: dùng migration 0021 đã chạy. Laptop giữ nguyên.
 - Giữ: thẻ xe thu gọn, nút Gọi tài xế.
 
 ### 2. New Booking (hình 6)
-- B9. Thứ tự ô (Dang góp ý 23/12): Tên khách → Loại hình → Từ / Đến → Khu vực đóng hàng → Nhà vận tải → Ghi chú → Xe.
+- B9. Thứ tự ô (Dang góp ý 23/12): Tên khách → Từ / Đến → Khu vực đóng hàng → Loại hình → Nhà vận tải → Ghi chú → Xe.
 - B10. Khu vực đóng hàng chọn nhiều A, B, C + gõ tay.
 - B11. Mỗi xe có 3 ô tick và hạn theo loại hình: nhập có hạn lệnh, hạn trả rỗng; xuất có giờ cắt máng; Brotex không có hạn. Thêm xe thì chép loại xe, ngày, hạn.
 - B12. Bỏ đường "Thêm chi tiết: mở form đầy đủ"; ghi chú có sẵn trong trang.
