@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { boardStages, dateGroups, dateGroupText, formatArea, maskDateTime, moveStage, parseArea, parseDateTime, stageForTimes } from './board'
+import { boardStages, dateGroupName, dateGroupShort, dateGroups, dateGroupText, formatArea, maskDateTime, moveStage, parseArea, parseDateTime, pickDay, stageForTimes } from './board'
 import { portTotals } from './portFees'
 import { typeLabel } from './labels'
 
@@ -24,6 +24,22 @@ describe('gom ngày dự kiến theo xe', () => {
     expect(dateGroupText(g[0], true)).toBe('Pickup dự kiến 23/12/2026 00:00 · Giao dự kiến 23/12/2026 08:00')
     expect(dateGroupText(g[1], false)).toBe('Đóng dự kiến 23/12/2026 08:00')
     expect(dateGroupText(g[2], false)).toBe('chưa có ngày dự kiến')
+  })
+})
+
+describe('điện thoại: ngày gọn, tên xe; chọn ngày trên lịch', () => {
+  const a = '2026-12-23T08:00:00+07:00', b = '2026-12-24T08:00:00+07:00'
+  it('một xe ghi đúng số thứ tự, nhiều xe ghi số lượng', () => {
+    const g = dateGroups([{ status: 'New', seq: 1, pickup_at: b, delivery_at: null }, { status: 'New', seq: 2, pickup_at: a, delivery_at: b }, { status: 'New', seq: 3, pickup_at: b, delivery_at: null }])
+    expect(g.map(dateGroupName)).toEqual(['Xe 2', '2 xe'])
+    expect(dateGroupShort(g[0], true)).toBe('Pickup 23/12 08:00 · Giao 24/12 08:00')
+    expect(dateGroupShort(g[1], false)).toBe('Đóng 24/12 08:00')
+    expect(dateGroupShort(dateGroups([{ status: 'New', pickup_at: null, delivery_at: null }])[0], false)).toBe('Chưa có ngày dự kiến')
+  })
+  it('giữ giờ đã có, ô hạn điền giờ mặc định, ô khác chờ gõ giờ', () => {
+    expect(pickDay('23/12/2026 09:30', '2026-12-25', '17:00')).toBe('25/12/2026 09:30')
+    expect(pickDay('', '2026-12-25', '17:00')).toBe('25/12/2026 17:00')
+    expect(pickDay('23/12', '2026-12-25')).toBe('25/12/2026 ')
   })
 })
 

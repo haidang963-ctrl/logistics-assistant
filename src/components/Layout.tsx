@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, useOrg } from '../lib/auth'
-import { useMobileKeyboard, useOnline } from '../lib/hooks'
+import { useMobileKeyboard, useOnline, useWide } from '../lib/hooks'
 import { ROLE_LABEL } from '../lib/labels'
 import { NotificationsProvider, useNotifications } from '../lib/notifications'
 import { supabase } from '../lib/supabase'
@@ -73,6 +73,7 @@ function Shell({ children }: { children: ReactNode }) {
   const loc = useLocation()
   const navTo = useNavigate()
   useMobileKeyboard()
+  const wide = useWide()
   // Xem khi mất mạng: có mạng thì tải sẵn booking đang làm (tối đa 15 phút một lần)
   useEffect(() => {
     if (!online) return
@@ -141,7 +142,7 @@ function Shell({ children }: { children: ReactNode }) {
       <main className="content">
         {!online && <div className="offline" data-testid="offline-banner">Không có mạng – đang xem dữ liệu đã lưu{offlineAt() ? ` lúc ${fmtDateTime(offlineAt())}` : ''}.
           Chưa sửa / lưu được cho đến khi có mạng lại.</div>}
-        <BackupReminder />
+        {(wide || loc.pathname === '/') && <BackupReminder />}
         {children}
       </main>
 

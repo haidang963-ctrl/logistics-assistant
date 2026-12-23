@@ -184,3 +184,12 @@
 @media (max-width: 1240px) {
   html:not(.rail) .bb .g { grid-template-columns: 116px minmax(180px, 1fr) 120px 150px 20px; } html:not(.rail) .bb .c-sum { display: none; }
 }
+
+/* Lịch chọn ngày (Dang 23/12): hiện ngay dưới ô khi bấm; nằm ngoài khung thẻ xe để không bị cắt */
+.lich-noi { position: fixed; z-index: 60; width: 266px; padding: 10px; background: #fff; border: 1px solid #d1d5db; border-radius: 10px; box-shadow: 0 10px 28px rgba(16, 24, 40, .2); }
+.lich-dau { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 14px; }
+.lich button { border: 0; background: none; font: inherit; color: var(--text); cursor: pointer; border-radius: 7px; padding: 0; } @media (hover: hover) { .lich button:hover { background: #eef2f7; } }
+.lich-dau button { width: 32px; height: 30px; font-size: 20px; line-height: 1; }
+.lich-ngay { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
+.lich-ngay span { font-size: 11.5px; font-weight: 600; color: #6b7280; line-height: 24px; } .lich-ngay button { height: 32px; font-size: 13.5px; }
+.lich-ngay .ngoai { color: #b6bcc6; } .lich-ngay .nay { box-shadow: inset 0 0 0 1.5px var(--navy); font-weight: 700; } .lich-ngay .on, .lich-ngay .on:hover { background: var(--navy); color: #fff; font-weight: 700; }

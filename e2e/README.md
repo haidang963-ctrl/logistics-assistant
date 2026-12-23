@@ -36,4 +36,7 @@ Vietnam time on devices set to US / Japan time zones, two-device conflict + sync
 Screenshots: `e2e/screenshots/acceptance-2a/`.
 
 `node e2e/laptop-board.mjs` (needs migration 0021, fresh database + `e2e/seed-users.sql`) covers the laptop booking screen: new / edit booking,
-per-truck cards, progress, fees, reminders, Brotex, filters + Excel, unsaved-changes guard, viewer role, 900–1440 px, phone unchanged.
+per-truck cards, progress, fees, reminders, Brotex, filters + Excel, unsaved-changes guard, viewer role, 900–1440 px.
+
+`node e2e/mobile-board.mjs` (same setup, its own fresh database) covers booking on a 390×844 phone (field order, calendar sheet, per-truck page,
+Back button, progress, fees, Brotex, viewer) and the laptop calendar under the date boxes.

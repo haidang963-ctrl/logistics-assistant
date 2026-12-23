@@ -35,7 +35,7 @@ function escapeLike(s: string) {
 }
 
 /** List row: the booking plus the status of each of its units (for the unit progress summary) */
-export type BookingListRow = Booking & { booking_units: { status: BookingStatus; pickup_at?: string | null; delivery_at?: string | null;
+export type BookingListRow = Booking & { booking_units: { seq?: number; status: BookingStatus; pickup_at?: string | null; delivery_at?: string | null;
   packed_at?: string | null; delivered_at?: string | null; vehicle_type?: string | null }[] }
 
 type DatedUnit = { status: BookingStatus | string; pickup_at?: string | null; delivery_at?: string | null; packed_at?: string | null; delivered_at?: string | null }
@@ -54,7 +54,7 @@ export function bookingDeliverAt(units: DatedUnit[]): string | null {
 }
 
 export async function listBookings(orgId: string, f: BookingFilter, page = 0): Promise<{ rows: BookingListRow[]; more: boolean }> {
-  let q = supabase.from('bookings').select('*, booking_units(status, pickup_at, delivery_at, packed_at, delivered_at, vehicle_type)').eq('org_id', orgId)
+  let q = supabase.from('bookings').select('*, booking_units(seq, status, pickup_at, delivery_at, packed_at, delivered_at, vehicle_type)').eq('org_id', orgId)
 
   const s = f.search ? escapeLike(f.search) : ''
   if (s) {

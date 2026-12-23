@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
 import { useWide } from './lib/hooks'
 import { Loading } from './components/ui'
@@ -7,9 +7,7 @@ import { isConfigured, supabase } from './lib/supabase'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import BookingBoard from './pages/BookingBoard'
-import BookingDetail from './pages/BookingDetail'
 import BookingList from './pages/BookingList'
-import BookingForm from './pages/BookingForm'
 import Dispatch from './pages/Dispatch'
 import Quotations from './pages/Quotations'
 import DataBackup from './pages/DataBackup'
@@ -19,28 +17,19 @@ import Reports from './pages/Reports'
 import Admin from './pages/Admin'
 import QuotePrint from './pages/QuotePrint'
 import { AuthLinkPassword } from './components/PasswordDialog'
-import QuickBooking from './pages/QuickBooking'
+import MobileBooking from './pages/MobileBooking'
 import Quarantine from './pages/Quarantine'
 import PortFees from './pages/PortFees'
 
-/** U3: New Booking = form ngắn; ?full=1 = form đầy đủ như trước */
-function NewBooking() {
-  const [p] = useSearchParams()
-  return p.get('full') ? <BookingForm /> : <QuickBooking />
-}
-
-/** Dang 22/12: laptop dùng chung một màn hình cho Tổng quan, danh sách, chi tiết, New Booking và Sửa booking (BookingBoard);
- *  điện thoại giữ các trang riêng như cũ. Cùng một component ở mọi route nên mở / đóng booking không tải lại bảng. */
+/** Laptop (Dang 22/12): một màn hình cho Tổng quan, danh sách, chi tiết, New Booking và Sửa booking (BookingBoard).
+ *  Điện thoại (Dang 23/12): Tổng quan, danh sách, và MobileBooking cho chi tiết / New / Sửa, dùng chung phần lưu với laptop.
+ *  Cùng một component ở mọi route nên mở / đóng booking không tải lại bảng. */
 function Home() {
   const wide = useWide()
-  const { id } = useParams()
   const { pathname } = useLocation()
-  const [p] = useSearchParams()
-  const form = pathname === '/bookings/new' || pathname.endsWith('/edit')
-  if (wide && !(form && p.get('full'))) return <BookingBoard />
-  if (form) return <NewBooking />
+  if (wide) return <BookingBoard />
   if (pathname === '/') return <Dashboard />
-  return id ? <BookingDetail /> : <BookingList />
+  return /^\/bookings\/?$/.test(pathname) ? <BookingList /> : <MobileBooking />
 }
 
 export default function App() {

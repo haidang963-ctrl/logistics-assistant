@@ -4,8 +4,9 @@ import Icon from '../components/Icon'
 import ReminderDetail, { ReminderBadges, useCanAct, useComplete } from '../components/ReminderDetail'
 import ReminderForm from '../components/ReminderForm'
 import { useToast } from '../components/toast'
-import { EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui'
+import { Dialog, EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui'
 import { useAuth, useOrg } from '../lib/auth'
+import { useWide } from '../lib/hooks'
 import type { ReminderKind, ReminderPriority } from '../lib/database.types'
 import { loadMaster, type MasterItem } from '../lib/master'
 import { useNotifications } from '../lib/notifications'
@@ -20,6 +21,8 @@ const PAGE = 50
 
 export default function Reminders() {
   const org = useOrg()
+  const wide = useWide()
+  const [sheet, setSheet] = useState(false)
   const me = useAuth().session?.user.id ?? ''
   const toast = useToast()
   const { tick, refresh } = useNotifications()
@@ -108,22 +111,8 @@ export default function Reminders() {
   const closeDetail = () => set('r', '')
 
   const filtersOn = who !== 'me' || kind || customer || bookingQ || prio
-  return (
-    <section>
-      <PageHeader title="Nhắc việc" subtitle="Deadline, thời điểm nhắc và người phụ trách"
-        actions={org.canEdit && <button className="btn btn-primary only-desktop" onClick={() => setCreating(true)}><Icon name="plus" /> Nhắc việc mới</button>} />
-
-      <div className="card flush">
-        <div className="r-tabs" role="tablist" aria-label="Lọc nhắc việc">
-          {TABS.filter((t) => t.value !== 'nodeadline' || byTab.nodeadline.length > 0 || tab === 'nodeadline').map((t) => (
-            <button key={t.value} role="tab" aria-selected={!week && tab === t.value}
-              className={`${!week && tab === t.value ? 'active' : ''} ${t.value === 'overdue' && byTab.overdue.length ? 'has-overdue' : ''}`}
-              onClick={() => { if (week) set('xem', ''); set('tab', t.value); setShown(PAGE) }}>
-              {t.label} <span className="r-tab-count">{tabCount(t.value)}</span>
-            </button>
-          ))}
-        </div>
-        <div className="toolbar r-filters">
+  const filters = (
+    <>
           <select aria-label="Người phụ trách" value={who} onChange={(e) => set('nguoi', e.target.value === 'me' ? '' : e.target.value)}>
             <option value="me">Của tôi</option>
             <option value="all">Tất cả mọi người</option>
@@ -146,7 +135,28 @@ export default function Reminders() {
             {(['high', 'normal', 'low'] as ReminderPriority[]).map((p) => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}
           </select>
           {filtersOn && <button className="btn btn-ghost" onClick={() => setParams(tab ? { tab } : {}, { replace: true })}>Xoá lọc</button>}
+    </>
+  )
+  const filterCount = [who !== 'me', kind, customer, bookingQ, prio].filter(Boolean).length
+  return (
+    <section>
+      <PageHeader title="Nhắc việc" subtitle="Deadline, thời điểm nhắc và người phụ trách"
+        actions={org.canEdit && <button className="btn btn-primary only-desktop" onClick={() => setCreating(true)}><Icon name="plus" /> Nhắc việc mới</button>} />
+
+      <div className="card flush">
+        <div className="r-tabs" role="tablist" aria-label="Lọc nhắc việc">
+          {TABS.filter((t) => t.value !== 'nodeadline' || byTab.nodeadline.length > 0 || tab === 'nodeadline').map((t) => (
+            <button key={t.value} role="tab" aria-selected={!week && tab === t.value}
+              className={`${!week && tab === t.value ? 'active' : ''} ${t.value === 'overdue' && byTab.overdue.length ? 'has-overdue' : ''}`}
+              onClick={() => { if (week) set('xem', ''); set('tab', t.value); setShown(PAGE) }}>
+              {t.label} <span className="r-tab-count">{tabCount(t.value)}</span>
+            </button>
+          ))}
         </div>
+        {wide ? <div className="toolbar r-filters">{filters}</div>
+          : <div className="r-loc"><button type="button" className="btn" onClick={() => setSheet(true)} data-testid="m-filter"><Icon name="filter" size={16} /> Lọc{filterCount > 0 && ` (${filterCount})`}</button></div>}
+        {!wide && sheet && <Dialog title="Lọc" onClose={() => setSheet(false)} footer={<button type="button" className="btn btn-primary" onClick={() => setSheet(false)}>Xong</button>}>
+          <div className="m-sheet">{filters}</div></Dialog>}
 
         {week && (
           <div className="week-banner" data-testid="week-banner">

@@ -1,9 +1,8 @@
 // Các ô nhập gọn của màn hình booking laptop
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { AREAS, formatArea, maskDateTime, parseArea, parseDateTime } from '../../lib/board'
+import { AREAS, formatArea, parseArea } from '../../lib/board'
 import { findDriver, driverHint, type Driver } from '../../lib/drivers'
 import type { Drv } from '../../lib/boardSave'
-import { fmtDateTime } from '../../lib/time'
 import Icon from '../Icon'
 
 const PATHS = { down: 'M6 9l6 6 6-6', up: 'M6 15l6-6 6 6' }
@@ -26,24 +25,6 @@ export function T({ value, onChange, name, list, placeholder, className = '', up
         list={list ? id : undefined} autoComplete="off" spellCheck={false} maxLength={max} onChange={(e) => onChange(upper ? e.target.value.toUpperCase() : e.target.value)} />
       {list && <datalist id={id}>{list.map((n) => <option key={n} value={n} />)}</datalist>}
     </>
-  )
-}
-
-/** Ngày giờ một ô "23/12/2026 08:00": gõ số liền tự chèn dấu; thiếu giờ thì lấy defTime. Gõ sai -> viền đỏ (aria-invalid), không lưu được. */
-export function DT({ value, onChange, name, defTime, disabled }: { value: string | null; onChange: (iso: string | null) => void; name: string; defTime?: string; disabled?: boolean }) {
-  const [text, setText] = useState<string | null>(null)
-  const bad = text !== null && parseDateTime(text, defTime) === undefined
-  return (
-    <input className="i dt1" aria-label={name} aria-invalid={bad || undefined} value={text ?? fmtDateTime(value)} placeholder="dd/mm/yyyy --:--" disabled={disabled}
-      autoComplete="off" inputMode="numeric" title={bad ? 'Ngày giờ chưa đúng, ví dụ 23/12/2026 08:00' : undefined}
-      onFocus={() => { if (text === null) setText(fmtDateTime(value)) }}
-      onChange={(e) => {
-        const t = maskDateTime(e.target.value, text ?? '')
-        setText(t)
-        const v = parseDateTime(t, defTime)
-        if (v !== undefined) onChange(v)
-      }}
-      onBlur={() => { if (!bad) setText(null) }} />
   )
 }
 
@@ -73,6 +54,23 @@ export function AreaPicker({ value, onChange }: { value: string; onChange: (v: s
           <input className="i" aria-label="Khu khác" value={p.other} maxLength={80} placeholder="Khu khác: gõ tay, VD Kho 3" onChange={(e) => set({ ...p, other: e.target.value })} />
         </div>
       )}
+    </div>
+  )
+}
+
+/** Điện thoại: Khu A / B / C là nút bấm chọn, "+ Gõ tay" mở ô gõ khu khác */
+export function AreaChips({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [p, setP] = useState(() => parseArea(value))
+  const [typing, setTyping] = useState(false)
+  const set = (n: typeof p) => { setP(n); onChange(formatArea(n)) }
+  return (
+    <div className="chon" role="group" aria-label="Khu vực đóng hàng">
+      {AREAS.map((a) => {
+        const on = p.areas.includes(a)
+        return <button key={a} type="button" aria-pressed={on} aria-label={`Khu ${a}`} onClick={() => set({ ...p, areas: on ? p.areas.filter((x) => x !== a) : [...p.areas, a] })}>{a}</button>
+      })}
+      {typing || p.other ? <input className="i" aria-label="Khu khác" autoFocus={typing} value={p.other} maxLength={80} placeholder="VD: Kho 3" onChange={(e) => set({ ...p, other: e.target.value })} />
+        : <button type="button" className="go" onClick={() => setTyping(true)}>+ Gõ tay</button>}
     </div>
   )
 }

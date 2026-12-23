@@ -325,7 +325,7 @@ try {
   must(await v.getByLabel('Số container 1').isDisabled(), 'ô phải khoá')
   ok('Không tràn ngang ở 1366 / 1100 / 900; người chỉ xem không sửa được')
 
-  // ---- 14. Điện thoại giữ như cũ
+  // ---- 14. Điện thoại có trang riêng (kiểm kỹ ở mobile-board.mjs)
   const m = await open(browser, OWNER, { width: 390, height: 844 })
   await m.getByRole('heading', { name: 'Tổng quan' }).waitFor()
   must(!(await m.locator('.bb').count()), 'điện thoại không dùng bảng laptop')
@@ -334,7 +334,7 @@ try {
   await m.goto(`${BASE}/bookings/${id}`)
   await m.getByText('[TEST] KHÁCH NHẬP A').first().waitFor()
   await m.screenshot({ path: `${SHOTS}/board-phone.png` })
-  ok('Điện thoại vẫn các trang cũ')
+  ok('Điện thoại không dùng bảng laptop')
   must(!errors.length, `lỗi JS: ${errors.join(' | ')}`)
   console.log('ALL LAPTOP BOARD E2E PASSED')
 } catch (e) {

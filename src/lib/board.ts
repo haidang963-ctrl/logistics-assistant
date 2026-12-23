@@ -1,6 +1,6 @@
 // Quy tắc của màn hình booking trên laptop (Dang duyệt 22/12/2026, mẫu docs/mock/laptop-moi). Hàm thuần, có test.
 import type { ContStage, TransportType } from './database.types'
-import { fmtDateTime, parseTime, parseVnDate, combineVn, vnToday } from './time'
+import { fmtDate, fmtDateTime, parseTime, parseVnDate, combineVn, vnToday } from './time'
 
 // ---------- Khu vực đóng hàng: tick Khu A, B, C + khu khác gõ tay; lưu thành 1 chữ "Khu A, C, Kho 3" ----------
 export const AREAS = ['A', 'B', 'C'] as const
@@ -18,15 +18,16 @@ export function formatArea(p: AreaPick): string {
 }
 
 // ---------- Ngày dự kiến ở đầu booking: gom từ các xe chưa huỷ ----------
-export interface DateGroup { n: number; pickup: string | null; delivery: string | null }
-export function dateGroups(units: { status: string; pickup_at: string | null; delivery_at: string | null }[]): DateGroup[] {
+/** seq = số thứ tự xe đầu tiên của nhóm */
+export interface DateGroup { n: number; seq: number; pickup: string | null; delivery: string | null }
+export function dateGroups(units: { status: string; pickup_at: string | null; delivery_at: string | null; seq?: number }[]): DateGroup[] {
   const m = new Map<string, DateGroup>()
-  for (const u of units) {
+  for (const [i, u] of units.entries()) {
     if (u.status === 'Cancelled') continue
     const k = `${u.pickup_at ? Date.parse(u.pickup_at) : ''}|${u.delivery_at ? Date.parse(u.delivery_at) : ''}`
     const g = m.get(k)
     if (g) g.n++
-    else m.set(k, { n: 1, pickup: u.pickup_at, delivery: u.delivery_at })
+    else m.set(k, { n: 1, seq: u.seq ?? i + 1, pickup: u.pickup_at, delivery: u.delivery_at })
   }
   const t = (x: string | null) => (x ? Date.parse(x) : Infinity)
   return [...m.values()].sort((a, b) => t(a.pickup) - t(b.pickup) || t(a.delivery) - t(b.delivery) || 0)
@@ -36,6 +37,14 @@ export function dateGroupText(g: DateGroup, importing: boolean): string {
   return [g.pickup && `${importing ? 'Pickup' : 'Đóng'} dự kiến ${fmtDateTime(g.pickup)}`, g.delivery && `Giao dự kiến ${fmtDateTime(g.delivery)}`]
     .filter(Boolean).join(' · ')
 }
+
+/** Điện thoại: "Pickup 23/12 08:00 · Giao 23/12 15:00" */
+export const shortDT = (iso: string | null | undefined): string => { const t = fmtDateTime(iso); return t ? `${t.slice(0, 5)} ${t.slice(11)}` : '' }
+export function dateGroupShort(g: DateGroup, importing: boolean): string {
+  if (!g.pickup && !g.delivery) return 'Chưa có ngày dự kiến'
+  return [g.pickup && `${importing ? 'Pickup' : 'Đóng'} ${shortDT(g.pickup)}`, g.delivery && `Giao ${shortDT(g.delivery)}`].filter(Boolean).join(' · ')
+}
+export const dateGroupName = (g: DateGroup) => (g.n === 1 ? `Xe ${g.seq}` : `${g.n} xe`)
 
 // ---------- Mốc tiến độ của một xe ----------
 /** Nhập khẩu: Chờ lấy hàng → (Chờ kiểm hoá) → Đang giao → Đã giao. Còn lại: Chờ đóng → Đã đóng → (Chờ kiểm hoá) → (Neo chờ CO) → Đang giao → Đã giao.
@@ -74,6 +83,11 @@ export function maskDateTime(raw: string, prev: string): string {
   const date = [d.slice(0, 2), d.slice(2, 4), d.slice(4, 8)].filter(Boolean).join('/')
   const time = [d.slice(8, 10), d.slice(10, 12)].filter(Boolean).join(':')
   return time ? `${date} ${time}` : date
+}
+/** Chọn một ngày trên lịch: giữ giờ đang có trong ô, chưa có thì lấy defTime (có thể trống để gõ tiếp) */
+export function pickDay(text: string, day: string, defTime = ''): string {
+  const time = parseTime(text.trim().replace(/\s+/g, ' ').split(' ')[1] ?? '') || defTime
+  return `${fmtDate(day)} ${time}`
 }
 /** "" -> null; sai -> undefined. Thiếu năm thì lấy năm gần hôm nay nhất; thiếu giờ thì lấy defTime. */
 export function parseDateTime(text: string, defTime = '00:00', today = vnToday()): string | null | undefined {

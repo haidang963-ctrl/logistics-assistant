@@ -1,29 +1,74 @@
 // Đầu booking: tên khách, khu vực đóng hàng, tuyến, loại hình, ngày dự kiến gom từ các xe, nhà vận tải, ghi chú.
 import { useState } from 'react'
-import { dateGroupText, dateGroups } from '../../lib/board'
+import { dateGroupName, dateGroupShort, dateGroupText, dateGroups } from '../../lib/board'
 import type { Head, SaveCtx } from '../../lib/boardSave'
 import type { TransportType } from '../../lib/database.types'
 import { TRANSPORT_LABEL } from '../../lib/labels'
 import type { MasterItem } from '../../lib/master'
 import Icon from '../Icon'
 import Status3 from '../Status3'
-import { AreaPicker, Arrow, T } from './inputs'
+import { AreaChips, AreaPicker, Arrow, L, T } from './inputs'
 
 const names = (l: MasterItem[]) => l.filter((x) => x.active).map((x) => x.name)
 const TYPES: TransportType[] = ['Import', 'Export', 'Domestic', 'Other']
 const MAX_LINES = 3
 
-export default function HeadCard({ h, set, code, status, typeText, mix, units, editing, isNew, readOnly, busy, brxWarn, ctx, onEdit, onUndo, onSave, onClose, onNote }: {
+export default function HeadCard({ h, set, code, status, typeText, mix, units, editing, isNew, readOnly, busy, brxWarn, ctx, onEdit, onUndo, onSave, onClose, onNote, phone }: {
   h: Head; set: (p: Partial<Head>) => void; code?: string; status?: string; typeText: string; mix: string
   units: { status: string; pickup_at: string | null; delivery_at: string | null }[]
   editing: boolean; isNew: boolean; readOnly: boolean; busy: boolean; brxWarn: boolean; ctx: SaveCtx
   onEdit: () => void; onUndo: () => void; onSave: () => void; onClose: () => void; onNote: (v: string) => void
+  /** điện thoại: mỗi ô một nhãn, nút Lưu nằm ở thanh dưới (OpenBooking) */
+  phone?: boolean
 }) {
   const [all, setAll] = useState(false)
   const imp = h.transport_type === 'Import'
   const groups = dateGroups(units)
   const shown = all || groups.length <= MAX_LINES ? groups : groups.slice(0, MAX_LINES)
   const rest = groups.slice(shown.length).reduce((n, g) => n + g.n, 0)
+  const warn = brxWarn && <p className="canh" role="alert">Khách Brotex: chọn loại hình Nội địa thì mới có tài xế đóng hàng / kéo giao riêng và ngày neo cho từng cont.</p>
+  const typePick = (
+    <select className="i" aria-label="Loại hình" style={phone ? undefined : { width: 150 }} value={h.transport_type} onChange={(e) => set({ transport_type: e.target.value as TransportType })}>
+      {TYPES.map((t) => <option key={t} value={t} disabled={t === 'Other' && !ctx.has21}>{t === 'Other' ? 'Khác (nhập tay)' : TRANSPORT_LABEL[t]}</option>)}
+    </select>
+  )
+  const otherType = h.transport_type === 'Other' && <T name="Loại hình khác" placeholder="Gõ loại hình" width={phone ? undefined : 170} max={60} value={h.transport_type_other} onChange={(v) => set({ transport_type_other: v })} />
+  const note = (
+    <label className="note"><b>Ghi chú</b>
+      <NoteBox key={editing ? 'edit' : h.note} value={h.note} live={editing} disabled={readOnly || busy} onChange={(v) => (editing ? set({ note: v }) : onNote(v))} /></label>
+  )
+  const more = groups.length > MAX_LINES && <button type="button" className="lk" onClick={() => setAll((x) => !x)}>{all ? 'Thu gọn' : `+ ${rest} xe khác`}</button>
+  if (phone && editing) return (
+    <div className="bh sua">
+      <L label="Tên khách *"><T name="Tên khách hàng" className="big" placeholder="Chọn hoặc gõ tên khách" value={h.customer_name} list={names(ctx.master.customer)} onChange={(v) => set({ customer_name: v })} /></L>
+      <div className="hai">
+        <L label="Từ"><T name="Từ: điểm lấy hàng" placeholder="Điểm lấy hàng" value={h.pickup_location} list={names(ctx.master.location)} onChange={(v) => set({ pickup_location: v })} /></L>
+        <L label="Đến"><T name="Đến: điểm giao hàng" placeholder="Điểm giao hàng" value={h.delivery_location} list={names(ctx.master.location)} onChange={(v) => set({ delivery_location: v })} /></L>
+      </div>
+      <div className="nhan">Khu vực đóng hàng <small>(chọn nhiều, để trống được)</small></div>
+      <AreaChips value={h.packing_area} onChange={(v) => set({ packing_area: v })} />
+      <L label="Loại hình">{typePick}</L>
+      {otherType}{warn}
+      <L label="Nhà vận tải"><T name="Nhà vận tải" placeholder="Chọn hoặc gõ tên" value={h.supplier_name} list={names(ctx.master.supplier)} onChange={(v) => set({ supplier_name: v })} /></L>
+      {note}
+    </div>
+  )
+  if (phone) return (
+    <>
+      <div className={`bh ${status === 'Cancelled' ? 'k-hc' : status === 'Delivered' || status === 'Completed' ? 'k-dg' : ''}`}>
+        <div className="dong"><h1 className="nm">{h.customer_name}{h.packing_area ? ` - ${h.packing_area}` : ''}</h1>
+          {!readOnly && <button type="button" className="b sm" disabled={busy} onClick={onEdit}><Icon name="edit" size={14} /> Sửa</button>}</div>
+        <div className="l"><span className="code">{code}</span><Status3 status={status ?? ''} /></div>
+        <div className="l">{[[h.pickup_location, h.delivery_location].filter(Boolean).join(' → ') || 'Chưa có tuyến', mix, typeText].join(' · ')}</div>
+        {h.supplier_name && <div className="l m">Nhà vận tải: {h.supplier_name}</div>}
+        <div className="dts" data-testid="head-dates">
+          {shown.map((g, i) => <div key={i}>{groups.length > 1 && <b>{dateGroupName(g)}: </b>}{dateGroupShort(g, imp)}</div>)}
+          {more}
+        </div>
+      </div>
+      {note}
+    </>
+  )
   return (
     <div className="bh">
       <div className="act">
@@ -45,22 +90,19 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
           <T name="Từ: điểm lấy hàng" placeholder="Từ: điểm lấy hàng" width={250} value={h.pickup_location} list={names(ctx.master.location)} onChange={(v) => set({ pickup_location: v })} /> →
           <T name="Đến: điểm giao hàng" placeholder="Đến: điểm giao hàng" width={250} value={h.delivery_location} list={names(ctx.master.location)} onChange={(v) => set({ delivery_location: v })} /> ·
           <span className="auto">{mix} (theo thẻ xe)</span> ·
-          <select className="i" aria-label="Loại hình" style={{ width: 150 }} value={h.transport_type} onChange={(e) => set({ transport_type: e.target.value as TransportType })}>
-            {TYPES.map((t) => <option key={t} value={t} disabled={t === 'Other' && !ctx.has21}>{t === 'Other' ? 'Khác (nhập tay)' : TRANSPORT_LABEL[t]}</option>)}
-          </select>
-          {h.transport_type === 'Other' && <T name="Loại hình khác" placeholder="Gõ loại hình" width={170} max={60} value={h.transport_type_other} onChange={(v) => set({ transport_type_other: v })} />}
+          {typePick}
+          {otherType}
         </div>
       ) : <div className="l">{[[h.pickup_location, h.delivery_location].filter(Boolean).join(' → ') || 'Chưa có tuyến', mix, typeText].join(' · ')}</div>}
-      {brxWarn && <p className="canh" role="alert">Khách Brotex: chọn loại hình Nội địa thì mới có tài xế đóng hàng / kéo giao riêng và ngày neo cho từng cont.</p>}
+      {warn}
       {isNew && !units.some((u) => u.pickup_at || u.delivery_at)
         ? <div className="l"><span className="auto">{imp ? 'Pickup' : 'Đóng'} dự kiến · Giao dự kiến: tự gom từ thẻ xe</span></div>
         : <div className="dts" data-testid="head-dates">
             {shown.map((g, i) => <div key={i}>{groups.length > 1 && <b>{g.n} xe: </b>}{dateGroupText(g, imp).replace(/^c/, (c) => (groups.length > 1 ? c : 'C'))}</div>)}
-            {groups.length > MAX_LINES && <button type="button" className="lk" onClick={() => setAll((x) => !x)}>{all ? 'Thu gọn' : `+ ${rest} xe khác`}</button>}
+            {more}
           </div>}
       <div className="l m">Nhà vận tải: {editing ? <T name="Nhà vận tải" placeholder="Chọn nhà vận tải" width={220} value={h.supplier_name} list={names(ctx.master.supplier)} onChange={(v) => set({ supplier_name: v })} /> : h.supplier_name || '—'}</div>
-      <label className="note"><b>Ghi chú</b>
-        <NoteBox key={editing ? 'edit' : h.note} value={h.note} live={editing} disabled={readOnly || busy} onChange={(v) => (editing ? set({ note: v }) : onNote(v))} /></label>
+      {note}
     </div>
   )
 }

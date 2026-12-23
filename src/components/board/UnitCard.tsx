@@ -7,7 +7,8 @@ import type { ContStage, TransportType } from '../../lib/database.types'
 import { fmtDateTime } from '../../lib/time'
 import Icon from '../Icon'
 import { ConfirmDialog } from '../ui'
-import { DT, DriverRow, L, T } from './inputs'
+import { DT } from './DT'
+import { DriverRow, L, T } from './inputs'
 
 const short = (iso: string | null) => { const t = fmtDateTime(iso); return t ? `${t.slice(0, 5)} ${t.slice(11)}` : '' }
 const label = (s: ContStage, imp: boolean) => (s === 'waiting_co' ? 'Neo chờ CO' : stageLabel(s, imp))
@@ -38,7 +39,7 @@ export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, canc
   const cleared = back ? move(back).clears : []
 
   return (
-    <div className="xw" data-testid={`unit-${n}`}>
+    <div className={`xw${saved ? '' : ' moi'}`} data-testid={`unit-${n}`}>
       <div className="lb"><span className={`dot ${stage === 'delivered' ? 'ok' : at > 0 ? 'a' : ''}`} />Xe {n}{dirty && <span className="chua">chưa lưu</span>}</div>
       {onAdd && <button type="button" className="cong" title="Thêm xe" aria-label="Thêm xe" disabled={busy} onClick={onAdd}><Icon name="plus" size={17} /></button>}
       <div className={`xc${cancelled ? ' huy' : ''}`}>

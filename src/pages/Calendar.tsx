@@ -5,8 +5,9 @@ import Icon from '../components/Icon'
 import ReminderDetail from '../components/ReminderDetail'
 import ReminderForm from '../components/ReminderForm'
 import { useToast } from '../components/toast'
-import { ErrorBox, Loading, PageHeader, Segmented } from '../components/ui'
+import { Dialog, ErrorBox, Loading, PageHeader, Segmented } from '../components/ui'
 import { useAuth, useOrg } from '../lib/auth'
+import { useWide } from '../lib/hooks'
 import {
   VIEW_PARAM, WEEKDAY_SHORT, dayLabel, groupByDay, loadCalendarReminders, loadVehicleTimes, matchReminder, reminderEvents, shiftDate,
   vehicleEvents, viewDays, viewFromParam, viewTitle, type CalEvent, type CalView, type VehicleTime,
@@ -22,6 +23,8 @@ const VIEWS: { value: CalView; label: string }[] = [{ value: 'day', label: 'Ngà
 
 export default function Calendar() {
   const org = useOrg()
+  const wide = useWide()
+  const [sheet, setSheet] = useState(false)
   const me = useAuth().session?.user.id ?? ''
   const toast = useToast()
   const nav = useNavigate()
@@ -85,23 +88,8 @@ export default function Calendar() {
   const goDay = (d: string) => setMany({ xem: VIEW_PARAM.day, ngay: d })
   const filtersOn = who !== 'me' || kind || customer
 
-  return (
-    <section className="cal">
-      <PageHeader title="Lịch" subtitle="Nhắc việc theo Deadline và giờ xe"
-        actions={org.canEdit && <button className="btn btn-primary only-desktop" onClick={() => setCreating(true)}><Icon name="plus" /> Nhắc việc mới</button>} />
-
-      <div className="card flush">
-        <div className="toolbar cal-nav">
-          <Segmented options={VIEWS} value={view} onChange={(v) => set('xem', v === 'month' ? '' : VIEW_PARAM[v])} />
-          <div className="cal-move">
-            <button className="btn btn-icon-only" aria-label="Trước" onClick={() => set('ngay', shiftDate(view, date, -1))}><Icon name="back" /></button>
-            <button className="btn" onClick={() => set('ngay', '')} disabled={date === today}>Hôm nay</button>
-            <button className="btn btn-icon-only" aria-label="Sau" onClick={() => set('ngay', shiftDate(view, date, 1))}><Icon name="chevron" /></button>
-          </div>
-          <h2 className="cal-title" data-testid="cal-title">{viewTitle(view, date)}</h2>
-          <span className="muted cal-count" data-testid="cal-count">{remCount} nhắc việc{showVeh ? ` · ${vehCount} giờ xe` : ''}</span>
-        </div>
-        <div className="toolbar r-filters">
+  const filters = (
+    <>
           <select aria-label="Người phụ trách" value={who} onChange={(e) => set('nguoi', e.target.value === 'me' ? '' : e.target.value)}>
             <option value="me">Của tôi</option>
             <option value="all">Tất cả mọi người</option>
@@ -118,7 +106,29 @@ export default function Calendar() {
           <label className="cal-toggle"><input type="checkbox" checked={showVeh} onChange={(e) => set('xe', e.target.checked ? '' : '0')} /> Giờ xe</label>
           <label className="cal-toggle"><input type="checkbox" checked={showClosed} onChange={(e) => set('xong', e.target.checked ? '1' : '')} /> Việc đã xong / huỷ</label>
           {filtersOn && <button className="btn btn-ghost" onClick={() => setMany({ nguoi: '', loai: '', kh: '' })}>Xoá lọc</button>}
+    </>
+  )
+  const filterCount = [who !== 'me', kind, customer, !showVeh, showClosed].filter(Boolean).length
+  return (
+    <section className="cal">
+      <PageHeader title="Lịch" subtitle="Nhắc việc theo Deadline và giờ xe"
+        actions={org.canEdit && <button className="btn btn-primary only-desktop" onClick={() => setCreating(true)}><Icon name="plus" /> Nhắc việc mới</button>} />
+
+      <div className="card flush">
+        <div className="toolbar cal-nav">
+          <Segmented options={VIEWS} value={view} onChange={(v) => set('xem', v === 'month' ? '' : VIEW_PARAM[v])} />
+          <div className="cal-move">
+            <button className="btn btn-icon-only" aria-label="Trước" onClick={() => set('ngay', shiftDate(view, date, -1))}><Icon name="back" /></button>
+            <button className="btn" onClick={() => set('ngay', '')} disabled={date === today}>Hôm nay</button>
+            <button className="btn btn-icon-only" aria-label="Sau" onClick={() => set('ngay', shiftDate(view, date, 1))}><Icon name="chevron" /></button>
+          </div>
+          <h2 className="cal-title" data-testid="cal-title">{viewTitle(view, date)}</h2>
+          <span className="muted cal-count" data-testid="cal-count">{remCount} nhắc việc{showVeh ? ` · ${vehCount} giờ xe` : ''}</span>
         </div>
+        {wide ? <div className="toolbar r-filters">{filters}</div>
+          : <div className="r-loc"><button type="button" className="btn" onClick={() => setSheet(true)} data-testid="m-filter"><Icon name="filter" size={16} /> Lọc{filterCount > 0 && ` (${filterCount})`}</button></div>}
+        {!wide && sheet && <Dialog title="Lọc" onClose={() => setSheet(false)} footer={<button type="button" className="btn btn-primary" onClick={() => setSheet(false)}>Xong</button>}>
+          <div className="m-sheet">{filters}</div></Dialog>}
 
         {error && <div style={{ padding: 16 }}><ErrorBox>{error}</ErrorBox></div>}
         {!rems && !error && <div style={{ padding: 16 }}><Loading /></div>}
