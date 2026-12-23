@@ -1,7 +1,7 @@
 # Đề xuất chỉnh app điện thoại theo bản laptop (23/12/2026)
 
-**CHƯA DUYỆT, chưa sửa app.** Đã chạy app hiện tại ở cỡ iPhone (390 px) với dữ liệu giả, so từng trang với laptop. Hình 1–8 trong thư mục này là mẫu (mau.html), dữ liệu giả.
-Không cần migration: dùng migration 0021 đã chạy. Laptop giữ nguyên.
+**Dang DUYỆT 23/12 toàn bộ A1–A4, B1–B22, kèm lịch chọn ngày bấm vào ô là hiện (laptop + điện thoại). Đã sửa app.** Trước đó đã chạy app cũ ở cỡ iPhone (390 px) với dữ liệu giả, so từng trang với laptop. Hình 1–8 trong thư mục này là mẫu (mau.html), dữ liệu giả.
+Không cần migration: dùng migration 0021 đã chạy. Laptop giữ nguyên, trừ lịch chọn ngày.
 
 ## A. Lệch dữ liệu với laptop (nên làm trước)
 | Số | Hiện tại trên điện thoại | Đề xuất |

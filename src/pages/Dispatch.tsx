@@ -10,6 +10,7 @@ import { route, type BookingUnit } from '../lib/bookings'
 import type { BookingStatus } from '../lib/database.types'
 import { loadDispatch, unitText, type DispatchRow } from '../lib/dispatch'
 import { STATUSES, STATUS_LABEL } from '../lib/labels'
+import { unitTimeline, type TlUnit } from '../lib/progress'
 import { errorText } from '../lib/supabase'
 import { addDays, fmtDate, fmtDateTime, vnToday } from '../lib/time'
 import { DateInput } from '../components/DateTimeInputs'
@@ -79,9 +80,9 @@ export default function Dispatch() {
   }, [rows, q, supplier, status])
 
   const edit = (r: DispatchRow) => r.unit && setEditing({ unit: r.unit, code: r.booking.booking_code })
-  const action = (r: DispatchRow, block = false) => org.canEdit && (r.unit
-    ? <button className={`btn ${block ? 'btn-block' : ''}`} onClick={() => edit(r)}>Cập nhật</button>
-    : <Link to={`/bookings/${r.booking.id}/edit`} className={`btn ${block ? 'btn-block' : ''}`}><Icon name="plus" size={16} /> Thêm xe</Link>)
+  const action = (r: DispatchRow) => org.canEdit && (r.unit
+    ? <button className="btn" onClick={() => edit(r)}>Cập nhật</button>
+    : <Link to={`/bookings/${r.booking.id}/edit`} className="btn"><Icon name="plus" size={16} /> Thêm xe</Link>)
 
   return (
     <section>
@@ -153,7 +154,7 @@ export default function Dispatch() {
                 <li key={r.key} className="list-item">
                   <div className="li-top">
                     <Link to={`/bookings/${r.booking.id}`} className="li-title">{r.booking.booking_code}</Link>
-                    <StatusBadge status={rowStatus(r)} />
+                    {r.unit && r.unit.status !== 'Cancelled' ? <b className="dc-tt">{unitTimeline(r.unit as unknown as TlUnit, undefined, [], t, { importing: r.booking.transport_type === 'Import' }).text}</b> : <StatusBadge status={rowStatus(r)} />}
                   </div>
                   <div className="dc-customer">{r.booking.customer_name}</div>
                   <div className="dc-row"><Icon name="clock" size={15} />
@@ -172,7 +173,7 @@ export default function Dispatch() {
                       {r.unit?.driver_phone && <> · <a href={`tel:${r.unit.driver_phone}`}>{r.unit.driver_phone}</a></>}
                       {r.booking.supplier_name && <span className="muted"> · {r.booking.supplier_name}</span>}</span>
                   </div>
-                  <div className="dc-action">{action(r, true)}</div>
+                  {org.canEdit && <div className="dc-action"><Link to={`/bookings/${r.booking.id}${r.unit ? `?xe=${r.unit.id}` : ''}`} className="btn btn-block">{r.unit ? 'Cập nhật' : 'Thêm xe'}</Link></div>}
                 </li>
               ))}
             </ul>

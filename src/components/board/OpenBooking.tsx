@@ -1,6 +1,8 @@
 // Booking đang mở trên laptop (sổ ngay trong bảng) và New Booking: cùng một khuôn.
+// Điện thoại (phone, Dang duyệt 23/12) dùng chung mọi việc lưu ở đây, chỉ khác cách bày: mỗi xe thu 2-3 dòng, bấm thì mở trang riêng (?xe=2).
 // Đầu booking + 4 thẻ hồ sơ. Chỗ đang sửa giữ ở edits / head / news cho tới khi máy chủ xác nhận đã lưu.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useOrg } from '../../lib/auth'
 import { addUnits, blankHead, blankVals, checkUnit, createBooking, headOf, saveHead, saveUnitCard, stageOf, valsOf, type Head, type SaveCtx, type UnitVals } from '../../lib/boardSave'
 import { getBooking, getHistory, setBookingNote, setBookingStatus, syncBookingStatus, updateBooking, updateUnit, vehicleMix, type Booking, type BookingUnit } from '../../lib/bookings'
@@ -18,9 +20,11 @@ import { loadBookingReminders, type ReminderItem } from '../../lib/reminders'
 import { errorText, supabase } from '../../lib/supabase'
 import { vnToday } from '../../lib/time'
 import { useToast } from '../toast'
+import Icon from '../Icon'
 import { ErrorBox, Loading } from '../ui'
 import HeadCard from './HeadCard'
 import UnitCard from './UnitCard'
+import UnitRow from './UnitRow'
 import { FeesTab, OtherTab, RemindersTab } from './tabs'
 
 interface Data { booking: Booking; units: BookingUnit[]; trips: UnitTrip[]; conts: BrotexContainer[] }
@@ -38,9 +42,10 @@ export interface OpenProps {
   /** đã lưu gì đó: tải lại bảng, danh mục */
   onChanged: () => void
   onDirty: (d: boolean) => void
+  phone?: boolean
 }
 
-export default function OpenBooking({ id, master, drivers, has21, startEdit, onClose, onCreated, onChanged, onDirty }: OpenProps) {
+export default function OpenBooking({ id, master, drivers, has21, startEdit, onClose, onCreated, onChanged, onDirty, phone }: OpenProps) {
   const org = useOrg()
   const toast = useToast()
   const online = useOnline()
@@ -112,6 +117,21 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
   const all = [...merged.map(({ u, v }) => ({ status: u.status as string, vehicle_type: v.vehicle_type, pickup_at: v.pickup_at, delivery_at: v.delivery_at })),
     ...news.map((n) => ({ status: 'New', vehicle_type: n.v.vehicle_type, pickup_at: n.v.pickup_at, delivery_at: n.v.delivery_at }))]
   const mix = vehicleMix({ unit_count: all.length, vehicle_type: b?.vehicle_type || 'loại xe' }, all as Parameters<typeof vehicleMix>[1])
+
+  // Điện thoại: xe đang mở nằm trên địa chỉ nên nút quay lại của máy về đúng booking
+  const nav = useNavigate()
+  const loc = useLocation()
+  const [params, setParams] = useSearchParams()
+  const count = units.length + news.length
+  const xe = phone && !isNew ? Number(params.get('xe')) || units.findIndex((u) => u.id === params.get('xe')) + 1 : 0
+  const openXe = xe > 0 && (xe <= count || busy) ? xe : 0
+  const openUnit = (n: number) => { setError(''); setParams((p) => { p.set('xe', String(n)); return p }, { state: { xe: true } }) }
+  const closeUnit = () => { setError(''); if ((loc.state as { xe?: boolean } | null)?.xe) nav(-1); else setParams((p) => { p.delete('xe'); return p }, { replace: true }) }
+  const listY = useRef(0)
+  useLayoutEffect(() => {
+    if (!phone) return
+    window.scrollTo(0, openXe ? 0 : listY.current)
+  }, [phone, openXe])
 
   /** Chạy một việc ghi: khoá nút, báo lỗi tại chỗ, luôn tải lại dữ liệu mới nhất */
   async function run(f: () => Promise<string | void>) {
@@ -193,6 +213,7 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
     const last = news.at(-1)?.v ?? merged.at(-1)?.v
     // Chép loại xe + ngày của xe trước cho nhanh
     setNews((l) => [...l, { key: nextKey++, v: blankVals(last), touched: true }])
+    if (phone) { if (!isNew) { listY.current = window.scrollY; openUnit(count + 1) } return }
     requestAnimationFrame(() => requestAnimationFrame(() => strip.current?.lastElementChild?.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' })))
   }
   const stage = (u: BookingUnit, s: ContStage, packed: string | null, delivered: string | null) => {
@@ -206,42 +227,77 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
   })
 
   if (!isNew && !data) return <div className="op" ref={root}>{error ? <ErrorBox>{error}</ErrorBox> : <Loading />}</div>
-  const count = units.length + news.length
   const openRem = rem.filter((r) => r.status === 'open').length
   const TABS: [Tab, string, number][] = [['xe', 'Xe / cont', count], ['phi', 'Chi phí', fees.length], ['nhac', 'Nhắc việc', openRem], ['khac', 'Khác', 0]]
   const locked = readOnly || !online
+  const anchorOf = (u: BookingUnit) => {
+    const c = data!.conts.find((x) => x.unit_id === u.id)
+    return c ? c.anchor_days : stageOf(u) === 'waiting_co' && u.packed_at ? Math.round((Date.parse(vnToday()) - Date.parse(new Date(Date.parse(u.packed_at) + 7 * 3600e3).toISOString().slice(0, 10))) / 864e5) : null
+  }
+  // Điện thoại: mọi thẻ xe luôn nằm trong trang (ẩn) để không mất chữ đang gõ
+  const wrap = (n: number, el: ReactNode) => (phone ? <div key={n} hidden={!isNew && openXe !== n}>{el}</div> : el)
+  const add = (i: number) => (!phone && !locked && i === count - 1 ? addCard : undefined)
   const cards = (
     <div className={`xs${count > 3 ? ' nhieu' : ''}`} ref={strip} data-testid="unit-strip">
       {merged.map(({ u, v }, i) => {
-        const c = data!.conts.find((x) => x.unit_id === u.id)
-        const st = stageOf(u)
-        const anchor = c ? c.anchor_days : st === 'waiting_co' && u.packed_at ? Math.round((Date.parse(vnToday()) - Date.parse(new Date(Date.parse(u.packed_at) + 7 * 3600e3).toISOString().slice(0, 10))) / 864e5) : null
-        return <UnitCard key={u.id} n={i + 1} v={v} stage={st} type={h.transport_type} ctx={ctx} anchorDays={anchor} cancelled={u.status === 'Cancelled'} saved dirty={!!edits[u.id]} readOnly={locked} busy={busy}
-          set={(p) => setEdits((e) => ({ ...e, [u.id]: { ...e[u.id], ...p } }))} onAdd={!locked && i === count - 1 ? addCard : undefined}
-          onStage={(s, p, d) => stage(u, s, p, d)} onSave={() => saveUnit(i)} onCancel={() => run(async () => { await updateUnit(u, { status: 'Cancelled' }); dropEdit(u.id); return `Đã huỷ xe ${i + 1}.` })} onRestore={() => restore(u)} />
+        return wrap(i + 1, <UnitCard key={u.id} n={i + 1} v={v} stage={stageOf(u)} type={h.transport_type} ctx={ctx} anchorDays={anchorOf(u)} cancelled={u.status === 'Cancelled'} saved dirty={!!edits[u.id]} readOnly={locked} busy={busy}
+          set={(p) => setEdits((e) => ({ ...e, [u.id]: { ...e[u.id], ...p } }))} onAdd={add(i)}
+          onStage={(s, p, d) => stage(u, s, p, d)} onSave={() => saveUnit(i)} onCancel={() => run(async () => { await updateUnit(u, { status: 'Cancelled' }); dropEdit(u.id); return `Đã huỷ xe ${i + 1}.` })} onRestore={() => restore(u)} />)
       })}
-      {news.map((x, k) => (
+      {news.map((x, k) => wrap(units.length + k + 1,
         <UnitCard key={`n${x.key}`} n={units.length + k + 1} v={x.v} stage="waiting_pack" type={h.transport_type} ctx={ctx} anchorDays={null} cancelled={false} saved={false} dirty={!isNew} readOnly={locked} busy={busy}
-          set={(p) => setNews((l) => l.map((y) => (y.key === x.key ? { ...y, v: { ...y.v, ...p }, touched: true } : y)))} onAdd={!locked && units.length + k === count - 1 ? addCard : undefined}
-          onStage={() => {}} onSave={isNew ? undefined : () => saveNew(k)} onRemove={count > 1 ? () => setNews((l) => l.filter((y) => y.key !== x.key)) : undefined} />
+          set={(p) => setNews((l) => l.map((y) => (y.key === x.key ? { ...y, v: { ...y.v, ...p }, touched: true } : y)))} onAdd={add(units.length + k)}
+          onStage={() => {}} onSave={isNew ? undefined : () => saveNew(k)} onRemove={count > 1 ? () => { setNews((l) => l.filter((y) => y.key !== x.key)); if (phone && !isNew) closeUnit() } : undefined} />,
       ))}
+    </div>
+  )
+  const addBtn = !locked && <button type="button" className="b them-xe" disabled={busy} onClick={addCard}><Icon name="plus" size={16} /> Thêm xe</button>
+  const rows = (
+    <div className="bm-ds" data-testid="unit-rows">
+      {merged.map(({ u, v }, i) => <UnitRow key={u.id} n={i + 1} v={v} u={u} type={h.transport_type} brotex={brotex} cont={data!.conts.find((x) => x.unit_id === u.id)} trips={data!.trips} anchorDays={anchorOf(u)} dirty={!!edits[u.id]}
+        onOpen={() => { listY.current = window.scrollY; openUnit(i + 1) }} />)}
+      {news.map((x, k) => <UnitRow key={`n${x.key}`} n={units.length + k + 1} v={x.v} type={h.transport_type} brotex={brotex} trips={[]} anchorDays={null} dirty
+        onOpen={() => { listY.current = window.scrollY; openUnit(units.length + k + 1) }} />)}
+      {addBtn}
+    </div>
+  )
+  const saveBar = phone && !!head && !locked && !openXe && (
+    <div className="bm-bar save-bar">
+      <button type="button" className="b txt" disabled={busy} onClick={isNew ? onClose : () => { setHead(null); setError('') }}>{isNew ? 'Huỷ' : 'Bỏ thay đổi'}</button>
+      <button type="button" className="b pri grow" disabled={busy} onClick={saveBookingAll}>{busy ? 'Đang lưu…' : 'Lưu booking'}</button>
+    </div>
+  )
+  const loi = phone && error && <button type="button" className="loi noi" role="alert" title="Bấm để đóng" onClick={() => setError('')}>{error}</button>
+  if (phone && isNew) return (
+    <div className="op" ref={root} data-testid="new-booking">
+      <HeadCard phone h={h} set={(p) => setHead((x) => ({ ...(x ?? h), ...p }))} typeText="" mix={mix} units={[]} editing isNew readOnly={locked} busy={busy} brxWarn={brxCustomer && h.transport_type !== 'Domestic'} ctx={ctx}
+        onEdit={() => {}} onUndo={() => {}} onSave={saveBookingAll} onClose={onClose} onNote={() => {}} />
+      <div className="c-xe">{cards}{addBtn}</div>
+      {loi}{saveBar}
     </div>
   )
   return (
     <div className="op" ref={root} data-testid={isNew ? 'new-booking' : 'open-booking'}>
-      <HeadCard h={h} set={(p) => setHead((x) => ({ ...(x ?? h), ...p }))} code={b?.booking_code} status={b?.status} typeText={typeLabel(h)} mix={mix}
+      {phone && openXe > 0 && <div className="bm-xe-dau">
+        <button type="button" className="b txt" onClick={closeUnit}><Icon name="back" size={16} /> Về booking</button>
+        <span className="grow" /><span className="mut"><b>Xe {openXe} / {Math.max(count, openXe)}</b> · {b?.booking_code}</span></div>}
+      {phone && openXe > count && <Loading />}
+      <div hidden={openXe > 0}>
+      <HeadCard phone={phone} h={h} set={(p) => setHead((x) => ({ ...(x ?? h), ...p }))} code={b?.booking_code} status={b?.status} typeText={typeLabel(h)} mix={mix}
         units={units.length || isNew ? all : [{ status: 'New', pickup_at: b?.transport_at ?? null, delivery_at: null }]}
         editing={!!head} isNew={isNew} readOnly={locked} busy={busy} brxWarn={brxCustomer && h.transport_type !== 'Domestic'} ctx={ctx}
         onEdit={() => setHead(headOf(b!))} onUndo={() => { setHead(null); setError('') }} onSave={saveBookingAll} onClose={onClose}
         onNote={(v) => void run(async () => { await setBookingNote(b!, v); return 'Đã lưu ghi chú.' })} />
-      {error && <div className="loi" role="alert">{error}</div>}
+      {error && !phone && <div className="loi" role="alert">{error}</div>}
       <div className="fold" role="tablist">
-        {TABS.map(([k, t, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`c-${k}${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{t}{n > 0 && <span className="n">{n}</span>}</button>)}
+        {TABS.map(([k, t, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`c-${k}${tab === k ? ' on' : ''}`} onClick={() => setTab(k)}>{phone && k === 'xe' ? 'Xe' : phone && k === 'nhac' ? 'Việc' : t}{n > 0 && <span className="n">{n}</span>}</button>)}
       </div>
-      <div className={`body c-${tab}`}>
+      </div>
+      {phone && <div className="c-xe" hidden={!openXe}>{cards}</div>}
+      <div className={`body c-${tab}`} hidden={openXe > 0}>
         {/* thẻ xe luôn giữ trong trang để không mất chữ đang gõ khi xem thẻ khác */}
-        <div hidden={tab !== 'xe'}>{cards}</div>
-        {tab === 'phi' && (b ? <FeesTab ctx={ctx} b={b} units={units} trips={data!.trips} fees={fees} setFees={setFees} missing={missing} buy={buy} canSeeBuy={canSeeBuy} readOnly={locked}
+        <div hidden={tab !== 'xe'}>{phone ? rows : cards}</div>
+        {tab === 'phi' && (b ? <FeesTab phone={phone} ctx={ctx} b={b} units={units} trips={data!.trips} fees={fees} setFees={setFees} missing={missing} buy={buy} canSeeBuy={canSeeBuy} readOnly={locked}
           onUnit={(u) => setData((d) => d && { ...d, units: d.units.map((x) => (x.id === u.id ? u : x)) })} onBuy={() => loadUnitBuyPrices(b.id).then(setBuy)} /> : <Later what="chi phí" />)}
         {tab === 'nhac' && (b ? <RemindersTab bookingId={b.id} items={rem} units={units} readOnly={locked} reload={loadRem} /> : <Later what="nhắc việc" />)}
         {tab === 'khac' && <OtherTab h={h} creator={creator} rows={hist ? historyRows(hist, units) : []} cancelled={b?.status === 'Cancelled'} readOnly={locked} busy={busy} isNew={isNew}
@@ -251,6 +307,7 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
           onReopen={() => (units.length && units.every((u) => u.status === 'Cancelled') ? setError('Mọi xe đều đã huỷ: bấm "Mở lại xe" ở thẻ Xe / cont, booking sẽ mở lại theo.')
             : void run(async () => { await setBookingStatus(b!, 'New'); return 'Đã mở lại booking.' }))} />}
       </div>
+      {loi}{saveBar}
     </div>
   )
 }

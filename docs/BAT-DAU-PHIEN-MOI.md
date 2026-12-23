@@ -1,6 +1,15 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
-## BÀN GIAO 23/12/2026 00:45 – LAPTOP MỚI ĐÃ LÊN PRODUCTION (đọc mục này trước)
+## BÀN GIAO 23/12/2026 – ĐIỆN THOẠI THEO LAPTOP + LỊCH CHỌN NGÀY (đọc mục này trước)
+
+- Dang duyệt toàn bộ docs/mock/mobile-moi/README.md. Code ở nhánh claude/laughing-pascal-nv8fsg, một PR vào main, **không có migration**.
+- Điện thoại: chi tiết / New / Sửa booking = src/pages/MobileBooking.tsx, dùng chung OpenBooking (prop `phone`), UnitCard, tabs với laptop; bày biện ở src/components/board/phone.css. Mỗi xe một trang qua `?xe=2` (nhận cả id xe).
+- Thứ tự New Booking điện thoại (Dang chốt): Tên khách → Từ / Đến → Khu vực đóng hàng → Loại hình → Nhà vận tải → Ghi chú → Xe.
+- Ô ngày giờ: src/components/board/DT.tsx. Laptop bấm vào ô là lịch hiện, vẫn gõ tay; điện thoại mở bảng ngày + giờ. Ô hạn tự điền 17:00.
+- Đã xoá: BookingDetail, BookingForm, QuickBooking, BookingPortFees, BrotexContainer, UnitSheet, NoteLine, PriceHint; bỏ `?full=1`. BookingList, Dashboard giờ chỉ dùng cho điện thoại.
+- Test: `node e2e/mobile-board.mjs`. PR #18 đã gộp nội dung vào đây, đóng được.
+
+## BÀN GIAO 23/12/2026 00:45 – LAPTOP MỚI ĐÃ LÊN PRODUCTION 
 
 **Production DB ở 0021** (0021_check PASS đủ, Dang báo 23/12). PR #19 đã gộp, web đã cập nhật. Bản sao lưu trước 0021: C:\Users\LENOVO\la_prod_truoc_0021.dump.
 Bản xem trước của mỗi nhánh cũng dùng database Production thật: thử thì ghi "[TEST]".

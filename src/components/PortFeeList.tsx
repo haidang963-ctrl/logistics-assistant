@@ -38,13 +38,15 @@ export function useSaver(rows: PortFee[], setRows: Dispatch<SetStateAction<PortF
   }
 }
 
-export default function PortFeeList({ rows, setRows, mode, units = [], readOnly, onError, fresh }: {
+export default function PortFeeList({ rows, setRows, mode, units = [], readOnly, onError, openId }: {
   rows: PortFee[]; setRows: Dispatch<SetStateAction<PortFee[]>>; mode: 'booking' | 'summary'
-  units?: UnitOpt[]; readOnly: boolean; onError: (m: string) => void; fresh?: Set<string>
+  units?: UnitOpt[]; readOnly: boolean; onError: (m: string) => void; /** điện thoại: khoản vừa thêm, mở ra nhập luôn */ openId?: string | null
 }) {
   const save = useSaver(rows, setRows, onError)
   const [toDelete, setToDelete] = useState<PortFee | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
+  const [opened, setOpened] = useState(openId)
+  if (openId !== opened) { setOpened(openId); if (openId) setEditing(openId) }
   const t = portTotals(rows)
   const sum = mode === 'summary'
   const cols = (sum ? 12 : 10) + (readOnly ? 0 : 1)
@@ -81,7 +83,7 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
               </td>
             </tr>
             {rows.map((r) => (
-              <tr key={r.id} className={`${r.payer === 'customer' ? 'pf-cust' : ''} ${fresh?.has(r.id) ? 'pf-new' : ''}`}>
+              <tr key={r.id} className={`${r.payer === 'customer' ? 'pf-cust' : ''}`}>
                 <td className="pf-date">{readOnly ? <span className="pf-ro">{fmtDate(r.paid_on)}</span>
                   : <DateInput aria-label="Ngày chi" value={r.paid_on} onChange={(v) => { if (v) save(r.id, 'paid_on', v) }} />}</td>
                 {sum && <><td className="pf-ro">{r.bookings?.booking_code ?? ''}</td><td className="pf-ro">{r.bookings?.customer_name ?? ''}</td></>}

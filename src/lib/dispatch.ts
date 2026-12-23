@@ -3,7 +3,7 @@ import type { Booking, BookingUnit } from './bookings'
 import { addDays, vnDayStart } from './time'
 
 export type BookingLite = Pick<Booking, 'id' | 'booking_code' | 'customer_name' | 'pickup_location' | 'delivery_location' |
-  'supplier_name' | 'transport_at' | 'vehicle_type' | 'unit_count' | 'status'>
+  'supplier_name' | 'transport_at' | 'vehicle_type' | 'unit_count' | 'status' | 'transport_type'>
 
 export interface DispatchRow {
   key: string
@@ -16,7 +16,7 @@ export interface DispatchRow {
   unitTotal: number
 }
 
-const BOOKING_COLS = 'id, booking_code, customer_name, pickup_location, delivery_location, supplier_name, transport_at, vehicle_type, unit_count, status'
+const BOOKING_COLS = 'id, booking_code, customer_name, pickup_location, delivery_location, supplier_name, transport_at, transport_type, vehicle_type, unit_count, status'
 
 /**
  * Transport assignments between two Vietnam dates (inclusive), one row per unit:

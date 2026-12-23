@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useAuth, useOrg } from '../lib/auth'
 import { backupDue, downloadBackup, lastBackupAt } from '../lib/backup'
-import { useOnline } from '../lib/hooks'
+import { useOnline, useWide } from '../lib/hooks'
 import { errorText } from '../lib/supabase'
 import { vnToday } from '../lib/time'
 import { useToast } from './toast'
@@ -14,6 +14,7 @@ export default function BackupReminder() {
   const org = useOrg()
   const { session } = useAuth()
   const online = useOnline()
+  const wide = useWide()
   const toast = useToast()
   const [days, setDays] = useState<number | null>(null)
   const [busy, setBusy] = useState('')
@@ -41,7 +42,7 @@ export default function BackupReminder() {
 
   return (
     <div className="backup-remind" role="status" data-testid="backup-remind">
-      <span>{days === Infinity ? 'Chưa sao lưu dữ liệu lần nào.' : `Đã ${days} ngày chưa sao lưu dữ liệu.`}
+      <span>{days === Infinity ? wide ? 'Chưa sao lưu dữ liệu lần nào.' : 'Chưa sao lưu dữ liệu.' : `Đã ${days} ngày chưa sao lưu${wide ? ' dữ liệu' : ''}.`}
         {error && <span className="warn-text"> {error}</span>}</span>
       <span className="backup-remind-btns">
         <button type="button" className="btn btn-sm btn-primary" disabled={!!busy || !online} onClick={run}>{busy || 'Sao lưu ngay'}</button>

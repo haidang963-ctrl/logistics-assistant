@@ -1,12 +1,9 @@
-// U2 (trang tổng duyệt bản 3, Dang chốt 20/12): tóm tắt từng cont + "Xem chi tiết tiến độ" (ẩn sẵn) với hàng vòng
-// ngang cho từng cont, thanh ngày đóng / hôm nay / ngày giao. Bấm vòng mở thẻ cập nhật đầy đủ của xe / cont đó
-// (UnitSheet: giai đoạn, ngày, tài xế, giống trang chi tiết booking; Dang 21/12).
+// Tiến độ từng xe / cont của các booking trong danh sách (laptop: bảng, điện thoại: thẻ).
 import { useEffect, useState } from 'react'
-import UnitSheet from './UnitSheet'
 import { loadBrotexForBookings } from '../lib/brotex'
 import { unitTimeline, type Timeline, type TlCont, type TlTrip, type TlUnit } from '../lib/progress'
 import { supabase } from '../lib/supabase'
-import { fmtDate, vnToday } from '../lib/time'
+import { vnToday } from '../lib/time'
 
 export type ProgressMap = Map<string, Timeline[]> & { error?: string }
 /** Sent after a dispatch saved from a step sheet: lists reload their progress */
@@ -101,57 +98,6 @@ export function ContLines({ list }: { list: Timeline[] | undefined }) {
         </div>
       ))}
       {insp.length > 0 && <div className="pg-insp">Kiểm hoá luồng đỏ · {insp.map((t) => `cont ${list.indexOf(t) + 1}`).join(', ')}</div>}
-    </div>
-  )
-}
-
-/** Hàng vòng tròn ngang. onPick(i) khi bấm một vòng. */
-function Dots({ t, onPick, labels }: { t: Timeline; onPick?: (i: number) => void; labels?: boolean }) {
-  return (
-    <div className="pg-dots">
-      {t.steps.map((s, i) => {
-        const cls = i < t.step ? 'done' : i === t.step ? (t.tone === 'late' ? 'now late' : 'now') : ''
-        return (
-          <button key={s} type="button" className={`pg-dot ${cls}`} disabled={!onPick} onClick={() => onPick?.(i)}
-            aria-label={`${s}${i < t.step ? ': xong' : i === t.step ? ': đang ở bước này' : ''}`}>
-            <span className="pg-c" />{labels && <span className="pg-l">{s}</span>}
-          </button>
-        )
-      })}
-    </div>
-  )
-}
-
-const dm = (iso: string | null) => (iso ? fmtDate(iso).slice(0, 5) : '—')
-
-/** "Xem chi tiết tiến độ": tiến độ chung (cont chậm nhất) + từng cont có ngày */
-export function ProgressDetail({ bookingId, list }: { bookingId: string; list: Timeline[] }) {
-  const [pick, setPick] = useState<{ t: Timeline; i: number } | null>(null)
-  if (!list.length) return <p className="muted small">Booking chưa có xe / cont.</p>
-  const late = list.filter((t) => t.tone === 'late').length
-  const unitWord = list[0].brotex ? 'cont' : 'xe'
-  return (
-    <div className="pg-detail" data-testid="progress-detail">
-      <div className="pg-head"><b>Tiến độ từng {unitWord}</b>
-        <span className={late ? 'pg-late' : 'muted small'}>{late ? `${late} ${unitWord} trễ` : 'bấm vòng tròn để xem / cập nhật giai đoạn'}</span></div>
-      <div className="pg-labels" aria-hidden="true">{list[0].steps.map((s) => <span key={s}>{s}</span>)}</div>
-      {list.map((t, n) => (
-        <div key={t.unit.id} className="pg-unit" data-testid="pg-unit">
-          <div className="pg-head"><b>{n + 1} · {contName(t)}</b><span className={TONE[t.tone]}>{t.label}</span></div>
-          <Dots t={t} onPick={(i) => setPick({ t, i })} />
-          <div className="pg-bar" aria-label={`${t.importing ? 'Pickup' : 'Đóng'} ${dm(t.packAt)}, hôm nay ${dm(vnToday())}, giao ${dm(t.delAt)}`}>
-            <span className="pg-track"><span className={`pg-fill ${TONE[t.tone]}`} style={{ width: `${t.pos}%` }} />
-              {t.tone !== 'done' && <span className="pg-today" style={{ left: `${t.pos}%` }} />}</span>
-            <span className="pg-dates">
-              <span>{t.importing ? 'Pickup' : 'Đóng'} {dm(t.packAt)}{t.packDone ? ' ✓' : ''}</span>
-              {t.tone !== 'done' && t.pos > 20 && t.pos < 80 && <b style={{ left: `${t.pos}%` }}>Hôm nay {dm(vnToday())}</b>}
-              <span>Giao {dm(t.delAt)}{t.delDone ? ' ✓' : ''}</span>
-            </span>
-          </div>
-        </div>
-      ))}
-      {pick && <UnitSheet bookingId={bookingId} unitId={pick.t.unit.id} title={`${pick.t.brotex ? 'Cont' : 'Xe'} ${list.indexOf(pick.t) + 1}/${list.length} · ${contName(pick.t)}`}
-        onClose={() => setPick(null)} onChanged={() => window.dispatchEvent(new Event(RELOAD))} />}
     </div>
   )
 }

@@ -5,6 +5,7 @@ import { DateInput } from '../components/DateTimeInputs'
 import { useToast } from '../components/toast'
 import { ErrorBox, Loading, PageHeader, Segmented } from '../components/ui'
 import { useOrg } from '../lib/auth'
+import { useWide } from '../lib/hooks'
 import {
   PERIOD_LABEL, brotexBy, exportReportExcel, loadBrotexConts, loadReportReminders, loadReportUnits, moneyBy, onTimeByKind, periodKey,
   periodLabel, volumeBy, type BrotexCont, type Period, type RRem, type RUnit,
@@ -19,6 +20,7 @@ const fmtN = (n: number) => n.toLocaleString('vi-VN')
 
 export default function Reports() {
   const org = useOrg()
+  const wide = useWide()
   const toast = useToast()
   const today = vnToday()
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`)
@@ -125,7 +127,7 @@ export default function Reports() {
             <h3>{t.name}</h3>
             {t.rows.length === 0 ? <p className="muted">Không có dữ liệu trong khoảng này.</p> : (
               <div className="table-scroll">
-                <table className="table compact rep-grid" style={{ minWidth: 220 + (t.header.length - 1) * 120 }}>
+                <table className="table compact rep-grid" style={{ minWidth: wide ? 220 + (t.header.length - 1) * 120 : 130 + (t.header.length - 1) * 90 }}>
                   {/* Same column widths in every table of a tab: label column takes the rest, number columns fixed */}
                   <colgroup>{t.header.map((h, i) => <col key={h} className={i === 0 ? 'rep-col-label' : numCol(t, i) ? 'rep-col-num' : 'rep-col-text'} />)}</colgroup>
                   <thead><tr>{t.header.map((h, i) => <th key={h} className={i && numCol(t, i) ? 'num' : ''}>{h}</th>)}</tr></thead>

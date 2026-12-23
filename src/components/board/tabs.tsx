@@ -13,7 +13,7 @@ import { errorText } from '../../lib/supabase'
 import { fmtDate, fmtDateTime } from '../../lib/time'
 import { DateInput } from '../DateTimeInputs'
 import Icon from '../Icon'
-import { Cell, Collected, Deposit, KindSelect, PayerSelect, useSaver } from '../PortFeeList'
+import PortFeeList, { Cell, Collected, Deposit, KindSelect, PayerSelect, useSaver } from '../PortFeeList'
 import ReminderDetail, { ReminderBadges, useCanAct, useComplete } from '../ReminderDetail'
 import ReminderForm from '../ReminderForm'
 import { ConfirmDialog } from '../ui'
@@ -22,14 +22,16 @@ import { L, T } from './inputs'
 const money = (n: number) => fmtMoney(n) || '0'
 
 // ---------- Chi phí ----------
-export function FeesTab({ ctx, b, units, trips, fees, setFees, missing, buy, canSeeBuy, readOnly, onUnit, onBuy }: {
+export function FeesTab({ ctx, b, units, trips, fees, setFees, missing, buy, canSeeBuy, readOnly, onUnit, onBuy, phone }: {
   ctx: SaveCtx; b: Booking; units: BookingUnit[]; trips: UnitTrip[]; fees: PortFee[]; setFees: Dispatch<SetStateAction<PortFee[]>>; missing: boolean
-  buy: UnitBuyPrice[]; canSeeBuy: boolean; readOnly: boolean; onUnit: (u: BookingUnit) => void; onBuy: () => Promise<void>
+  buy: UnitBuyPrice[]; canSeeBuy: boolean; readOnly: boolean; onUnit: (u: BookingUnit) => void; onBuy: () => Promise<void>; phone?: boolean
 }) {
   const [err, setErr] = useState('')
   const [hint, setHint] = useState('')
   const [busy, setBusy] = useState(false)
   const [del, setDel] = useState<PortFee | null>(null)
+  // điện thoại: khoản vừa thêm mở ra để nhập luôn
+  const [fresh, setFresh] = useState<string | null>(null)
   const save = useSaver(fees, setFees, setErr)
   const t = portTotals(fees)
   const live = units.filter((u) => u.status !== 'Cancelled')
@@ -61,7 +63,7 @@ export function FeesTab({ ctx, b, units, trips, fees, setFees, missing, buy, can
   })
   async function add() {
     setBusy(true)
-    await run(async () => { const r = await addPortFee(ctx.orgId, b.id, live.length === 1 ? live[0].id : null); setFees((l) => [...l, r]) })
+    await run(async () => { const r = await addPortFee(ctx.orgId, b.id, live.length === 1 ? live[0].id : null); setFees((l) => [...l, r]); setFresh(r.id) })
     setBusy(false)
   }
   const seq = (id: string | null) => { const i = units.findIndex((u) => u.id === id); return i < 0 ? 'Cả lô' : `Xe ${i + 1}` }
@@ -76,7 +78,8 @@ export function FeesTab({ ctx, b, units, trips, fees, setFees, missing, buy, can
       {err && <p className="loi" role="alert">{err}</p>}
       <h5>Phí & cược</h5>
       {missing ? <p className="canh">{MISSING_PORT_MSG}</p> : <>
-        <table className="phi">
+        {phone ? <PortFeeList rows={fees} setRows={(f) => setFees(f)} mode="booking" units={units.map((u, i) => ({ id: u.id, label: `Xe ${i + 1}${u.container_no ? ` · ${u.container_no}` : ''}` }))} readOnly={readOnly} onError={setErr} openId={fresh} />
+        : <table className="phi">
           <thead><tr><th style={{ width: 138 }}>Ngày chi</th><th style={{ width: 172 }}>Loại phí</th><th style={{ width: 92 }}>Xe</th><th className="num" style={{ width: 124 }}>Số tiền</th><th style={{ width: 126 }}>Ai trả</th>
             <th style={{ width: 116 }}>Số hoá đơn</th><th style={{ width: 150 }}>Theo dõi</th><th>Ghi chú</th>{!readOnly && <th style={{ width: 30 }} aria-label="Xoá" />}</tr></thead>
           <tbody>
@@ -98,7 +101,7 @@ export function FeesTab({ ctx, b, units, trips, fees, setFees, missing, buy, can
             ))}
             {!fees.length && <tr><td colSpan={9} className="mut trong">Chưa có khoản phí nào.</td></tr>}
           </tbody>
-        </table>
+        </table>}
         {!readOnly && <button type="button" className="b sm" style={{ marginTop: 10 }} disabled={busy} onClick={add}><Icon name="plus" size={15} /> Thêm khoản phí</button>}
       </>}
       <h5>Cước xe (nội bộ, chưa VAT)</h5>
