@@ -69,7 +69,7 @@ function Shell({ children }: { children: ReactNode }) {
   const { session } = useAuth()
   const org = useOrg()
   const online = useOnline()
-  const { overdue } = useNotifications()
+  const { overdue, unread } = useNotifications()
   // Menu tự thu gọn: chỉ biểu tượng; rê chuột (hoặc phím Tab) vào thì mở đè lên trang; rời chuột hoặc chọn xong thì thu
   const [open, setOpen] = useState(false)
   const [pwOpen, setPwOpen] = useState(false)
@@ -108,7 +108,8 @@ function Shell({ children }: { children: ReactNode }) {
           <BrandMark />
           <span className="brand-text"><b>LOGISTICS ASSISTANT {envBadge}</b><span>Quản lý vận tải và điều phối</span></span>
         </Link>
-        <BellButton className="on-dark" />
+        {/* Laptop: chuông nằm trong Calendar (Dang 23/12), số chưa đọc hiện trên biểu tượng Calendar */}
+        {!wide && <BellButton className="on-dark" />}
       </header>
 
       <aside className={`sidebar ${open ? 'open' : ''}`} onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}
@@ -119,7 +120,8 @@ function Shell({ children }: { children: ReactNode }) {
             <Link key={n.to} to={n.to} onClick={() => setOpen(false)} aria-current={isOn(n.to, loc.pathname) ? 'page' : undefined}
               className={[GROUP_START.has(n.to) && 'nav-group', isOn(n.to, loc.pathname) && 'active'].filter(Boolean).join(' ')}>
               <Icon name={n.icon} size={22} /><span className="t">{n.label}</span>
-              {n.to === '/calendar' && overdue > 0 && <span className="nav-count" title={`${overdue} việc quá hạn`}>{overdue}</span>}
+              {n.to === '/calendar' && (overdue > 0 || unread > 0) && <span className="nav-count" data-testid="cal-badge"
+                title={[overdue && `${overdue} việc quá hạn`, unread && `${unread} thông báo chưa đọc`].filter(Boolean).join(', ')}>{Math.max(overdue, unread)}</span>}
               {n.to === '/phi-cang' && owed > 0 && <span className="nav-count phi" title={`${owed} khoản phí chưa thu lại khách`}>{owed}</span>}
             </Link>
           ))}

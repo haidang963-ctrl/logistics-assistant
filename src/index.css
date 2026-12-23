@@ -1548,6 +1548,8 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 /* ---------- Calendar: thanh công cụ một dòng, lưới + cột "Việc cần làm" ---------- */
 .cal-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; min-height: 38px; }
 .cal-bar h1 { margin: 0 10px 0 0; font-size: 20px; font-weight: 700; } .cal-bar .sp { flex: 1; }
+.cal-bar .cal-bell { display: inline-flex; width: auto; height: var(--control-h); padding: 0 14px; gap: 7px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); }
+.cal-bar .cal-bell .bell-count { position: static; background: #dc2626; box-shadow: none; }
 .cal-move { align-items: center; gap: 8px; }
 .cal-move .cal-title { white-space: nowrap; min-width: 112px; text-align: center; }
 .cal-2 { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }

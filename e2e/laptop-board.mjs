@@ -182,7 +182,7 @@ try {
   must(sb.width === 56 && tbx.height === 56, `thanh dọc ${sb.width} = thanh ngang ${tbx.height}`)
   must(Math.abs(lg.x + lg.width / 2 - ic.x - ic.width / 2) <= 1, 'biểu tượng thẳng hàng logo')
   must((await side.locator('nav a .t').allTextContents()).join('|') === 'All shipment|Calendar|Medical quarantine|Port fees & deposits|Quotations|Reports|Data & backup|Admin', 'tên và thứ tự menu')
-  await bar.locator('.bell').click(); await page.getByRole('dialog').getByRole('heading', { name: 'Thông báo' }).waitFor(); await page.getByRole('dialog').getByRole('button', { name: 'Đóng' }).first().click()
+  must(!(await bar.locator('.bell').count()), 'laptop: chuông không còn ở thanh trên')
   // Menu tự thu gọn: rê vào mở đè (trang đứng yên), chọn xong / rời ra thì thu
   const boxX = async () => (await page.locator('.bb .box').boundingBox()).x, x0 = await boxX()
   await side.hover(); await page.waitForTimeout(300)
@@ -196,6 +196,7 @@ try {
   await page.getByRole('button', { name: /Xem bảng số/ }).click(); await page.getByTestId('rep-detail').getByRole('tab', { name: 'Sản lượng' }).waitFor()
   await side.getByRole('link', { name: 'Calendar' }).click()
   const todo = page.getByTestId('todo'); await todo.locator('li').first().waitFor(); await noOverflow('Calendar'); await shot('calendar')
+  await page.locator('.cal-bell').click(); await page.getByRole('dialog').getByRole('heading', { name: 'Thông báo' }).waitFor(); await page.getByRole('dialog').getByRole('button', { name: 'Đóng' }).first().click()
   const nTodo = await todo.locator('li').count(), name = await todo.locator('li .todo-t b').first().textContent()
   await todo.locator('.todo-ck').first().click(); await page.getByText('Đã hoàn thành nhắc việc.').waitFor(); await page.waitForTimeout(400)
   must(await todo.locator('li').count() === nTodo - 1, `tick xong "${name}" thì hết trong danh sách`)

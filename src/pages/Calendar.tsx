@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import ReminderDetail, { useCanAct, useComplete } from '../components/ReminderDetail'
+import { BellButton } from '../components/NotificationBell'
 import ReminderForm from '../components/ReminderForm'
 import { useToast } from '../components/toast'
 import { Dialog, ErrorBox, Loading, Segmented } from '../components/ui'
@@ -145,6 +146,7 @@ export default function Calendar() {
         <h1>Calendar</h1>
         {wide && <>{views}{moves}</>}
         <span className="sp" />
+        {wide && <BellButton className="btn cal-bell" text="Thông báo" />}
         {filterBtn}
         {org.canEdit && <button className="btn btn-primary only-desktop" onClick={() => setCreating(true)}><Icon name="plus" /> Thêm nhắc việc</button>}
       </div>
