@@ -26,8 +26,8 @@
   --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 24px;
   --radius: 8px; --radius-sm: 6px;
   --control-h: 38px;
-  --sidebar-w: 78px;
-  --top-h: 78px;
+  --sidebar-w: 56px;
+  --top-h: 56px;
   --bottom-nav-h: 60px;
   --shadow: 0 1px 2px rgba(16, 24, 40, .05);
   --shadow-lg: 0 12px 32px rgba(16, 24, 40, .18);
@@ -1496,23 +1496,23 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 }
 
 /* =========================================================================
-   Thanh trên + menu trái (Dang duyệt 23/12, mẫu docs/mock/shipment): cùng màu, thanh dọc rộng = thanh ngang = 78px,
+   Thanh trên + menu trái (Dang duyệt 23/12, mẫu docs/mock/shipment): cùng màu, thanh dọc rộng = thanh ngang = 56px (78px Dang thấy dày),
    menu chỉ biểu tượng, rê chuột vào thì mở 250px đè lên trang.
    ========================================================================= */
-.topbar { position: fixed; inset: 0 0 auto 0; height: var(--top-h); z-index: 32; display: flex; align-items: center; gap: 12px; background: var(--bar); color: #fff; padding: 0 22px 0 15px; }
-.topbar .brand { display: flex; align-items: center; gap: 16px; min-width: 0; color: inherit; text-decoration: none; border-radius: 11px; }
+.topbar { position: fixed; inset: 0 0 auto 0; height: var(--top-h); z-index: 32; display: flex; align-items: center; gap: 12px; background: var(--bar); color: #fff; padding: 0 16px 0 9px; }
+.topbar .brand { display: flex; align-items: center; gap: 13px; min-width: 0; color: inherit; text-decoration: none; border-radius: 9px; }
 .topbar .brand:focus-visible, .sidebar :focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.topbar .brand-mark { width: 48px; height: 48px; border-radius: 11px; }
-.topbar .brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
-.topbar .brand-text b { font-size: 19px; letter-spacing: .3px; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
-.topbar .brand-text > span { font-size: 13.5px; color: #b6c4d6; white-space: nowrap; }
+.topbar .brand-mark { width: 38px; height: 38px; border-radius: 9px; }
+.topbar .brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.topbar .brand-text b { font-size: 16px; letter-spacing: .3px; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+.topbar .brand-text > span { font-size: 12px; color: #b6c4d6; white-space: nowrap; }
 .topbar .bell { margin-left: auto; }
 .topbar .bell-count { background: #dc2626; box-shadow: 0 0 0 2px var(--bar); }
-.sidebar { position: fixed; top: var(--top-h); bottom: 0; left: 0; width: var(--sidebar-w); z-index: 31; background: var(--bar); color: #d5deea; padding: 10px 12px 12px; display: flex; flex-direction: column;
+.sidebar { position: fixed; top: var(--top-h); bottom: 0; left: 0; width: var(--sidebar-w); z-index: 31; background: var(--bar); color: #d5deea; padding: 8px 6px 8px; display: flex; flex-direction: column;
   overflow: hidden auto; scrollbar-width: none; transition: width .16s ease; }
-.sidebar.open { width: 250px; box-shadow: 10px 0 24px rgba(16, 24, 40, .28); }
+.sidebar.open { width: 232px; box-shadow: 10px 0 24px rgba(16, 24, 40, .28); }
 .sidebar nav { display: flex; flex-direction: column; gap: 4px; }
-.sidebar nav a, .sidebar-user > * { position: relative; display: flex; align-items: center; gap: 16px; width: 100%; height: 46px; flex: none; padding: 0 15px; border: 0; border-radius: 8px; background: none; color: inherit;
+.sidebar nav a, .sidebar-user > * { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; height: 42px; flex: none; padding: 0 11px; border: 0; border-radius: 8px; background: none; color: inherit;
   font: inherit; font-size: 14.5px; font-weight: 500; text-decoration: none; text-align: left; white-space: nowrap; }
 .sidebar svg { flex: none; }
 .sidebar .t { opacity: 0; transition: opacity .12s; } .sidebar.open .t { opacity: 1; }
@@ -1520,8 +1520,8 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .sidebar nav a.active { background: #2a4672; color: #fff; }
 .sidebar nav a.nav-group { margin-top: 17px; }
 .sidebar nav a.nav-group::before { content: ''; position: absolute; left: 6px; right: 6px; top: -11px; border-top: 1px solid rgba(255, 255, 255, .16); }
-.sidebar .nav-count { position: absolute; top: 3px; left: 34px; margin: 0; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: 9px; }
-.sidebar.open .nav-count { left: auto; right: 6px; top: 14px; }
+.sidebar .nav-count { position: absolute; top: 2px; left: 25px; margin: 0; min-width: 17px; height: 17px; line-height: 17px; padding: 0 4px; border-radius: 9px; }
+.sidebar.open .nav-count { left: auto; right: 6px; top: 12px; }
 .sidebar-user { margin-top: auto; padding-top: 10px; display: flex; flex-direction: column; gap: 2px; }
 .sidebar-user::before { content: ''; margin: 0 6px 8px; border-top: 1px solid rgba(255, 255, 255, .16); }
 .sidebar-user button { cursor: pointer; }
@@ -1532,10 +1532,10 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   html { scroll-padding-top: calc(var(--top-h) + 12px); }
   .content { padding-top: calc(var(--top-h) + 10px); }
 }
-@media (min-width: 761px) and (max-height: 700px) { .sidebar nav a, .sidebar-user > * { height: 40px; } .sidebar nav { gap: 2px; } }
+@media (min-width: 761px) and (max-height: 700px) { .sidebar nav a, .sidebar-user > * { height: 38px; } .sidebar nav { gap: 2px; } }
 /* App cài trên laptop (Chrome / Edge): kéo cửa sổ bằng thanh trên; chuông né các nút – □ ✕ của Windows */
 @media (display-mode: window-controls-overlay) {
-  .topbar { -webkit-app-region: drag; app-region: drag; padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 22px); padding-left: calc(env(titlebar-area-x, 0px) + 15px); }
+  .topbar { -webkit-app-region: drag; app-region: drag; padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 16px); padding-left: calc(env(titlebar-area-x, 0px) + 9px); }
   .topbar a, .topbar button { -webkit-app-region: no-drag; app-region: no-drag; }
 }
 @media (max-width: 760px) {

@@ -3,7 +3,7 @@
 ## Bàn giao 23/12 (đợt 2): Booking → Shipment, menu mới, Calendar, Reports, mã HD2612-001
 
 - Mẫu đã duyệt: `docs/mock/shipment/`. Tên bảng, đường dẫn, tên biến trong code vẫn là `booking`; chỉ chữ hiển thị đổi thành Shipment. Menu và tên trang tiếng Anh, ô nhập / tiến độ / nhắc việc tiếng Việt. File sao lưu Excel giữ tên trang và cột cũ ("Booking", "Mã booking") để đọc được file cũ.
-- Laptop: thanh trên và menu trái cùng `#152c4a` (`--bar`), cùng 78px (`--top-h`, `--sidebar-w`). Menu chỉ biểu tượng, rê chuột / phím Tab thì mở 250px đè lên trang (state `open` trong `Layout.tsx`). Bỏ Điều xe và Nhắc việc khỏi menu: `/dispatch` và `/reminders` vẫn mở được.
+- Laptop: thanh trên và menu trái cùng `#152c4a` (`--bar`), cùng 56px, mẫu vẽ 78px nhưng Dang thấy dày (`--top-h`, `--sidebar-w`). Menu chỉ biểu tượng, rê chuột / phím Tab thì mở 232px đè lên trang (state `open` trong `Layout.tsx`). Bỏ Điều xe và Nhắc việc khỏi menu: `/dispatch` và `/reminders` vẫn mở được.
 - App cài trên máy: `display_override: window-controls-overlay` trong `vite.config.ts`, phần né nút Windows ở `@media (display-mode: window-controls-overlay)`.
 - `Calendar.tsx`: thẻ "Việc cần làm" (tick xong ngay, Hoàn tác); danh sách đầy đủ kể cả việc đã xong ở `/reminders`. Thông báo mở `/calendar?r=…`; link cũ `/reminders?r=…` vẫn chạy.
 - `Reports.tsx` + `components/Charts.tsx` (SVG, không thêm thư viện). Khoảng tới 62 ngày vẽ theo tuần, dài hơn theo tháng. Xuất Excel gồm mọi bảng. Doanh thu / lãi chỉ hiện với người được xem giá mua.

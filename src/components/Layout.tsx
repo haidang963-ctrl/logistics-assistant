@@ -118,16 +118,16 @@ function Shell({ children }: { children: ReactNode }) {
           {SIDEBAR.filter((n) => n.to !== '/admin' || org.isAdmin).map((n) => (
             <Link key={n.to} to={n.to} onClick={() => setOpen(false)} aria-current={isOn(n.to, loc.pathname) ? 'page' : undefined}
               className={[GROUP_START.has(n.to) && 'nav-group', isOn(n.to, loc.pathname) && 'active'].filter(Boolean).join(' ')}>
-              <Icon name={n.icon} size={24} /><span className="t">{n.label}</span>
+              <Icon name={n.icon} size={22} /><span className="t">{n.label}</span>
               {n.to === '/calendar' && overdue > 0 && <span className="nav-count" title={`${overdue} việc quá hạn`}>{overdue}</span>}
               {n.to === '/phi-cang' && owed > 0 && <span className="nav-count phi" title={`${owed} khoản phí chưa thu lại khách`}>{owed}</span>}
             </Link>
           ))}
         </nav>
         <div className="sidebar-user">
-          <div className="who"><Icon name="user" size={24} /><span className="t"><b>{ROLE_LABEL[org.role]}</b><small title={session?.user.email ?? ''}>{session?.user.email}</small></span></div>
-          <button type="button" onClick={() => { setOpen(false); setPwOpen(true) }}><Icon name="edit" size={24} /><span className="t">Change password</span></button>
-          <button type="button" onClick={() => supabase.auth.signOut()}><Icon name="logout" size={24} /><span className="t">Sign out</span></button>
+          <div className="who"><Icon name="user" size={22} /><span className="t"><b>{ROLE_LABEL[org.role]}</b><small title={session?.user.email ?? ''}>{session?.user.email}</small></span></div>
+          <button type="button" onClick={() => { setOpen(false); setPwOpen(true) }}><Icon name="edit" size={22} /><span className="t">Change password</span></button>
+          <button type="button" onClick={() => supabase.auth.signOut()}><Icon name="logout" size={22} /><span className="t">Sign out</span></button>
         </div>
       </aside>
 
