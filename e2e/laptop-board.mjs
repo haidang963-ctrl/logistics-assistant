@@ -182,6 +182,12 @@ try {
   must(sb.width === 56 && tbx.height === 56, `thanh dọc ${sb.width} = thanh ngang ${tbx.height}`)
   must(Math.abs(lg.x + lg.width / 2 - ic.x - ic.width / 2) <= 1, 'biểu tượng thẳng hàng logo')
   must((await side.locator('nav a .t').allTextContents()).join('|') === 'All shipment|Calendar|Medical quarantine|Port fees & deposits|Quotations|Reports|Data & backup|Admin', 'tên và thứ tự menu')
+  const cus = page.locator('.cus').first()
+  if (await cus.count()) {
+    const st = () => cus.evaluate((e) => { const c = getComputedStyle(e); return [c.color, c.textDecorationLine] })
+    await page.mouse.move(0, 0); const [c0] = await st(); await cus.hover(); await page.waitForTimeout(250); const [c1, line] = await st()
+    must(line === 'none' && c0 !== c1, `rê chuột vào tên khách: ${c0} ${c1} ${line}`); await page.mouse.move(700, 5)
+  }
   must(!(await bar.locator('.bell').count()), 'laptop: chuông không còn ở thanh trên')
   // Menu tự thu gọn: rê vào mở đè (trang đứng yên), chọn xong / rời ra thì thu
   const boxX = async () => (await page.locator('.bb .box').boundingBox()).x, x0 = await boxX()

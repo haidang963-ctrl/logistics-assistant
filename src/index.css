@@ -8,6 +8,7 @@
   --navy-300: #8fa6bb;
   --blue: #2563eb;
   --blue-700: #1d4ed8;
+  --blue-hover: #3b82f6;
   --blue-50: #eff6ff;
   --bg: #f5f7fa;
   --surface: #ffffff;
@@ -41,7 +42,8 @@ body { overflow-x: hidden; }
 h1 { font-size: var(--fs-xl); font-weight: 600; margin: 0; letter-spacing: -.01em; }
 h2 { font-size: var(--fs-lg); font-weight: 600; margin: 0; }
 a { color: var(--blue); text-decoration: none; }
-a:hover { text-decoration: underline; }
+/* Rê chuột: chữ sáng lên, không gạch dưới (Dang 23/12) */
+:where(a):hover { color: var(--blue-hover); }
 code { background: #f1f3f5; padding: 1px 4px; border-radius: 4px; }
 .muted { color: var(--text-2); }
 .small { font-size: var(--fs-sm); }
@@ -1032,7 +1034,7 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 /* Bảng Booking laptop (Dang 21/12): tên khách - khu vực đậm, to, màu xanh; mã booking màu chữ thường */
 .bk-code { color: var(--text); }
 .bk-cust .bk-cust-name { font-weight: 700; font-size: 15.5px; color: var(--blue); text-decoration: none; }
-.bk-cust .bk-cust-name:hover { text-decoration: underline; }
+.bk-cust .bk-cust-name:hover { color: var(--blue-hover); }
 /* Dang 21/12: cùng kiểu ở thẻ điện thoại và đầu trang chi tiết */
 .pg-card .li-title.bk-cust-name { color: var(--blue); font-weight: 700; font-size: 17px; }
 .pg-card .li-line.bk-code { font-weight: 600; color: var(--text); }
@@ -1569,7 +1571,7 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .todo-ck::after { content: ''; position: absolute; inset: -12px; } .todo-ck:hover, .todo-ck:focus-visible { border-color: var(--success); color: var(--success); }
 .todo-ck.off { border-color: transparent; background: none; }
 .todo-t { flex: 1; min-width: 0; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--text); cursor: pointer; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
-.todo-t b { font-weight: 600; } .todo-t:hover b { text-decoration: underline; } .todo-t span { font-size: 13px; color: var(--text-2); } .todo-t i { font-style: normal; }
+.todo-t b { font-weight: 600; } .todo-t:hover b { color: var(--blue-hover); } .todo-t span { font-size: 13px; color: var(--text-2); } .todo-t i { font-style: normal; }
 .todo li.over .todo-t i { color: var(--error); font-weight: 600; }
 .todo-all { display: inline-block; margin: 12px 0; font-size: 13px; }
 .todo-leg { display: flex; gap: 8px; } .todo-leg span { padding: 1px 7px; border-radius: 5px; font-size: 12.5px; background: #fef0dc; color: #9a3412; }
