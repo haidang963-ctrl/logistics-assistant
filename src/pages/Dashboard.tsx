@@ -157,9 +157,9 @@ export default function Dashboard() {
               : <WideTile icon="plus" tone="blue" title="Mới hôm nay" sub="Shipment tạo hôm nay" count={data.createdToday} to="/bookings" />}
             <WideTile icon="list" tone="indigo" title="Current" sub="Chưa hoàn thành" count={data.openCount} to="/bookings?status=open" />
             <WideTile icon="calendar" tone="cyan" title="Calendar" sub="Nhắc việc, giờ xe" to="/calendar" />
-            <WideTile icon="tag" tone="amber" title="Quotations" sub="Chờ khách trả lời" count={data.quotesSent} to="/quotations?phan=khach" />
-            <WideTile icon="shield" tone="teal" title="Quarantine" sub="Đang làm" count={data.kdOpen} to="/kiem-dich" />
+            <WideTile icon="note" tone="teal" title="Quarantine" sub="Đang làm" count={data.kdOpen} to="/kiem-dich" />
             <WideTile icon="cash" tone="pink" title="Port fees" sub={data.portDebt ? `Nợ mọi tháng ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược'} count={data.portDebt?.owedCount} to="/phi-cang" />
+            <WideTile icon="tag" tone="amber" title="Quotations" sub="Chờ khách trả lời" count={data.quotesSent} to="/quotations?phan=khach" />
             <WideTile icon="chart" tone="green" title="Reports" sub="Biểu đồ, số" to="/reports" />
             <WideTile icon="db" tone="slate" title="Data" sub="Sao lưu" to="/data" />
             {org.isAdmin && <WideTile icon="shield" tone="navy" title="Admin" sub="Thành viên, nhật ký" to="/admin" />}

@@ -21,7 +21,7 @@ interface NavItem { to: string; label: string; short: string; icon: IconName }
 const SIDEBAR: NavItem[] = [
   { to: '/', label: 'All shipment', short: 'Home', icon: 'home' },
   { to: '/calendar', label: 'Calendar', short: 'Calendar', icon: 'calendar' },
-  { to: '/kiem-dich', label: 'Medical quarantine', short: 'Medical quarantine', icon: 'note' },
+  { to: '/kiem-dich', label: 'Medical quarantine', short: 'Quarantine', icon: 'note' },
   { to: '/phi-cang', label: 'Port fees & deposits', short: 'Port fees', icon: 'cash' },
   { to: '/quotations', label: 'Quotations', short: 'Quotations', icon: 'tag' },
   { to: '/reports', label: 'Reports', short: 'Reports', icon: 'chart' },
@@ -31,10 +31,10 @@ const SIDEBAR: NavItem[] = [
 /** Sidebar group breaks: a thin line before these items */
 const GROUP_START = new Set(['/kiem-dich', '/reports'])
 const item = (to: string) => SIDEBAR.find((n) => n.to === to)!
-/** Phone bottom nav: Home · Shipments · Calendar · Quotations + More */
-const BOTTOM: NavItem[] = [item('/'), { to: '/bookings', label: 'Shipments', short: 'Shipments', icon: 'list' }, item('/calendar'), item('/quotations')]
+/** Thanh dưới điện thoại: cùng thứ tự với menu laptop (Dang 23/12), phần còn lại nằm trong More */
+const BOTTOM: NavItem[] = [item('/'), { to: '/bookings', label: 'Shipments', short: 'Shipments', icon: 'list' }, item('/calendar'), item('/kiem-dich'), item('/phi-cang')]
 /** Trang More trên điện thoại */
-const MORE: NavItem[] = ['/kiem-dich', '/phi-cang', '/reports', '/data', '/admin'].map(item)
+const MORE: NavItem[] = ['/quotations', '/reports', '/data', '/admin'].map(item)
 /** Danh sách nhắc việc đầy đủ (/reminders) là một phần của Calendar */
 const isOn = (to: string, path: string) => to === '/' ? path === '/' || path.startsWith('/bookings')
   : path === to || (to === '/calendar' && path === '/reminders')
@@ -143,11 +143,12 @@ function Shell({ children }: { children: ReactNode }) {
       <nav className="bottom-nav" aria-label="Điều hướng chính">
         {BOTTOM.map((n) => (
           <NavLink key={n.to} to={n.to} end={n.to === '/'} className={({ isActive }) => (isActive || (n.to === '/calendar' && loc.pathname === '/reminders') ? 'active' : '')}>
-            <span className="more-icon"><Icon name={n.icon} size={22} />{n.to === '/calendar' && overdue > 0 && <span className="dot" title={`${overdue} việc quá hạn`} />}</span><span>{n.short}</span>
+            <span className="more-icon"><Icon name={n.icon} size={22} />{n.to === '/calendar' && overdue > 0 && <span className="dot" title={`${overdue} việc quá hạn`} />}
+              {n.to === '/phi-cang' && owed > 0 && <span className="dot phi" title={`${owed} khoản phí chưa thu lại khách`} />}</span><span>{n.short}</span>
           </NavLink>
         ))}
         <Link to="/more" className={moreActive ? 'active' : ''}>
-          <span className="more-icon"><Icon name="more" size={22} />{owed > 0 && <span className="dot phi" />}</span><span>More</span>
+          <span className="more-icon"><Icon name="more" size={22} /></span><span>More</span>
         </Link>
       </nav>
       {pwOpen && <PasswordDialog onClose={() => setPwOpen(false)} />}
@@ -158,7 +159,6 @@ function Shell({ children }: { children: ReactNode }) {
 /** Trang More (điện thoại) */
 export function More() {
   const { isAdmin } = useOrg()
-  const owed = usePortOwed()
   const [pwOpen, setPwOpen] = useState(false)
   return (
     <section>
@@ -168,7 +168,6 @@ export function More() {
           {MORE.filter((m) => m.to !== '/admin' || isAdmin).map((m) => (
             <li key={m.to}>
               <Link to={m.to}><Icon name={m.icon} size={20} /><span>{m.label}</span>
-                {m.to === '/phi-cang' && owed > 0 && <span className="more-badge" title="Khoản phí chưa thu lại khách">{owed}</span>}
                 <Icon name="chevron" size={16} /></Link>
             </li>
           ))}
