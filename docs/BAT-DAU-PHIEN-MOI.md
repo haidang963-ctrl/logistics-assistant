@@ -10,7 +10,7 @@
 - `Calendar.tsx`: thẻ "Việc cần làm" (tick xong ngay, Hoàn tác); danh sách đầy đủ kể cả việc đã xong ở `/reminders`. Thông báo mở `/calendar?r=…`; link cũ `/reminders?r=…` vẫn chạy.
 - `Reports.tsx` + `components/Charts.tsx` (SVG, không thêm thư viện). Khoảng tới 62 ngày vẽ theo tuần, dài hơn theo tháng. Xuất Excel gồm mọi bảng. Doanh thu / lãi chỉ hiện với người được xem giá mua.
 - **Migration 0023** (`20261223000023_old_codes_to_hd.sql`, Dang 23/12 "đổi toàn bộ mã BK thành HD hết"): BK-2612-0008 → HD2612-008 ở mã shipment, nhắc việc, thông báo. Chạy sau 0022; kiểm cả hai bằng `acceptance/0023_check.sql`. Tìm bằng mã BK cũ vẫn ra. Khôi phục từ file sao lưu cũ sẽ đưa mã BK trở lại: chạy lại 0023.
-- **Migration 0022** (`20261223000022_shipment_code.sql`): mã mới HD2612-001, đếm tiếp số trong tháng; mã BK cũ giữ nguyên. Chỉ thay hàm `assign_booking_code`. Kiểm sau khi chạy: `supabase/acceptance/0022_check.sql`. Chưa chạy thì app vẫn dùng mã BK. **Dang chưa chạy trên Production.**
+- **Migration 0022** (`20261223000022_shipment_code.sql`): mã mới HD2612-001, đếm tiếp số trong tháng; mã BK cũ giữ nguyên. Chỉ thay hàm `assign_booking_code`. Kiểm sau khi chạy: `supabase/acceptance/0022_check.sql`. **Production DB đã ở 0023** (23/12: Dang sao lưu la_prod_truoc_0022.dump, chạy 0022 + 0023, 0023_check PASS hết).
 
 ## BÀN GIAO 23/12/2026 – ĐIỆN THOẠI THEO LAPTOP + LỊCH CHỌN NGÀY (đọc mục này trước)
 
