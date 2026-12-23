@@ -22,7 +22,7 @@ File phải lớn hơn 0 KB. Thêm một file Excel: trong app DEV → Dữ li�
 
 **B2. Ghi lại Ref mới.** Thanh địa chỉ có dạng `supabase.com/dashboard/project/<ref-production>`. Từ đây mọi bước SQL phải làm ở project này; kiểm tra góc trên trái là **logistics-assistant-prod**.
 
-**B3. Chạy toàn bộ database một lần.** SQL Editor → New query → dán file [all_migrations_0001_0022.sql](https://github.com/haidang963-ctrl/logistics-assistant/blob/main/supabase/production/all_migrations_0001_0022.sql) (nút **Copy raw file**) → **Run** → `Success. No rows returned`.
+**B3. Chạy toàn bộ database một lần.** SQL Editor → New query → dán file [all_migrations_0001_0023.sql](https://github.com/haidang963-ctrl/logistics-assistant/blob/main/supabase/production/all_migrations_0001_0023.sql) (nút **Copy raw file**) → **Run** → `Success. No rows returned`.
 Nếu báo lỗi: chụp ảnh lỗi gửi em, không chạy lại nửa chừng (database mới có thể xoá project tạo lại).
 
 **B4. Kiểm tra.** Dán [prod_check_all.sql](https://github.com/haidang963-ctrl/logistics-assistant/blob/main/supabase/acceptance/prod_check_all.sql) → Run → mục 1–6 đều **PASS** (mục 7 "chưa có" là đúng ở bước này).

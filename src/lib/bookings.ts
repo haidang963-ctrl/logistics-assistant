@@ -53,6 +53,9 @@ export function bookingDeliverAt(units: DatedUnit[]): string | null {
   return earliest(units, 'deliver')
 }
 
+/** Mã cũ trên giấy tờ / Excel đã in: gõ BK-2612-0008 vẫn ra HD2612-008 (migration 0023) */
+export const oldCodeToHd = (s: string) => s.replace(/\bBK-?(\d{4})-0?(\d{3,})\b/i, 'HD$1-$2')
+
 export async function listBookings(orgId: string, f: BookingFilter, page = 0): Promise<{ rows: BookingListRow[]; more: boolean }> {
   let q = supabase.from('bookings').select('*, booking_units(seq, status, pickup_at, delivery_at, packed_at, delivered_at, vehicle_type)').eq('org_id', orgId)
 
@@ -69,6 +72,8 @@ export async function listBookings(orgId: string, f: BookingFilter, page = 0): P
     const ids = [...new Set((unitHits ?? []).map((u) => u.booking_id))]
     const ors = ['booking_code', 'customer_name', 'supplier_name', 'pickup_location', 'delivery_location']
       .map((c) => `${c}.ilike.%${s}%`)
+    const hd = oldCodeToHd(s)
+    if (hd !== s) ors.push(`booking_code.ilike.%${hd}%`)
     if (ids.length) ors.push(`id.in.(${ids.join(',')})`)
     q = q.or(ors.join(','))
   }
