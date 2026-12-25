@@ -182,6 +182,11 @@ try {
   await op.getByRole('button', { name: /Thêm khoản/ }).first().click()
   await page.getByRole('dialog').waitFor(); await shot('phi')
   must((await api(`port_fees?select=id&booking_id=eq.${id}`)).length === 1, 'không thêm được khoản phí')
+  const fd = page.getByRole('dialog')
+  await fd.getByLabel('Loại phí').selectOption('other'); await fd.getByLabel('Tên phí').fill('Phí cân'); await fd.getByLabel('Tên phí').blur()
+  await fd.getByLabel('Số tiền').fill('100000'); await fd.getByLabel('Số tiền').blur()
+  await fd.getByLabel('Ai trả', { exact: true }).selectOption('other'); await fd.getByLabel('Tên người trả').fill('Tài xế Hùng'); await fd.getByLabel('Tên người trả').blur()
+  await page.locator('.pf-card').getByText('Tài xế Hùng').waitFor(); await noOverflow('người trả'); await shot('phi-nguoi-tra')
   ok('bốn thẻ không tràn; thêm khoản phí mở bảng nhập ngay')
 
   // ---- 9. Brotex từ điện thoại: có bước Neo chờ CO

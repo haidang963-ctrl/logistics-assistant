@@ -5,9 +5,10 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { DateInput } from './DateTimeInputs'
 import { ConfirmDialog, Dialog } from './ui'
 import {
-  DEPOSIT_LABEL, KINDS, KIND_LABEL, PAYER_LABEL, PLACE_HINTS, contLabel, deletePortFee, isDeposit, portTotals, updatePortFee,
+  DEPOSIT_LABEL, KINDS, KIND_LABEL, PAYER_LABEL, PLACE_HINTS, contLabel, deletePortFee, feeNames, isDeposit, kindText, loadFeeNames, payerText, portTotals, updatePortFee,
   type PortFee, type PortFeeField,
 } from '../lib/portFees'
+import { useOrg } from '../lib/auth'
 import { fmtMoney, moneyDigits } from '../lib/rates'
 import { fmtDate, vnToday } from '../lib/time'
 
@@ -67,6 +68,7 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
   return (
     <>
       <datalist id="pf-places">{PLACE_HINTS.map((p) => <option key={p} value={p} />)}</datalist>
+      <FeeNameLists rows={rows} />
       <div className="pf-wrap only-desktop">
         <table className="pf-table">
           <thead><tr>
@@ -79,11 +81,11 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
               <td colSpan={sum ? 7 : 5}>SUM · Mình chi · {t.count} khoản</td>
               <td className="n">{fmtMoney(t.paid) || '0'}</td>
               <td colSpan={cols - (sum ? 8 : 6)} className="pf-sum-note">
-                Khách còn nợ {fmtMoney(t.owed) || '0'} · Cược đang giữ {fmtMoney(t.holding) || '0'}{t.customerPaid ? ` · Khách tự trả ${fmtMoney(t.customerPaid)}` : ''}
+                Khách còn nợ {fmtMoney(t.owed) || '0'} · Cược đang giữ {fmtMoney(t.holding) || '0'}{t.customerPaid ? ` · Khách tự trả ${fmtMoney(t.customerPaid)}` : ''}{t.otherPaid ? ` · Người khác trả ${fmtMoney(t.otherPaid)}` : ''}
               </td>
             </tr>
             {rows.map((r) => (
-              <tr key={r.id} className={`${r.payer === 'customer' ? 'pf-cust' : ''}`}>
+              <tr key={r.id} className={`${r.payer !== 'us' ? 'pf-cust' : ''}`}>
                 <td className="pf-date">{readOnly ? <span className="pf-ro">{fmtDate(r.paid_on)}</span>
                   : <DateInput aria-label="Ngày chi" value={r.paid_on} onChange={(v) => { if (v) save(r.id, 'paid_on', v) }} />}</td>
                 {sum && <><td className="pf-ro">{r.bookings?.booking_code ?? ''}</td><td className="pf-ro">{r.bookings?.customer_name ?? ''}</td></>}
@@ -106,10 +108,10 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
 
       <ul className="pf-cards only-mobile">
         {rows.map((r) => (
-          <li key={r.id} className={`pf-card ${r.payer === 'customer' ? 'pf-cust' : ''}`}>
-            <button type="button" className="pf-card-main" onClick={() => setEditing(r.id)} aria-label={`Sửa ${KIND_LABEL[r.fee_kind]}`}>
-              <span className="pf-card-top"><b>{KIND_LABEL[r.fee_kind]}</b><b className="pf-amt">{fmtMoney(r.amount) || '0'}</b></span>
-              <span className="pf-card-line">{[sum && r.bookings?.booking_code, sum && r.bookings?.customer_name, contLabel(r), r.place, PAYER_LABEL[r.payer]].filter(Boolean).join(' · ')}</span>
+          <li key={r.id} className={`pf-card ${r.payer !== 'us' ? 'pf-cust' : ''}`}>
+            <button type="button" className="pf-card-main" onClick={() => setEditing(r.id)} aria-label={`Sửa ${kindText(r)}`}>
+              <span className="pf-card-top"><b>{kindText(r)}</b><b className="pf-amt">{fmtMoney(r.amount) || '0'}</b></span>
+              <span className="pf-card-line">{[sum && r.bookings?.booking_code, sum && r.bookings?.customer_name, contLabel(r), r.place, payerText(r)].filter(Boolean).join(' · ')}</span>
               <span className="pf-card-line">{[r.invoice_no && `HĐ ${r.invoice_no}`, fmtDate(r.paid_on),
                 r.deposit_state && (r.deposit_state === 'refunded' && r.refunded_on ? `Đã hoàn ${fmtDate(r.refunded_on)}` : DEPOSIT_LABEL[r.deposit_state]),
                 r.notes].filter(Boolean).join(' · ')}</span>
@@ -121,7 +123,7 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
       </ul>
 
       {editRow && (
-        <Dialog title={KIND_LABEL[editRow.fee_kind]} onClose={() => setEditing(null)}
+        <Dialog title={kindText(editRow)} onClose={() => setEditing(null)}
           footer={<>
             {!readOnly && <button type="button" className="btn btn-danger" onClick={() => setToDelete(editRow)}>Xoá</button>}
             <button type="button" className="btn btn-primary" onClick={() => setEditing(null)}>Xong</button>
@@ -143,7 +145,7 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
 
       {toDelete && (
         <ConfirmDialog title="Xoá khoản phí?" danger confirmLabel="Xoá" onCancel={() => setToDelete(null)} onConfirm={remove}>
-          {KIND_LABEL[toDelete.fee_kind]} {fmtMoney(toDelete.amount)}, ngày {fmtDate(toDelete.paid_on)}. Không hoàn tác được.
+          {kindText(toDelete)} {fmtMoney(toDelete.amount)}, ngày {fmtDate(toDelete.paid_on)}. Không hoàn tác được.
         </ConfirmDialog>
       )}
     </>
@@ -152,8 +154,18 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
 
 export type Save = (id: string, f: PortFeeField, v: Val) => void
 
-export function Cell({ r, f, readOnly, save, placeholder, list }: {
-  r: PortFee; f: 'place' | 'amount' | 'invoice_no' | 'notes'; readOnly: boolean; save: Save; placeholder: string; list?: string
+/** Gợi ý tên người trả / tên phí đã từng gõ */
+export function FeeNameLists({ rows }: { rows: PortFee[] }) {
+  const { orgId } = useOrg()
+  const [old, setOld] = useState<{ payers: string[]; kinds: string[] }>({ payers: [], kinds: [] })
+  useEffect(() => { let on = true; loadFeeNames(orgId).then((n) => { if (on) setOld(n) }).catch(() => {}); return () => { on = false } }, [orgId])
+  const now = feeNames(rows)
+  const opts = (a: string[], b: string[]) => [...new Set([...a, ...b])].map((x) => <option key={x} value={x} />)
+  return <><datalist id="pf-payers">{opts(old.payers, now.payers)}</datalist><datalist id="pf-kinds">{opts(old.kinds, now.kinds)}</datalist></>
+}
+
+export function Cell({ r, f, readOnly, save, placeholder, list, focus }: {
+  r: PortFee; f: 'place' | 'amount' | 'invoice_no' | 'notes' | 'payer_name' | 'fee_name'; readOnly: boolean; save: Save; placeholder: string; list?: string; focus?: boolean
 }) {
   const money = f === 'amount'
   const shown = (v: unknown) => (v === null || v === undefined ? '' : money ? fmtMoney(v as number) : String(v))
@@ -169,9 +181,9 @@ export function Cell({ r, f, readOnly, save, placeholder, list }: {
     } else save(r.id, f, text.trim() === '' ? null : text.trim())
   }
   return (
-    <input ref={ref} value={text} readOnly={readOnly} placeholder={readOnly ? '' : placeholder} list={readOnly ? undefined : list}
-      inputMode={money ? 'numeric' : undefined} maxLength={f === 'notes' ? 1000 : f === 'place' ? 200 : f === 'invoice_no' ? 100 : 20}
-      aria-label={{ place: 'Nơi thu', amount: 'Số tiền', invoice_no: 'Số HĐ', notes: 'Ghi chú' }[f]}
+    <input ref={ref} autoFocus={focus} value={text} readOnly={readOnly} placeholder={readOnly ? '' : placeholder} list={readOnly ? undefined : list}
+      inputMode={money ? 'numeric' : undefined} maxLength={f === 'notes' ? 1000 : f === 'place' ? 200 : money ? 20 : 100}
+      aria-label={{ place: 'Nơi thu', amount: 'Số tiền', invoice_no: 'Số HĐ', notes: 'Ghi chú', payer_name: 'Tên người trả', fee_name: 'Tên phí' }[f]}
       onChange={(e) => setText(money ? fmtMoney(moneyDigits(e.target.value)) : e.target.value)}
       onBlur={() => { if (!readOnly) commit() }}
       onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
@@ -179,20 +191,24 @@ export function Cell({ r, f, readOnly, save, placeholder, list }: {
 }
 
 export function KindSelect({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
-  if (readOnly) return <span className="pf-ro">{KIND_LABEL[r.fee_kind]}</span>
-  return (
-    <select aria-label="Loại phí" value={r.fee_kind} onChange={(e) => save(r.id, 'fee_kind', e.target.value)}>
+  const [picked, setPicked] = useState(false) // vừa chọn thì trỏ sẵn vào ô gõ tên
+  if (readOnly) return <span className="pf-ro">{kindText(r)}</span>
+  return (<>
+    <select aria-label="Loại phí" value={r.fee_kind} onChange={(e) => { setPicked(true); save(r.id, 'fee_kind', e.target.value) }}>
       {KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
     </select>
-  )
+    {r.fee_kind === 'other' && <Cell r={r} f="fee_name" readOnly={false} save={save} placeholder="Gõ tên phí" list="pf-kinds" focus={picked} />}
+  </>)
 }
 export function PayerSelect({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
-  if (readOnly) return <span className="pf-ro">{PAYER_LABEL[r.payer]}</span>
-  return (
-    <select aria-label="Ai trả" value={r.payer} onChange={(e) => save(r.id, 'payer', e.target.value)}>
-      <option value="us">{PAYER_LABEL.us}</option><option value="customer">{PAYER_LABEL.customer}</option>
+  const [picked, setPicked] = useState(false)
+  if (readOnly) return <span className="pf-ro">{payerText(r)}</span>
+  return (<>
+    <select aria-label="Ai trả" value={r.payer} onChange={(e) => { setPicked(true); save(r.id, 'payer', e.target.value) }}>
+      <option value="us">{PAYER_LABEL.us}</option><option value="customer">{PAYER_LABEL.customer}</option><option value="other">{PAYER_LABEL.other}</option>
     </select>
-  )
+    {r.payer === 'other' && <Cell r={r} f="payer_name" readOnly={false} save={save} placeholder="Gõ tên người trả" list="pf-payers" focus={picked} />}
+  </>)
 }
 function UnitSelect({ r, units, save }: { r: PortFee; units: UnitOpt[]; save: Save }) {
   return (
@@ -203,7 +219,7 @@ function UnitSelect({ r, units, save }: { r: PortFee; units: UnitOpt[]; save: Sa
   )
 }
 export function Collected({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
-  if (r.payer === 'customer') return <span className="muted">—</span>
+  if (r.payer !== 'us') return <span className="muted">—</span>
   return <input type="checkbox" className="pf-ck" aria-label="Đã thu khách" checked={r.collected} disabled={readOnly}
     onChange={(e) => save(r.id, 'collected', e.target.checked)} />
 }

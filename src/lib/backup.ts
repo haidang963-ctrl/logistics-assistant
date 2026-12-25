@@ -75,7 +75,7 @@ const LABEL: Record<string, string> = {
   old_value: 'Giá trị cũ', new_value: 'Giá trị mới', changed_at: 'Lúc',
   filed_on: 'Ngày nộp KD', lot_code: 'Mã số lô KD', lot_count: 'Số lô', fee_kd: 'Phí KD (HĐ)', fee_ops: 'Phí DV OPS',
   fee_advance: 'Phí chi hộ', total: 'Tổng', done: 'Xong',
-  paid_on: 'Ngày chi', fee_kind: 'Loại phí', place: 'Nơi thu', payer: 'Ai trả', amount: 'Số tiền', invoice_no: 'Số HĐ',
+  paid_on: 'Ngày chi', fee_kind: 'Loại phí', place: 'Nơi thu', payer: 'Ai trả', payer_name: 'Tên người trả', fee_name: 'Tên phí khác', amount: 'Số tiền', invoice_no: 'Số HĐ',
   collected: 'Đã thu khách', deposit_state: 'Cược', refunded_on: 'Ngày hoàn',
 }
 export const labelOf = (key: string) => LABEL[key] ?? key

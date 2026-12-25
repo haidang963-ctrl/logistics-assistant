@@ -4,7 +4,7 @@ import type { Head, SaveCtx } from '../../lib/boardSave'
 import { updateUnit, type Booking, type BookingUnit } from '../../lib/bookings'
 import { PURPOSE_LABEL, type UnitTrip } from '../../lib/brotex'
 import type { HistoryRow } from '../../lib/history'
-import { MISSING_PORT_MSG, addPortFee, deletePortFee, isDeposit, portTotals, KIND_LABEL, type PortFee } from '../../lib/portFees'
+import { MISSING_PORT_MSG, addPortFee, deletePortFee, isDeposit, kindText, payerText, portTotals, type PortFee } from '../../lib/portFees'
 import { cheapestBuy, findQuotedPrice, setUnitBuyPrice, type UnitBuyPrice } from '../../lib/pricing'
 import { fmtMoney, moneyDigits } from '../../lib/rates'
 import { SOURCE_LABEL, beforeLabel, isOverdue, type ReminderItem } from '../../lib/reminders'
@@ -13,7 +13,7 @@ import { errorText } from '../../lib/supabase'
 import { fmtDate, fmtDateTime } from '../../lib/time'
 import { DateInput } from '../DateTimeInputs'
 import Icon from '../Icon'
-import PortFeeList, { Cell, Collected, Deposit, KindSelect, PayerSelect, useSaver } from '../PortFeeList'
+import PortFeeList, { Cell, Collected, Deposit, FeeNameLists, KindSelect, PayerSelect, useSaver } from '../PortFeeList'
 import ReminderDetail, { ReminderBadges, useCanAct, useComplete } from '../ReminderDetail'
 import ReminderForm from '../ReminderForm'
 import { ConfirmDialog } from '../ui'
@@ -79,7 +79,7 @@ export function FeesTab({ ctx, b, units, trips, fees, setFees, missing, buy, can
       <h5>Phí & cược</h5>
       {missing ? <p className="canh">{MISSING_PORT_MSG}</p> : <>
         {phone ? <PortFeeList rows={fees} setRows={(f) => setFees(f)} mode="booking" units={units.map((u, i) => ({ id: u.id, label: `Xe ${i + 1}${u.container_no ? ` · ${u.container_no}` : ''}` }))} readOnly={readOnly} onError={setErr} openId={fresh} />
-        : <table className="phi">
+        : <><FeeNameLists rows={fees} /><table className="phi">
           <thead><tr><th style={{ width: 138 }}>Ngày chi</th><th style={{ width: 172 }}>Loại phí</th><th style={{ width: 92 }}>Xe</th><th className="num" style={{ width: 124 }}>Số tiền</th><th style={{ width: 126 }}>Ai trả</th>
             <th style={{ width: 116 }}>Số hoá đơn</th><th style={{ width: 150 }}>Theo dõi</th><th>Ghi chú</th>{!readOnly && <th style={{ width: 30 }} aria-label="Xoá" />}</tr></thead>
           <tbody>
@@ -93,7 +93,7 @@ export function FeesTab({ ctx, b, units, trips, fees, setFees, missing, buy, can
                 <td><PayerSelect r={r} readOnly={readOnly} save={save} /></td>
                 <td><Cell r={r} f="invoice_no" readOnly={readOnly} save={save} placeholder="Số HĐ" /></td>
                 <td>{isDeposit(r.fee_kind) ? <Deposit r={r} readOnly={readOnly} save={save} />
-                  : r.payer === 'customer' ? <span className="mut">Khách tự trả</span>
+                  : r.payer !== 'us' ? <span className="mut">{r.payer === 'customer' ? 'Khách tự trả' : `${payerText(r)} trả`}</span>
                   : <label className="ck"><Collected r={r} readOnly={readOnly} save={save} />{r.collected ? 'Đã thu' : 'Chưa thu'}</label>}</td>
                 <td><Cell r={r} f="notes" readOnly={readOnly} save={save} placeholder="Ghi chú" />{r.place && <small className="mut">Nơi thu: {r.place}</small>}</td>
                 {!readOnly && <td><button type="button" className="x" aria-label="Xoá khoản" title="Xoá khoản" onClick={() => setDel(r)}>✕</button></td>}
@@ -101,7 +101,7 @@ export function FeesTab({ ctx, b, units, trips, fees, setFees, missing, buy, can
             ))}
             {!fees.length && <tr><td colSpan={9} className="mut trong">Chưa có khoản phí nào.</td></tr>}
           </tbody>
-        </table>}
+        </table></>}
         {!readOnly && <button type="button" className="b sm" style={{ marginTop: 10 }} disabled={busy} onClick={add}><Icon name="plus" size={15} /> Thêm khoản phí</button>}
       </>}
       <h5>Cước xe (nội bộ, chưa VAT)</h5>
@@ -128,7 +128,7 @@ export function FeesTab({ ctx, b, units, trips, fees, setFees, missing, buy, can
       {hint && <p className="mut" role="status">{hint}</p>}
       {del && <ConfirmDialog title="Xoá khoản phí?" danger confirmLabel="Xoá" onCancel={() => setDel(null)}
         onConfirm={() => { const r = del; setDel(null); void run(async () => { await deletePortFee(r.id); setFees((l) => l.filter((x) => x.id !== r.id)) }) }}>
-        {KIND_LABEL[del.fee_kind]} {fmtMoney(del.amount)}, ngày {fmtDate(del.paid_on)}. Không hoàn tác được.</ConfirmDialog>}
+        {kindText(del)} {fmtMoney(del.amount)}, ngày {fmtDate(del.paid_on)}. Không hoàn tác được.</ConfirmDialog>}
     </div>
   )
 }

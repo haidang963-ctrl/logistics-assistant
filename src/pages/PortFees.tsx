@@ -1,5 +1,5 @@
 // Trang tổng hợp Phí cảng & cược (Dang duyệt 22/12/2026, mock /mnt/project-files/mock-mobile/phi-cang-cuoc.html).
-// Lọc tháng (ngày chi) / khách / nơi thu; ô Mình đã chi, Khách còn nợ, Cược đang giữ, Khách tự trả; xuất Excel.
+// Lọc tháng (ngày chi) / khách / nơi thu; ô Mình đã chi, Khách còn nợ, Cược đang giữ, Khách / người khác trả; xuất Excel.
 // Thêm khoản phí ở tab "Phí cảng" trong chi tiết booking.
 import { useEffect, useMemo, useState } from 'react'
 import Icon from '../components/Icon'
@@ -71,7 +71,7 @@ export default function PortFees() {
             <div><span>Mình đã chi</span><strong>{fmtMoney(t.paid) || '0'}</strong></div>
             <div className="owe"><span>Khách còn nợ · {t.owedCount} khoản</span><strong>{fmtMoney(t.owed) || '0'}</strong></div>
             <div className="hold"><span>Cược đang giữ · {t.holdingCount}</span><strong>{fmtMoney(t.holding) || '0'}</strong></div>
-            <div className="cust"><span>Khách tự trả</span><strong>{fmtMoney(t.customerPaid) || '0'}</strong></div>
+            <div className="cust"><span>{t.otherPaid ? 'Khách / người khác trả' : 'Khách tự trả'}</span><strong>{fmtMoney(t.customerPaid + t.otherPaid) || '0'}</strong></div>
           </div>
           <PortFeeList rows={rows} setRows={setRows} mode="summary" readOnly={readOnly} onError={setError} />
         </>

@@ -151,6 +151,7 @@
 .bb .in .phi td:first-child input { padding-right: 30px; }
 .bb .sec table { table-layout: fixed; }
 .bb .phi td.num input { text-align: right; }
+.bb .phi td select + input { margin-top: 6px; }
 .bb .pf-dep { display: flex; flex-direction: column; gap: 4px; }
 .bb .trong { padding: 14px 6px; }
 .bb .x { border: 0; background: none; color: var(--t3); cursor: pointer; padding: 4px 6px; } .bb .x:hover { color: #b91c1c; }
