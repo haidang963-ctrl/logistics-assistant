@@ -18,7 +18,7 @@ import { probe0021 } from '../lib/boardSave'
 import { orgHasBrotex } from '../lib/brotex'
 import type { TransportType } from '../lib/database.types'
 import { loadDrivers, type Driver } from '../lib/drivers'
-import { useUnsavedWarning } from '../lib/hooks'
+import { useAutoRefresh, useUnsavedWarning } from '../lib/hooks'
 import { loadAllMaster, type MasterLists } from '../lib/master'
 import { loadFeeSums } from '../lib/portFees'
 import { fmtMoney } from '../lib/rates'
@@ -74,9 +74,9 @@ export default function BookingBoard() {
 
   // Chỉ nhận kết quả của lần tải mới nhất
   const seqNo = useRef(0)
-  const loadPages = useCallback(async (pages: number) => {
+  const loadPages = useCallback(async (pages: number, quiet = false) => {
     const me = ++seqNo.current
-    setLoading(true); setError('')
+    if (!quiet) { setLoading(true); setError('') }
     try {
       const got = await Promise.all(Array.from({ length: pages + 1 }, (_, i) => listBookings(org.orgId, filter, i)))
       if (me !== seqNo.current) return
@@ -84,10 +84,14 @@ export default function BookingBoard() {
       setRows(got.flatMap((g) => g.rows).filter((r) => !seen.has(r.id) && !!seen.add(r.id)))
       setMore(got[got.length - 1].more)
       setPage(pages)
-    } catch (e) { if (me === seqNo.current) setError(errorText(e)) } finally { if (me === seqNo.current) setLoading(false) }
+      if (quiet) setError('')
+    } catch (e) { if (me === seqNo.current && !quiet) setError(errorText(e)) } finally { if (me === seqNo.current) setLoading(false) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [org.orgId, key])
   useEffect(() => { void loadPages(0) }, [loadPages])
+  // Dang 25/12: lấy dữ liệu mới không cần Ctrl+Shift+R (giữ số trang đã tải, không hiện vòng tải)
+  const refresh = (quiet: boolean) => { void loadPages(page, quiet); window.dispatchEvent(new Event('la-progress-reload')) }
+  useAutoRefresh(() => refresh(true))
   useEffect(() => {
     let live = true
     loadFeeSums(org.orgId, rows.map((r) => r.id)).then((m) => live && setFees(m)).catch(() => {})
@@ -139,7 +143,7 @@ export default function BookingBoard() {
   }, [openId, listed])
 
   const open = openId && master && <OpenBooking key={openId} id={isNew ? null : openId} master={master} drivers={drivers} has21={has21} startEdit={loc.pathname.endsWith('/edit')}
-    onClose={close} onCreated={(x) => nav(`/bookings/${x}${loc.search}`)} onChanged={() => { void loadPages(page); loadLists(); window.dispatchEvent(new Event('la-progress-reload')) }} onDirty={onDirty} />
+    onClose={close} onCreated={(x) => { nav(`/bookings/${x}${loc.search}`); refresh(false); loadLists() }} onChanged={() => { refresh(false); loadLists() }} onDirty={onDirty} />
 
   // Một mảng phẳng, mỗi phần có key riêng: đổi thứ tự không làm mất chỗ đang gõ
   const view: ReactNode[] = []
@@ -186,6 +190,7 @@ export default function BookingBoard() {
         </div>
         {filtered && <button type="button" className="b txt sm" onClick={() => { setKind('all'); setSearch(''); latest.current = new URLSearchParams(); setParams({}, { replace: true }) }}>Xoá lọc{extra ? ' (đang lọc thêm)' : ''}</button>}
         <span className="grow st" role="status">{note}</span>
+        <button type="button" className="b" disabled={loading} onClick={() => { setNote(''); refresh(false) }} title="Lấy dữ liệu mới nhất" data-testid="bk-reload"><Icon name="refresh" size={16} /> Tải lại</button>
         <button type="button" className="b" disabled={xls} onClick={exportExcel} title="Chỉ các shipment đang lọc (nội bộ, không có giá)"><Icon name="download" size={16} /> {xls ? 'Đang xuất…' : 'Excel'}</button>
         {hasBrx && <><button type="button" className="b" onClick={() => { setNote(''); setGate('pack') }} title="Tài xế / xe / cont đóng hàng, làm giấy vào cổng"><Icon name="download" size={16} /> Brotex pickup</button>
           <button type="button" className="b" onClick={() => { setNote(''); setGate('deliver') }} title="Tài xế / xe / cont giao hàng, làm giấy ra cổng"><Icon name="download" size={16} /> Brotex delivery</button></>}

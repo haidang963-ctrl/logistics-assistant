@@ -9,7 +9,7 @@ import ReminderForm from '../components/ReminderForm'
 import { useToast } from '../components/toast'
 import { Dialog, ErrorBox, Loading, Segmented } from '../components/ui'
 import { useAuth, useOrg } from '../lib/auth'
-import { useWide } from '../lib/hooks'
+import { useAutoRefresh, useWide } from '../lib/hooks'
 import {
   VIEW_PARAM, WEEKDAY_SHORT, dayLabel, groupByDay, loadCalendarReminders, loadVehicleTimes, matchReminder, reminderEvents, shiftDate,
   vehicleEvents, viewDays, viewFromParam, viewTitle, type CalEvent, type CalView, type VehicleTime,
@@ -86,6 +86,7 @@ export default function Calendar() {
     loadMaster(org.orgId, 'customer').then(setCustomers).catch(() => {})
   }, [org.orgId])
   const reloadAll = useCallback(() => setReload((n) => n + 1), [])
+  useAutoRefresh(reloadAll) // Dang 25/12: việc / xe mới hiện không cần tải lại trang
 
   const shownRems = useMemo(() => (rems ?? []).filter((r) => matchReminder(r, { who, me, kind, customer })), [rems, who, me, kind, customer])
   const shownVeh = useMemo(() => showVeh ? veh.filter((v) => !customer || v.customerId === customer) : [], [veh, showVeh, customer])
