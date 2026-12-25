@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 /** Browser online/offline state */
 export function useOnline(): boolean {
@@ -115,4 +115,30 @@ export function useWide(): boolean {
     return () => m.removeEventListener('change', on)
   }, [])
   return wide
+}
+
+/** Dang 25/12: danh sách tự lấy dữ liệu mới (shipment người khác vừa nhập, sửa ở máy khác) mà không cần Ctrl+Shift+R:
+ *  khi quay lại tab / app, khi có mạng lại, và mỗi `everyMs` lúc trang đang mở. Bỏ qua khi tab ẩn hoặc mất mạng. */
+export function useAutoRefresh(refresh: () => void, everyMs = 60e3) {
+  const cb = useRef(refresh)
+  useEffect(() => { cb.current = refresh })
+  useEffect(() => {
+    let last = Date.now()
+    const go = (minGap: number) => {
+      if (document.visibilityState !== 'visible' || !navigator.onLine || Date.now() - last < minGap) return
+      last = Date.now()
+      cb.current()
+    }
+    const back = () => go(5e3)
+    const t = window.setInterval(() => go(everyMs - 1e3), everyMs)
+    document.addEventListener('visibilitychange', back)
+    window.addEventListener('focus', back)
+    window.addEventListener('online', back)
+    return () => {
+      window.clearInterval(t)
+      document.removeEventListener('visibilitychange', back)
+      window.removeEventListener('focus', back)
+      window.removeEventListener('online', back)
+    }
+  }, [everyMs])
 }

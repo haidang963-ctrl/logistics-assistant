@@ -1,5 +1,10 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## Bàn giao 25/12: shipment mới hiện ngay (nhánh booking-hien-ngay, không có migration)
+
+- Nguyên nhân: laptop tạo shipment xong chỉ chuyển sang /bookings/:id mà không tải lại bảng (BookingBoard giữ nguyên khi đổi route), nên đóng hồ sơ là dòng mới mất tới khi tải lại trang. Không phải do service worker (dữ liệu dùng NetworkFirst).
+- Sửa: tạo xong tải lại bảng. Thêm `useAutoRefresh` (src/lib/hooks.ts): tự lấy dữ liệu mới khi quay lại tab / app, khi có mạng lại, và mỗi 60 giây lúc đang mở (ẩn tab hoặc mất mạng thì bỏ qua). Dùng ở BookingBoard, BookingList, Dashboard (điện thoại), Calendar. Nút "Tải lại" trên bảng laptop và nút biểu tượng ở danh sách điện thoại.
+
 ## Bàn giao 23/12 (đợt 2): Booking → Shipment, menu mới, Calendar, Reports, mã HD2612-001
 
 - Mẫu đã duyệt: `docs/mock/shipment/`. Tên bảng, đường dẫn, tên biến trong code vẫn là `booking`; chỉ chữ hiển thị đổi thành Shipment. Menu và tên trang tiếng Anh, ô nhập / tiến độ / nhắc việc tiếng Việt. File sao lưu Excel giữ tên trang và cột cũ ("Booking", "Mã booking") để đọc được file cũ.

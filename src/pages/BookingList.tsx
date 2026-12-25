@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { DateInput } from '../components/DateTimeInputs'
@@ -16,6 +16,7 @@ import { ContLines, useProgress } from '../components/BookingProgress'
 import { loadAllMaster, type MasterLists } from '../lib/master'
 import { loadFeeSums } from '../lib/portFees'
 import { fmtMoney } from '../lib/rates'
+import { useAutoRefresh } from '../lib/hooks'
 
 /** Danh sách booking trên điện thoại (laptop dùng BookingBoard) */
 export default function BookingList() {
@@ -77,38 +78,28 @@ export default function BookingList() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search])
 
-  useEffect(() => {
-    let cancelled = false
-    setLoading(true)
-    setError('')
-    listBookings(org.orgId, filter, 0)
-      .then((r) => {
-        if (cancelled) return
-        setRows(r.rows)
-        setMore(r.more)
-        setPage(0)
-      })
-      .catch((e) => !cancelled && setError(errorText(e)))
-      .finally(() => !cancelled && setLoading(false))
-    return () => {
-      cancelled = true
-    }
+  // Chỉ nhận kết quả của lần tải mới nhất. quiet: tự tải lại (không vòng tải, giữ số trang đã tải, lỗi thì giữ danh sách cũ)
+  const seqNo = useRef(0)
+  const loadPages = useCallback(async (pages: number, quiet = false) => {
+    const me = ++seqNo.current
+    if (!quiet) { setLoading(true); setError('') }
+    try {
+      const got = await Promise.all(Array.from({ length: pages + 1 }, (_, i) => listBookings(org.orgId, filter, i)))
+      if (me !== seqNo.current) return
+      const seen = new Set<string>()
+      setRows(got.flatMap((g) => g.rows).filter((r) => !seen.has(r.id) && !!seen.add(r.id)))
+      setMore(got[got.length - 1].more)
+      setPage(pages)
+      if (quiet) setError('')
+    } catch (e) { if (me === seqNo.current && !quiet) setError(errorText(e)) } finally { if (me === seqNo.current) setLoading(false) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, org.orgId])
+  useEffect(() => { void loadPages(0) }, [loadPages])
+  // Dang 25/12: shipment mới / vừa sửa hiện ngay, không cần Ctrl+Shift+R
+  const refresh = (quiet: boolean) => { void loadPages(page, quiet); window.dispatchEvent(new Event('la-progress-reload')) }
+  useAutoRefresh(() => refresh(true))
 
-  async function loadMore() {
-    setLoading(true)
-    try {
-      const r = await listBookings(org.orgId, filter, page + 1)
-      setRows((x) => [...x, ...r.rows])
-      setMore(r.more)
-      setPage(page + 1)
-    } catch (e) {
-      setError(errorText(e))
-    } finally {
-      setLoading(false)
-    }
-  }
+  const loadMore = () => loadPages(page + 1)
 
   function setParam(k: string, v: string) {
     // Build on the latest URL we set: quick successive changes must not overwrite each other
@@ -150,6 +141,8 @@ export default function BookingList() {
       <PageHeader title="Shipments" actions={<>{org.canEdit && <Link to="/bookings/new" className="btn btn-sm btn-primary only-mobile m-xls" data-testid="m-new"><Icon name="plus" size={14} /> Mới</Link>}
           <button type="button" className="btn btn-sm only-mobile m-xls" disabled={xlsBusy} onClick={exportExcel} data-testid="m-xls"
           title="Xuất danh sách shipment đang lọc ra Excel (nội bộ, không có giá)"><Icon name="download" size={14} /> {xlsBusy ? 'Đang xuất…' : 'Excel'}</button>
+          <button type="button" className="btn btn-sm only-mobile m-xls" disabled={loading} onClick={() => { setXlsNote(''); refresh(false) }} data-testid="m-reload"
+            title="Lấy dữ liệu mới nhất" aria-label="Tải lại"><Icon name="refresh" size={14} /></button>
           {hasBrx && <button type="button" className="btn btn-sm only-mobile m-xls" disabled={xlsBusy} onClick={() => exportGate('ask')} data-testid="m-brx"
             title="Excel Brotex đóng hàng / kéo giao: chọn shipment"><Icon name="download" size={14} /> Brotex</button>}
         </>} />
