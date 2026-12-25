@@ -138,15 +138,8 @@ export default function BookingBoard() {
     if (top < bar || top > window.innerHeight * 0.6) el.scrollIntoView({ block: 'start' })
   }, [openId, listed])
 
-  // Tạo xong: bỏ bộ lọc cũ (shipment mới có thể không khớp) và tải lại danh sách, để thu lại vẫn thấy shipment mới (Dang 25/12)
-  function created(x: string) {
-    setKind('all'); setSearch(''); latest.current = new URLSearchParams()
-    nav(`/bookings/${x}`)
-    void loadPages(0); loadLists(); window.dispatchEvent(new Event('la-progress-reload'))
-  }
-
   const open = openId && master && <OpenBooking key={openId} id={isNew ? null : openId} master={master} drivers={drivers} has21={has21} startEdit={loc.pathname.endsWith('/edit')}
-    onClose={close} onCreated={created} onChanged={() => { void loadPages(page); loadLists(); window.dispatchEvent(new Event('la-progress-reload')) }} onDirty={onDirty} />
+    onClose={close} onCreated={(x) => nav(`/bookings/${x}${loc.search}`)} onChanged={() => { void loadPages(page); loadLists(); window.dispatchEvent(new Event('la-progress-reload')) }} onDirty={onDirty} />
 
   // Một mảng phẳng, mỗi phần có key riêng: đổi thứ tự không làm mất chỗ đang gõ
   const view: ReactNode[] = []
