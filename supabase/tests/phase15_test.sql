@@ -20,4 +20,4 @@ begin
   assert ok, 'giá trị lạ bị chặn';
   update port_fees set fee_kind = 'other', fee_name = 'Phí cân', notes = 'cũ' where id = f.id;
 end $$;
-\echo 'ALL PHASE 14 DATABASE TESTS PASSED'
+\echo 'ALL PHASE 15 DATABASE TESTS PASSED'
