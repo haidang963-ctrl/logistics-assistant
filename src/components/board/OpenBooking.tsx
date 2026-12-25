@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useOrg } from '../../lib/auth'
 import { addUnits, blankHead, blankVals, checkUnit, createBooking, headOf, saveHead, saveUnitCard, stageOf, valsOf, type Head, type SaveCtx, type UnitVals } from '../../lib/boardSave'
-import { getBooking, getHistory, setBookingNote, setBookingStatus, syncBookingStatus, updateBooking, updateUnit, vehicleMix, type Booking, type BookingUnit } from '../../lib/bookings'
+import { deleteCancelledBooking, getBooking, getHistory, setBookingNote, setBookingStatus, syncBookingStatus, updateBooking, updateUnit, vehicleMix, type Booking, type BookingUnit } from '../../lib/bookings'
 import { loadBookingBrotex, setStage, type BrotexContainer, type UnitTrip } from '../../lib/brotex'
 import type { AuditLogRow, ContStage } from '../../lib/database.types'
 import type { Driver } from '../../lib/drivers'
@@ -145,6 +145,17 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
     } catch (e) { setError(errorText(e)) }
     try { await load() } catch { /* giữ dữ liệu đang hiện */ }
     setBusy(false)
+  }
+  /** Dang 25/12: xoá hẳn shipment đã huỷ (chỉ chủ / quản trị). Xong thì đóng hồ sơ, danh sách tải lại. */
+  async function removeBooking() {
+    if (busy || !b) return
+    if (!online) return setError('Không có mạng: chưa xoá được.')
+    setBusy(true); setError('')
+    try {
+      await deleteCancelledBooking(b)
+      toast(`Đã xoá shipment ${b.booking_code}.`)
+      onDirty(false); onChanged(); onClose()
+    } catch (e) { setError(errorText(e)); setBusy(false) }
   }
   /** Ô ngày gõ sai trong thẻ xe n (hoặc cả booking) */
   const badDate = (n?: number) => !!root.current?.querySelector(`${n ? `[data-testid="unit-${n}"] ` : ''}[aria-invalid="true"]`)
@@ -305,7 +316,8 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
           onSave={(p) => void run(async () => { await updateBooking(b!, { booking_date: p.booking_date, internal_notes: p.internal_notes.trim() || null }); return 'Đã lưu.' })}
           onCancel={() => void run(async () => { await setBookingStatus(b!, 'Cancelled'); return 'Đã huỷ shipment.' })}
           onReopen={() => (units.length && units.every((u) => u.status === 'Cancelled') ? setError('Mọi xe đều đã huỷ: bấm "Mở lại xe" ở thẻ Xe / cont, shipment sẽ mở lại theo.')
-            : void run(async () => { await setBookingStatus(b!, 'New'); return 'Đã mở lại shipment.' }))} />}
+            : void run(async () => { await setBookingStatus(b!, 'New'); return 'Đã mở lại shipment.' }))}
+          code={b?.booking_code} onDelete={org.isAdmin && b ? removeBooking : undefined} />}
       </div>
       {loi}{saveBar}
     </div>
