@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import Icon, { type IconName } from '../components/Icon'
 import { Card, EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui'
 import { useAuth, useOrg } from '../lib/auth'
+import { useAutoRefresh } from '../lib/hooks'
 import { useToast } from '../components/toast'
 import { ReminderBadges, useCanAct, useComplete } from '../components/ReminderDetail'
 import { useNotifications } from '../lib/notifications'
@@ -82,6 +83,7 @@ export default function Dashboard() {
     load(org.orgId, me).then(setData).catch((e) => setError(errorText(e)))
   }, [org.orgId, me])
   useEffect(() => { reload() }, [reload, tick])
+  useAutoRefresh(reload) // Dang 25/12: số trên các ô tự cập nhật
   const [gate, setGate] = useState<'pack' | 'deliver' | null>(null)
   useEffect(() => { orgHasBrotex(org.orgId).then(setHasBrx).catch(() => setHasBrx(false)) }, [org.orgId])
   const complete = useComplete(reload)

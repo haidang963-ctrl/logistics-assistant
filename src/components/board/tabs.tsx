@@ -16,7 +16,7 @@ import Icon from '../Icon'
 import PortFeeList, { Cell, Collected, Deposit, FeeNameLists, KindSelect, PayerSelect, useSaver } from '../PortFeeList'
 import ReminderDetail, { ReminderBadges, useCanAct, useComplete } from '../ReminderDetail'
 import ReminderForm from '../ReminderForm'
-import { ConfirmDialog } from '../ui'
+import { ConfirmDialog, Dialog } from '../ui'
 import { L, T } from './inputs'
 
 const money = (n: number) => fmtMoney(n) || '0'
@@ -181,12 +181,17 @@ export function RemindersTab({ bookingId, items, units, readOnly, reload }: { bo
 
 // ---------- Khác ----------
 const FIRST = 20
-export function OtherTab({ h, creator, rows, cancelled, readOnly, busy, isNew, set, onSave, onCancel, onReopen }: {
+export function OtherTab({ h, creator, rows, cancelled, readOnly, busy, isNew, set, onSave, onCancel, onReopen, code, onDelete }: {
   h: Head; creator: string; rows: HistoryRow[]; cancelled: boolean; readOnly: boolean; busy: boolean; isNew: boolean
   /** booking mới: ghi thẳng vào bản nháp */
   set?: (p: Partial<Head>) => void
   onSave?: (p: { booking_date: string; internal_notes: string }) => void; onCancel?: () => void; onReopen?: () => void
+  /** Dang 25/12: chỉ chủ / quản trị, chỉ shipment đã huỷ */
+  code?: string; onDelete?: () => void
 }) {
+  const [del, setDel] = useState(false)
+  const [typed, setTyped] = useState('')
+  const codeOk = !!code && typed.trim().toUpperCase() === code.toUpperCase()
   const [d, setD] = useState({ booking_date: h.booking_date, internal_notes: h.internal_notes })
   const [all, setAll] = useState(false)
   const [ask, setAsk] = useState(false)
@@ -210,6 +215,7 @@ export function OtherTab({ h, creator, rows, cancelled, readOnly, busy, isNew, s
         {!isNew && !readOnly && <div className="ft">
           {cancelled ? <button type="button" className="b" disabled={busy} onClick={onReopen}>Mở lại shipment</button>
             : <button type="button" className="b red" disabled={busy} onClick={() => setAsk(true)}>Huỷ shipment</button>}
+          {cancelled && onDelete && <button type="button" className="b red" disabled={busy} data-testid="bk-delete" onClick={() => { setTyped(''); setDel(true) }}>Xoá shipment</button>}
           <span className="grow" /><button type="button" className="b pri" disabled={busy || !changed} onClick={() => onSave?.(d)}>Lưu</button>
         </div>}
       </div>
@@ -224,6 +230,14 @@ export function OtherTab({ h, creator, rows, cancelled, readOnly, busy, isNew, s
       </div>
       {ask && <ConfirmDialog title="Huỷ shipment?" danger confirmLabel="Huỷ shipment" cancelLabel="Không" onCancel={() => setAsk(false)} onConfirm={() => { setAsk(false); onCancel?.() }}>
         Shipment chuyển xuống nhóm "Hủy chuyến", không mất dữ liệu. Mở lại được ở thẻ Khác.</ConfirmDialog>}
+      {del && <Dialog title="Xoá hẳn shipment?" onClose={() => setDel(false)} footer={<>
+          <button type="button" className="btn" onClick={() => setDel(false)}>Không</button>
+          <button type="button" className="btn btn-danger" disabled={!codeOk || busy} data-testid="bk-delete-ok" onClick={() => { setDel(false); onDelete?.() }}>Xoá hẳn</button></>}>
+        <p>Shipment <b>{code}</b> cùng xe / cont, phí cảng, giá sẽ bị xoá, không lấy lại được. Nhắc việc của shipment chuyển sang Đã huỷ.</p>
+        <label className="field" style={{ marginTop: 12 }}>Gõ mã <b>{code}</b> để xác nhận
+          <input style={{ width: '100%' }} aria-label="Gõ mã shipment để xác nhận" autoComplete="off" value={typed}
+            onChange={(e) => setTyped(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && codeOk) { setDel(false); onDelete?.() } }} /></label>
+      </Dialog>}
     </div>
   )
 }

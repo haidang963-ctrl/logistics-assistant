@@ -122,6 +122,8 @@ $PSQL -d la_dbtest -f $M23 >/dev/null; $PSQL -d la_dbtest -f $M23 >/dev/null
 OUT=$($PSQL -d la_dbtest -f tests/phase13_test.sql 2>&1 || true); echo "$OUT" | grep -E "PASSED|ERROR"
 echo "$OUT" | grep -q "ALL PHASE 13 DATABASE TESTS PASSED" || { echo "Phase 13 (0023 đổi mã cũ) FAILED"; exit 1; }
 $PSQL -At -d la_dbtest -f acceptance/0023_check.sql | grep -q FAIL && { echo "0023_check FAIL"; exit 1; }
+OUT=$($PSQL -d la_dbtest -f tests/phase14_test.sql 2>&1 || true); echo "$OUT" | grep -E "PASSED|ERROR"
+echo "$OUT" | grep -q "ALL DELETE SHIPMENT DATABASE TESTS PASSED" || { echo "Phase 14 (xoá shipment đã huỷ) FAILED"; exit 1; }
 $PSQL -d la_dbtest -f rollback/20261223000023_old_codes_to_hd_down.sql >/dev/null
 CODES=$($PSQL -At -d la_dbtest -c "select string_agg(booking_code, ',' order by booking_code) from bookings")
 [ "$CODES" = "BK-2611-1000,BK-2612-0001,BK-2612-0008,KH-RIENG-1" ] || { echo "0023 rollback: $CODES"; exit 1; }

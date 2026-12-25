@@ -337,6 +337,29 @@ export async function setBookingStatus(b: Booking, status: BookingStatus): Promi
   return data[0]
 }
 
+/**
+ * Dang 25/12 (duyệt "chặn ở app"): xoá hẳn một shipment ĐÃ HUỶ. Chỉ chủ / quản trị thấy nút (app chặn, database vẫn theo quyền sửa).
+ * Xe / cont, phí cảng, giá mua đi theo (database tự xoá kèm). Shipment đã có lịch sử điều xe thì không xoá (lịch sử điều xe không bao giờ xoá).
+ * Database không cho xoá nhắc việc, nên nhắc việc của shipment chuyển sang Đã huỷ và bỏ liên kết với shipment / xe trước khi xoá.
+ */
+export async function deleteCancelledBooking(b: Pick<Booking, 'id' | 'booking_code'>): Promise<void> {
+  const { data: cur, error: e0 } = await supabase.from('bookings').select('id, status, version').eq('id', b.id).maybeSingle()
+  if (e0) throw e0
+  if (!cur) throw new Error('Shipment này đã được xoá.')
+  if (cur.status !== 'Cancelled') throw new Error('Chỉ xoá được shipment đã Hủy chuyến. Hãy tải lại trang.')
+  const { count, error: e1 } = await supabase.from('unit_trips').select('id', { count: 'exact', head: true }).eq('booking_id', b.id)
+  if (e1) throw e1
+  if (count) throw new Error(`Shipment ${b.booking_code} đã có lịch sử điều xe nên không xoá được. Shipment vẫn nằm ở nhóm Hủy chuyến.`)
+  const { error: e2 } = await supabase.from('reminders').update({ status: 'cancelled', cancel_reason: `Shipment ${b.booking_code} đã xoá` })
+    .eq('booking_id', b.id).eq('status', 'open')
+  if (e2) throw e2
+  const { error: e3 } = await supabase.from('reminders').update({ booking_id: null, unit_id: null }).eq('booking_id', b.id)
+  if (e3) throw e3
+  const { data, error } = await supabase.from('bookings').delete().eq('id', b.id).eq('version', cur.version).select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error('Shipment vừa được người khác cập nhật hoặc tài khoản không có quyền xoá. Hãy tải lại trang.')
+}
+
 /** Quick dispatch update of one unit with optimistic locking */
 export async function updateUnit(u: BookingUnit, patch: Partial<BookingUnit>): Promise<BookingUnit> {
   const { data, error } = await supabase
