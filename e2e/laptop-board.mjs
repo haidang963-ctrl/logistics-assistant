@@ -91,6 +91,19 @@ try {
   must((await api(`reminders?booking_id=eq.${id}&status=eq.open&source=in.(booking_empty_return,unit_empty_return)`)).length === 2, 'nhắc việc trả rỗng: 1 chung + 1 riêng xe 2')
   ok('New Booking nhập khẩu 2 xe: kiểm ô thiếu / ngày sai, tài xế tự điền, hạn riêng từng xe có nhắc việc riêng')
 
+  // Thu lại ngay sau khi tạo: shipment mới phải nằm trong danh sách, kể cả khi đang lọc
+  await op.getByRole('button', { name: /Thu lại/ }).click()
+  await page.getByTestId('bk-row').filter({ hasText: '[TEST] KHÁCH NHẬP A' }).waitFor({ timeout: 5000 })
+  await page.goto(`${BASE}/?status=Delivered`)
+  await page.getByRole('link', { name: 'New shipment' }).click()
+  await nb.getByLabel('Tên khách hàng').fill('[TEST] TẠO KHI ĐANG LỌC'); await nb.getByRole('button', { name: 'Lưu shipment' }).click()
+  await op.waitFor(); const loc2 = page.url().split('/').pop()
+  await op.getByRole('button', { name: /Thu lại/ }).click()
+  await page.getByTestId('bk-row').filter({ hasText: '[TEST] TẠO KHI ĐANG LỌC' }).waitFor({ timeout: 5000 })
+  must(new URL(page.url()).search === '', 'bộ lọc cũ phải được bỏ sau khi tạo')
+  await api(`bookings?id=eq.${loc2}`, { method: 'DELETE' })
+  await page.goto(`${BASE}/bookings/${id}`); await op.waitFor()
+
   // ---- 2. Ngày dự kiến gom theo xe
   const dates = op.getByTestId('head-dates')
   must(/1 xe: .*08:00/.test((await dates.innerText()).replace(/\n/g, ' ')) && (await dates.locator('div').count()) === 2, `gom ngày sai: ${await dates.innerText()}`)
