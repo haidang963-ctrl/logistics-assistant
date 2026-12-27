@@ -52,6 +52,11 @@ try {
   for (const [c, lines] of [['[TEST] KHÁCH X', [line('CẢNG CÁT LÁI', 'Tải 10T', 3500000), line('KCN TÂN ĐỨC', 'Tải 5T', 2600000)]], ['[TEST] KHÁCH Y', [line('KCN TÂN ĐỨC', 'Tải 10T', 4100000)]]])
     await rpc('save_customer_quote', { p_org: org_id, p_id: null, p_expected_version: null, p_quote: { customer_name: c, quote_date: today, valid_to: null, vat_text: 'Chưa gồm VAT 8%', terms: '', internal_notes: 'NOI BO BI MAT', copied_from: null }, p_lines: lines })
 
+  const post = (table, body) => api(table, { method: 'POST', body: JSON.stringify({ org_id, ...body }) })
+  const [old] = await post('bookings', { customer_name: '[TEST] KHÁCH CŨ', booking_date: today, unit_count: 1, status: 'New', transport_type: 'Domestic', pickup_location: '[TEST] KHO CŨ', delivery_location: '[TEST] KHO CŨ 2', vehicle_type: '[TEST] XE CŨ' })
+  await post('booking_units', { booking_id: old.id, seq: 1, status: 'New', driver_name: '[TEST] Tài Cũ', driver_phone: '0900000009', truck_plate: '50H-009' })
+  await post('port_fees', { booking_id: old.id, fee_kind: 'lift', amount: 1000, payer: 'us', place: '[TEST] CẢNG CŨ', paid_on: today })
+
   const page = await open(browser, OWNER, { width: 1366, height: 768 })
   const count = async (t) => { await page.locator('.toolbar .count', { hasText: new RegExp(`^${t}$`) }).waitFor() }
   const texts = (l) => page.getByLabel(l, { exact: true }).locator('option').allTextContents()
@@ -64,17 +69,48 @@ try {
     return { name: d.suggestedFilename(), rows, text: JSON.stringify(rows) }
   }
   await page.goto(`${BASE}/quotations`)
-  await page.getByRole('button', { name: 'Giá nhà vận tải', exact: true }).click()
-  await count('5 giá')
+  await count('5 giá') // vào thẳng bảng giá, không còn thẻ Tra giá
+  must(!(await page.getByRole('button', { name: 'Tra giá', exact: true }).count()), 'còn thẻ Tra giá')
   must((await texts('Lọc loại xe')).join() === 'Mọi loại xe,Cont 40,Tải 2T,Tải 5T,Tải 10T', `loại xe: ${await texts('Lọc loại xe')}`)
   must((await texts('Lọc tuyến')).length === 4, `tuyến gộp tên viết khác: ${await texts('Lọc tuyến')}`)
   await page.screenshot({ path: `${SHOTS}/q1-nvt.png` })
+  for (const width of [1100, 1366, 1920]) { // phần đầu gọn: bảng bắt đầu sớm, không tràn ngang
+    await page.setViewportSize({ width, height: 768 })
+    const h = await page.evaluate(() => document.querySelector('[data-testid=rate-table]').getBoundingClientRect().top - document.querySelector('.qt-page').getBoundingClientRect().top)
+    await page.screenshot({ path: `${SHOTS}/q-w${width}.png` })
+    must(h < 100, `phần đầu cao ${h}px ở ${width}`)
+    must(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `tràn ngang ở ${width}`)
+    console.log(`  ${width}: phần đầu ${h}px`)
+  }
+  await page.setViewportSize({ width: 1366, height: 768 })
   const col = () => page.getByTestId('rate-table').locator('tbody tr td:nth-child(3)').allTextContents()
   const head = page.getByRole('columnheader', { name: 'Loại xe' }).getByRole('button')
   await head.click(); must((await col()).join() === 'Cont 40,Tải 2T,Tải 5T,Tải 10T,Tải 10T', `xếp A→Z: ${await col()}`)
   await head.click(); must((await col()).join() === 'Tải 10T,Tải 10T,Tải 5T,Tải 2T,Cont 40', `xếp Z→A: ${await col()}`)
   await page.screenshot({ path: `${SHOTS}/q1b-sort.png` })
   ok('bấm tiêu đề cột để xếp A→Z / Z→A')
+  await page.getByRole('columnheader', { name: 'Đơn giá' }).getByRole('button', { name: /Đơn giá/ }).first().click()
+  must(/^1\.500\.000/.test((await page.getByTestId('rate-table').locator('tbody tr td:nth-child(4)').allTextContents())[0]), 'rẻ nhất lên đầu')
+  ok('bấm Đơn giá: rẻ nhất lên đầu')
+  await page.getByRole('button', { name: 'Thêm giá NVT' }).click()
+  const hints = () => page.getByRole('dialog').getByLabel('Điểm lấy hàng', { exact: true }).evaluate((i) => [...document.getElementById(i.dataset.combo).options].map((o) => o.value))
+  await page.waitForFunction(() => [...document.querySelectorAll('[role=dialog] datalist option')].some((o) => o.value === 'KHO QUẬN 7'))
+  const seen = await hints()
+  must(['KCN PHƯỚC ĐÔNG', 'KCN TÂN ĐỨC', 'KHO QUẬN 7'].every((x) => seen.includes(x)) && seen.filter((x) => /c[aả]ng c[aá]t l[aá]i/i.test(x)).length === 1, `gợi ý: ${seen}`)
+  // Ô đã có dữ liệu: bấm vào vẫn hiện TẤT CẢ mục, đánh dấu mục đang chọn; gõ thì lọc bỏ dấu; phím mũi tên + Enter; Esc chỉ đóng danh sách
+  const box = page.getByRole('dialog').getByLabel('Điểm lấy hàng', { exact: true }), pop = page.getByRole('listbox', { name: 'Gợi ý' })
+  await box.click(); const total = await pop.getByRole('option').count(); must(total === seen.length, `hiện ${total}/${seen.length}`)
+  await pop.getByRole('option', { name: 'KCN PHƯỚC ĐÔNG', exact: true }).click(); await pop.waitFor({ state: 'detached' })
+  must(await box.inputValue() === 'KCN PHƯỚC ĐÔNG', 'chọn vào ô')
+  await box.click(); must(await pop.getByRole('option').count() === total, 'ô đã có dữ liệu phải hiện đủ')
+  must(await pop.locator('[aria-selected=true]').innerText() === 'KCN PHƯỚC ĐÔNG', 'đánh dấu mục đang chọn')
+  await page.screenshot({ path: `${SHOTS}/q5-goi-y.png` })
+  await page.keyboard.press('Escape'); await pop.waitFor({ state: 'detached' }); must(await box.isVisible(), 'Esc chỉ đóng danh sách')
+  await box.fill('quan 7'); must(await pop.getByRole('option').count() === 1, 'lọc bỏ dấu')
+  await box.press('ArrowDown'); await box.press('Enter'); must(await box.inputValue() === 'KHO QUẬN 7', 'chọn bằng phím')
+  ok('ô gợi ý: đã có dữ liệu vẫn hiện đủ mục, gõ để lọc, chọn bằng chuột / phím')
+  await page.getByRole('dialog').getByRole('button', { name: 'Huỷ', exact: true }).click()
+  ok('Thêm giá: gợi ý cả địa điểm đã dùng dù chưa có trong Danh mục')
   await page.getByLabel('Lọc tuyến').selectOption({ label: 'KCN PHƯỚC ĐÔNG → CẢNG CÁT LÁI' }); await count('3 giá')
   await page.getByLabel('Lọc loại xe').selectOption({ label: 'Tải 10T' }); await count('2 giá')
   must(!(await texts('Lọc loại xe')).includes('Cont 40'), 'ô loại xe chỉ còn loại có ở tuyến')
@@ -97,6 +133,20 @@ try {
   must(b.rows.filter((r) => /^BG-/.test(r[0])).length === 1 && b.text.includes('2600000') && !b.text.includes('3500000'), b.text)
   ok('báo giá khách: lọc + Excel đúng dòng, không có giá mua / ghi chú nội bộ')
 
+  // Mọi ô gợi ý: tên đã dùng trong shipment / phí nhưng chưa có trong Danh mục
+  const opts = (p, label) => p.getByLabel(label, { exact: true }).first().evaluate((i) => [...document.getElementById(i.dataset.combo).options].map((o) => o.value))
+  const wants = { 'Tên khách hàng': '[TEST] KHÁCH CŨ', 'Từ: điểm lấy hàng': '[TEST] KHO CŨ', 'Đến: điểm giao hàng': 'KHO QUẬN 7', 'Nhà vận tải': '[TEST] NVT A' }
+  const hintsOk = async (p, where) => {
+    await p.waitForFunction(() => [...document.querySelectorAll('datalist option')].some((o) => o.value === '[TEST] KHO CŨ'))
+    for (const [l, v] of Object.entries(wants)) must((await opts(p, l)).includes(v), `${where}: ô ${l} thiếu ${v}`)
+    const all = await p.evaluate(() => [...document.querySelectorAll('datalist option')].map((o) => o.value))
+    for (const v of ['[TEST] XE CŨ', '[TEST] Tài Cũ']) must(all.includes(v), `${where}: thiếu ${v}`)
+  }
+  await page.goto(`${BASE}/bookings/new`); await hintsOk(page, 'laptop')
+  await page.goto(`${BASE}/phi-cang`)
+  await page.waitForFunction(() => [...document.querySelectorAll('select[aria-label="Nơi thu"] option')].some((o) => o.value === '[TEST] CẢNG CŨ'))
+  ok('laptop: shipment mới và Port fees gợi ý đủ khách, địa điểm, nhà vận tải, loại xe, tài xế, nơi thu')
+
   const m = await open(browser, OWNER, { width: 390, height: 844 })
   await m.goto(`${BASE}/quotations`)
   await m.getByRole('button', { name: 'Giá nhà vận tải', exact: true }).click()
@@ -105,6 +155,11 @@ try {
   must(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'tràn ngang')
   await m.screenshot({ path: `${SHOTS}/q4-dt.png` })
   ok('điện thoại: có ô lọc, không tràn ngang')
+  await m.goto(`${BASE}/bookings/new`); await hintsOk(m, 'điện thoại')
+  await m.getByLabel('Từ: điểm lấy hàng').tap(); await m.getByRole('option', { name: 'KHO QUẬN 7', exact: true }).tap()
+  await m.getByLabel('Từ: điểm lấy hàng').tap(); must(await m.getByRole('option').count() > 3, 'điện thoại: hiện đủ mục')
+  await m.screenshot({ path: `${SHOTS}/q6-dt-goi-y.png` })
+  ok('điện thoại: shipment mới gợi ý đủ')
   must(!errors.length, errors.join('\n'))
   console.log('QUOTATIONS E2E PASSED')
 } finally { await browser.close() }

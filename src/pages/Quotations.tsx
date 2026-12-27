@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom'
-// Phase 3A: Báo giá – Tra giá + Giá nhà vận tải (+ quyền xem giá mua for the owner). 3B (báo giá khách) comes next.
+// Phase 3A: Báo giá – Giá nhà vận tải (+ quyền xem giá mua for the owner) + báo giá khách. Dang 27/12: bỏ thẻ Tra giá, dùng lọc + xếp theo đơn giá.
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import Icon from '../components/Icon'
 import MasterInput from '../components/MasterInput'
@@ -11,25 +11,28 @@ import CustomerQuotes from './CustomerQuotes'
 import { loadAllMaster, type MasterLists } from '../lib/master'
 import {
   NOT_MIGRATED, SURCHARGES, STATE_LABEL, blankRate, canSeeBuyPrice, cancelRate, fmtMoney, fmtPct, loadBuyPriceAccess,
-  loadRates, lookupRates, moneyDigits, rateDraft, rateState, routeText, saveRate, setBuyPriceAccess,
+  loadRates, moneyDigits, rateDraft, rateState, routeText, saveRate, setBuyPriceAccess,
   type MemberAccess, type RateDraft, type RateState, type SupplierRate,
 } from '../lib/rates'
 import OptSelect from '../components/OptSelect'
 import { downloadSheet, lineMatch, options, ratesSheet, routeOpt, sortRates, typeOpt, type Sort, type SortKey } from '../lib/quoteExcel'
+import { useUsedNames, withUsed } from '../lib/usedNames'
 import { errorText } from '../lib/supabase'
 import { fmtDate, fmtDateTime, vnToday } from '../lib/time'
 
-type Tab = 'lookup' | 'supplier' | 'customer' | 'access'
+type Tab = 'supplier' | 'customer' | 'access'
 const EMPTY_MASTER: MasterLists = { customer: [], supplier: [], location: [], vehicle_type: [] }
 
 export default function Quotations() {
   const org = useOrg()
-  // U5: 2 phần: Báo giá từ nhà cung cấp (Tra giá, Giá NVT, Quyền xem giá mua) và Báo giá cho khách (?phan=khach)
+  // U5: 2 phần: Báo giá từ nhà cung cấp (Giá NVT, Quyền xem giá mua) và Báo giá cho khách (?phan=khach)
   const [params] = useSearchParams()
-  const [tab, setTab] = useState<Tab>(params.get('phan') === 'khach' ? 'customer' : 'lookup')
+  const [tab, setTab] = useState<Tab>(params.get('phan') === 'khach' ? 'customer' : 'supplier')
   const [allowed, setAllowed] = useState<boolean | null | undefined>(undefined) // undefined = loading, null = not migrated
   const [rates, setRates] = useState<SupplierRate[] | null>(null)
-  const [master, setMaster] = useState<MasterLists>(EMPTY_MASTER)
+  const [catalog, setCatalog] = useState<MasterLists>(EMPTY_MASTER)
+  const used = useUsedNames(rates)
+  const master = useMemo(() => withUsed(catalog, used), [catalog, used])
   const [error, setError] = useState('')
   const isOwner = org.role === 'owner'
 
@@ -41,22 +44,21 @@ export default function Quotations() {
     }).catch((e) => setError(errorText(e)))
   }, [org.orgId])
   useEffect(load, [load])
-  useEffect(() => { loadAllMaster(org.orgId).then(setMaster).catch(() => undefined) }, [org.orgId])
+  useEffect(() => { loadAllMaster(org.orgId).then(setCatalog).catch(() => undefined) }, [org.orgId])
 
   return (
-    <section>
+    <section className="qt-page">
       <PageHeader title="Quotations" subtitle="Giá mua của nhà vận tải và giá bán cho khách hàng" />
       <div className="qt-parts">
-        <button type="button" className={`qt-part ${tab !== 'customer' ? 'active' : ''}`} onClick={() => setTab('lookup')} aria-pressed={tab !== 'customer'}>
-          <b>Báo giá từ nhà cung cấp</b><span>Giá nhà vận tải theo tuyến · tra giá</span></button>
+        <button type="button" className={`qt-part ${tab !== 'customer' ? 'active' : ''}`} onClick={() => setTab('supplier')} aria-pressed={tab !== 'customer'}>
+          <b>Báo giá từ nhà cung cấp</b><span>Giá nhà vận tải theo tuyến</span></button>
         <button type="button" className={`qt-part ${tab === 'customer' ? 'active' : ''}`} onClick={() => setTab('customer')} aria-pressed={tab === 'customer'}>
           <b>Báo giá cho khách</b><span>Tạo, gửi, in báo giá có logo</span></button>
       </div>
-      {tab !== 'customer' && (
+      {tab !== 'customer' && isOwner && (
         <div className="tabs">
-          <button className={tab === 'lookup' ? 'active' : ''} onClick={() => setTab('lookup')}>Tra giá</button>
           <button className={tab === 'supplier' ? 'active' : ''} onClick={() => setTab('supplier')}>Giá nhà vận tải</button>
-          {isOwner && <button className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>Quyền xem giá mua</button>}
+          <button className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>Quyền xem giá mua</button>
         </div>
       )}
       {error && <ErrorBox>{error}</ErrorBox>}
@@ -68,47 +70,12 @@ export default function Quotations() {
         : !allowed ? (
           <Card><EmptyState icon="alert" title="Bạn chưa được xem giá mua" >Giá nhà vận tải chỉ chủ tổ chức và người được chủ cho phép mới xem được. Hãy nhờ chủ tổ chức bật quyền cho bạn.</EmptyState></Card>
         ) : !rates ? <Loading />
-        : tab === 'lookup' ? <Lookup rates={rates} master={master} />
         : <SupplierRates rates={rates} master={master} onChanged={load} />}
     </section>
   )
 }
 
-// ---------------------------------------------------------------- Tra giá
-function Lookup({ rates, master }: { rates: SupplierRate[]; master: MasterLists }) {
-  const [from, setFrom] = useState('')
-  const [to, setTo] = useState('')
-  const [type, setType] = useState('')
-  const res = useMemo(() => lookupRates(rates, from, to, type), [rates, from, to, type])
-  const ready = from.trim() || to.trim()
-  const list = res.exact.length ? res.exact : res.similar
-  const best = res.exact[0]
-  return (
-    <>
-      <Card>
-        <div className="form-grid cols-3">
-          <MasterInput label="Điểm lấy hàng" value={from} onChange={setFrom} list={master.location} />
-          <MasterInput label="Điểm giao hàng" value={to} onChange={setTo} list={master.location} />
-          <MasterInput label="Loại xe/cont" value={type} onChange={setType} list={master.vehicle_type} />
-        </div>
-      </Card>
-      {ready && best && (
-        <div className="kpis" data-testid="lookup-best">
-          <div className="kpi" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}><span className="kpi-label">Giá NVT rẻ nhất</span><strong className="kpi-value">{fmtMoney(best.base_price)}</strong>
-            <span className="muted small">{best.supplier_name}{best.expiry_date ? ` · đến ${fmtDate(best.expiry_date)}` : ''}{best.vat_included ? ' · đã gồm VAT' : ' · chưa VAT'}</span></div>
-          <div className="kpi" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}><span className="kpi-label">Số NVT có giá tuyến này</span><strong className="kpi-value">{res.exact.length}</strong>
-            <span className="muted small">còn hiệu lực</span></div>
-        </div>
-      )}
-      <Card flush title={!ready ? 'Chọn tuyến để tra giá' : res.exact.length ? `Giá nhà vận tải còn hiệu lực (${res.exact.length})`
-        : res.similar.length ? `Chưa có giá đúng tuyến – tuyến gần giống (${res.similar.length})` : 'Chưa có giá cho tuyến này'}>
-        {ready && list.length > 0 && <RateTable rates={list} highlightFirst={res.exact.length > 0} testId="lookup-table" />}
-        {ready && !list.length && <div style={{ padding: 16 }} className="muted">Chưa có nhà vận tải nào báo giá tuyến này. Thêm ở tab "Giá nhà vận tải".</div>}
-      </Card>
-    </>
-  )
-}
-
+// ---------------------------------------------------------------- bảng giá
 function Surcharges({ r }: { r: SupplierRate }) {
   return <>{SURCHARGES.map((s) => <td key={s.key} className="tight mono" style={{ textAlign: 'right' }}>
     {r[s.key] == null ? <span className="muted">—</span> : s.pct ? fmtPct(r[s.key]) : fmtMoney(r[s.key])}</td>)}</>
@@ -119,26 +86,26 @@ function stateTag(st: RateState) {
   return <span className={cls} data-testid="rate-state">{STATE_LABEL[st]}</span>
 }
 
-function RateTable({ rates, highlightFirst, onOpen, testId, sort, onSort }: {
-  rates: SupplierRate[]; highlightFirst?: boolean; onOpen?: (r: SupplierRate) => void; testId?: string; sort?: Sort; onSort?: (k: SortKey) => void
+function RateTable({ rates, onOpen, testId, sort, onSort }: {
+  rates: SupplierRate[]; onOpen?: (r: SupplierRate) => void; testId?: string; sort?: Sort; onSort?: (k: SortKey) => void
 }) {
   const today = vnToday()
-  const th = (key: SortKey, label: string) => !onSort ? <th>{label}</th> : (
-    <th aria-sort={sort?.key === key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
-      <button type="button" className={`th-sort ${sort?.key === key ? 'on' : ''}`} title="Bấm để xếp A→Z, bấm lại Z→A" onClick={() => onSort(key)}>
+  const th = (key: SortKey, label: string, right?: boolean) => !onSort ? <th>{label}</th> : (
+    <th style={right ? { textAlign: 'right' } : undefined} aria-sort={sort?.key === key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
+      <button type="button" className={`th-sort ${sort?.key === key ? 'on' : ''}`} title={key === 'price' ? 'Bấm để xếp rẻ → đắt, bấm lại đắt → rẻ' : 'Bấm để xếp A→Z, bấm lại Z→A'} onClick={() => onSort(key)}>
         {label} <span aria-hidden="true">{sort?.key === key ? (sort.desc ? '▼' : '▲') : '↕'}</span></button></th>)
   return (
     <div className="table-scroll">
       <table className="table" data-testid={testId}>
         <thead><tr>
-          {th('supplier', 'Nhà vận tải')}{th('route', 'Tuyến')}{th('type', 'Loại xe')}<th style={{ textAlign: 'right' }}>Đơn giá</th>
+          {th('supplier', 'Nhà vận tải')}{th('route', 'Tuyến')}{th('type', 'Loại xe')}{th('price', 'Đơn giá', true)}
           {SURCHARGES.map((s) => <th key={s.key} style={{ textAlign: 'right' }}>{s.label}<span className="sub">{s.unit}</span></th>)}
           <th>Hiệu lực</th><th>Trạng thái</th>
         </tr></thead>
         <tbody>
-          {rates.map((r, i) => (
-            <tr key={r.id} className={onOpen ? 'clickable' : ''} onClick={() => onOpen?.(r)} style={highlightFirst && i === 0 ? { background: 'var(--success-bg)' } : undefined}>
-              <td><strong>{r.supplier_name}</strong>{highlightFirst && i === 0 && <> <span className="tag ok-tag">Rẻ nhất</span></>}</td>
+          {rates.map((r) => (
+            <tr key={r.id} className={onOpen ? 'clickable' : ''} onClick={() => onOpen?.(r)}>
+              <td><strong>{r.supplier_name}</strong></td>
               <td style={{ minWidth: 220 }}>{routeText(r) || '—'}</td>
               <td className="tight">{r.vehicle_type || '—'}</td>
               <td className="tight mono" style={{ textAlign: 'right' }}><strong>{fmtMoney(r.base_price)}</strong>
@@ -313,7 +280,7 @@ function RateDetail({ rate, history, master, onClose, onChanged }: { rate: Suppl
   if (cancelling) return (
     <ConfirmDialog title="Huỷ giá này?" confirmLabel="Huỷ giá" cancelLabel="Không" danger onCancel={() => setCancelling(false)}
       onConfirm={() => cancelRate(rate, reason).then(() => { toast('Đã huỷ giá (vẫn giữ trong lịch sử).'); onChanged() }).catch((e) => { setError(errorText(e)); setCancelling(false) })}>
-      <p>Giá {fmtMoney(rate.base_price)} của {rate.supplier_name} ({routeText(rate)}) sẽ không còn hiện ở Tra giá. Lịch sử vẫn giữ.</p>
+      <p>Giá {fmtMoney(rate.base_price)} của {rate.supplier_name} ({routeText(rate)}) sẽ không còn trong danh sách còn hiệu lực. Lịch sử vẫn giữ.</p>
       <Field label="Lý do"><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="VD: NVT ngưng chạy tuyến" /></Field>
     </ConfirmDialog>
   )

@@ -28,6 +28,11 @@ describe('lọc và xuất Excel báo giá', () => {
     expect(sortRates(l, { key: 'type', desc: false }).map((r) => r.vehicle_type)).toEqual(['Tải 2T', 'Tải 10T', null])
     expect(sortRates(l, { key: 'type', desc: true }).map((r) => r.vehicle_type)).toEqual(['Tải 10T', 'Tải 2T', null])
   })
+  it('xếp theo đơn giá: rẻ → đắt và ngược lại', () => {
+    const l = [3_000_000, 900_000, 2_000_000].map((base_price) => rate({ base_price }))
+    expect(sortRates(l, { key: 'price', desc: false }).map((r) => r.base_price)).toEqual([900_000, 2_000_000, 3_000_000])
+    expect(sortRates(l, { key: 'price', desc: true })[0].base_price).toBe(3_000_000)
+  })
   it('Excel: tiền là số, đủ cột; file khách không có ghi chú nội bộ', () => {
     const a = ratesSheet([rate({})], '', '2026-12-27')
     expect(a.file).toBe('GIA-NVT_NOI-BO_2026-12-27.xlsx')

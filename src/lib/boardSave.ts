@@ -67,7 +67,8 @@ export const headOf = (b: Booking): Head => ({
 export const blankHead = (): Head => ({ customer_name: '', packing_area: '', pickup_location: '', delivery_location: '', transport_type: 'Domestic',
   transport_type_other: '', supplier_name: '', note: '', booking_date: vnToday(), internal_notes: '' })
 
-export interface SaveCtx { orgId: string; master: MasterLists; drivers: Driver[]; brotex: boolean; has21: boolean }
+/** hints / hintDrivers: chỉ để gợi ý khi gõ (Danh mục + tên đã dùng); lưu thì so với master / drivers thật */
+export interface SaveCtx { orgId: string; master: MasterLists; drivers: Driver[]; brotex: boolean; has21: boolean; hints?: MasterLists; hintDrivers?: Driver[] }
 
 const up = (s: string) => s.trim().toUpperCase()
 const sameDrv = (a: Drv, b: Drv) => a.name.trim() === b.name.trim() && a.phone.trim() === b.phone.trim() && up(a.plate) === up(b.plate)

@@ -1,6 +1,6 @@
 // Tổng quan trên laptop (Dang duyệt 22/12/2026, mẫu docs/mock/laptop-moi): bảng booking, bấm một dòng thì hồ sơ booking sổ ra
 // ngay tại chỗ, giữa hai booking. Địa chỉ /bookings/:id giữ booking đang mở. Điện thoại dùng các trang cũ.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ContLines, ProgressCell, useProgress } from '../components/BookingProgress'
 import BrotexGatePicker from '../components/BrotexGatePicker'
@@ -20,6 +20,7 @@ import type { TransportType } from '../lib/database.types'
 import { loadDrivers, type Driver } from '../lib/drivers'
 import { useAutoRefresh, useUnsavedWarning } from '../lib/hooks'
 import { loadAllMaster, type MasterLists } from '../lib/master'
+import { useUsedNames, withUsed } from '../lib/usedNames'
 import { loadFeeSums } from '../lib/portFees'
 import { fmtMoney } from '../lib/rates'
 import { progressText, unitProgress } from '../lib/status'
@@ -55,6 +56,8 @@ export default function BookingBoard() {
   const [hasBrx, setHasBrx] = useState(false)
   const [has21, setHas21] = useState(true)
   const [master, setMaster] = useState<MasterLists | null>(null)
+  const used = useUsedNames()
+  const hints = useMemo(() => master && withUsed(master, used), [master, used])
   const [drivers, setDrivers] = useState<Driver[]>([])
   const [fees, setFees] = useState<Map<string, number>>(new Map())
   const [gate, setGate] = useState<'pack' | 'deliver' | null>(null)
@@ -181,7 +184,7 @@ export default function BookingBoard() {
           <div className="v">
             {kind === 'all' && <><Icon name="search" size={16} /><input type="search" aria-label="Tìm kiếm" placeholder="Mã shipment, khách, số cont, biển số, tài xế…" value={search} onChange={(e) => setSearch(e.target.value)} /></>}
             {kind === 'customer' && <select aria-label="Khách hàng" value={filter.customer} onChange={(e) => setMany({ customer: e.target.value })}><option value="">Chọn khách hàng…</option>
-              {[...new Set([...(filter.customer ? [filter.customer] : []), ...(master?.customer ?? []).filter((x) => x.active).map((x) => x.name)])].map((n) => <option key={n} value={n}>{n}</option>)}</select>}
+              {[...new Set([...(filter.customer ? [filter.customer] : []), ...(hints?.customer ?? []).filter((x) => x.active).map((x) => x.name)])].map((n) => <option key={n} value={n}>{n}</option>)}</select>}
             {kind === 'status' && <select aria-label="Trạng thái" value={filter.status} onChange={(e) => setMany({ status: e.target.value })}><option value="">Chọn trạng thái…</option>
               <option value="open">Đang chạy</option><option value="Delivered">Đã giao</option><option value="Cancelled">Huỷ chuyến</option></select>}
             {kind === 'date' && <><DateInput aria-label="Ngày đóng / pickup từ" value={filter.from ?? ''} onChange={(v) => setMany({ from: v })} /><span>đến</span>

@@ -13,6 +13,7 @@ import { historyRows } from '../../lib/history'
 import { useOnline } from '../../lib/hooks'
 import { typeLabel } from '../../lib/labels'
 import type { MasterItem, MasterLists } from '../../lib/master'
+import { useUsedNames, withUsed, withUsedDrivers } from '../../lib/usedNames'
 import { useNotifications } from '../../lib/notifications'
 import { loadBookingFees, type PortFee } from '../../lib/portFees'
 import { canSeeUnitBuyPrices, loadUnitBuyPrices, type UnitBuyPrice } from '../../lib/pricing'
@@ -46,6 +47,9 @@ export interface OpenProps {
 }
 
 export default function OpenBooking({ id, master, drivers, has21, startEdit, onClose, onCreated, onChanged, onDirty, phone }: OpenProps) {
+  const used = useUsedNames()
+  const hints = useMemo(() => withUsed(master, used), [master, used])
+  const hintDrivers = useMemo(() => withUsedDrivers(drivers, used), [drivers, used])
   const org = useOrg()
   const toast = useToast()
   const online = useOnline()
@@ -107,7 +111,7 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
   const brxCustomer = cust?.flow === 'brotex_cotton'
   // Luật của database: luồng Brotex = khách Brotex + loại hình Nội địa
   const brotex = head ? brxCustomer && h.transport_type === 'Domestic' : (data?.conts.length ?? 0) > 0 || (brxCustomer && h.transport_type === 'Domestic')
-  const ctx: SaveCtx = { orgId: org.orgId, master, drivers, brotex, has21 }
+  const ctx: SaveCtx = { orgId: org.orgId, master, drivers, brotex, has21, hints, hintDrivers }
 
   const merged = units.map((u) => ({ u, v: { ...valsOf(u, b!, data!.trips), ...edits[u.id] } as UnitVals }))
   const headDirty = !!head && JSON.stringify(head) !== JSON.stringify(b ? headOf(b) : { ...blankHead(), booking_date: head.booking_date })

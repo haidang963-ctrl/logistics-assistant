@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { Field } from './ui'
 import { driverHint, findDriver, type Driver } from '../lib/drivers'
+import { combo } from '../lib/combo'
 
 /** "Tài xế" with suggestions from the driver list. Picking a listed driver calls onPick (fills phone + plate). */
 export default function DriverInput({ value, onChange, onPick, drivers, label = 'Tài xế', className }: {
@@ -10,7 +11,7 @@ export default function DriverInput({ value, onChange, onPick, drivers, label = 
   return (
     <>
     <Field label={label} className={className}>
-      <input list={id} value={value} autoComplete="off"
+      <input {...combo(id)} value={value}
         onChange={(e) => {
           onChange(e.target.value)
           const d = findDriver(drivers, e.target.value)

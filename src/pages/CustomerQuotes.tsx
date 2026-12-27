@@ -18,8 +18,10 @@ import {
 import { SURCHARGES, fmtMoney, lookupRates, moneyDigits, type SupplierRate } from '../lib/rates'
 import OptSelect from '../components/OptSelect'
 import { downloadSheet, options, quoteLines, quotesSheet, routeOpt, typeOpt } from '../lib/quoteExcel'
+import { uniqNames } from '../lib/usedNames'
 import { supabase, errorText } from '../lib/supabase'
 import { fmtDate, vnToday } from '../lib/time'
+import { combo } from '../lib/combo'
 
 function stateTag(st: QuoteState) {
   const cls = st === 'accepted' ? 'tag ok-tag' : st === 'sent' ? 'tag info-tag' : st === 'rejected' || st === 'cancelled' || st === 'expired' ? 'tag danger' : 'tag'
@@ -38,7 +40,7 @@ export default function CustomerQuotes({ rates, master }: { rates: SupplierRate[
   if (error) return <ErrorBox>{error}</ErrorBox>
   if (quotes === undefined) return <Loading />
   if (quotes === null) return <Card><EmptyState icon="db" title="Chưa sẵn sàng">{QUOTES_NOT_MIGRATED}</EmptyState></Card>
-  if (open) return <QuoteEditor key={'id' in open ? open.id : 'new'} open={open} rates={rates} master={master}
+  if (open) return <QuoteEditor key={'id' in open ? open.id : 'new'} open={open} rates={rates} master={master} vatTexts={quotes.map((x) => x.vat_text)}
     onBack={() => { setOpen(null); load() }} onOpen={(o) => { setOpen(o); load() }} />
   return <QuoteList quotes={quotes} onOpen={setOpen} />
 }
@@ -168,8 +170,8 @@ function MoneyCell({ label, value, onChange, pct, disabled }: { label: string; v
         onChange={(e) => onChange(moneyDigits(e.target.value))} />
 }
 
-function QuoteEditor({ open, rates, master, onBack, onOpen }: {
-  open: Exclude<Open, null>; rates: SupplierRate[] | null; master: MasterLists; onBack: () => void; onOpen: (o: Open) => void
+function QuoteEditor({ open, rates, master, vatTexts, onBack, onOpen }: {
+  vatTexts: (string | null)[]; open: Exclude<Open, null>; rates: SupplierRate[] | null; master: MasterLists; onBack: () => void; onOpen: (o: Open) => void
 }) {
   const org = useOrg()
   const toast = useToast()
@@ -274,8 +276,8 @@ function QuoteEditor({ open, rates, master, onBack, onOpen }: {
             <MasterInput label="Khách hàng" required value={d.customer_name} list={master.customer} onChange={(v) => setD({ ...d, customer_name: v })} />
             <Field label="Ngày báo giá"><DateInput aria-label="Ngày báo giá" value={d.quote_date} onChange={(v) => setD({ ...d, quote_date: v })} /></Field>
             <Field label="Hiệu lực đến"><DateInput aria-label="Hiệu lực đến" value={d.valid_to} onChange={(v) => setD({ ...d, valid_to: v })} /></Field>
-            <Field label="Giá"><input aria-label="Giá (VAT)" value={d.vat_text} list="vat-options" onChange={(e) => setD({ ...d, vat_text: e.target.value })} />
-              <datalist id="vat-options"><option value="Chưa gồm VAT 8%" /><option value="Chưa gồm VAT 10%" /><option value="Đã gồm VAT" /></datalist></Field>
+            <Field label="Giá"><input aria-label="Giá (VAT)" value={d.vat_text} {...combo('vat-options')} onChange={(e) => setD({ ...d, vat_text: e.target.value })} />
+              <datalist id="vat-options">{uniqNames(['Chưa gồm VAT 8%', 'Chưa gồm VAT 10%', 'Đã gồm VAT', ...vatTexts]).map((v) => <option key={v} value={v} />)}</datalist></Field>
           </div>
         </Card>
 
@@ -293,9 +295,9 @@ function QuoteEditor({ open, rates, master, onBack, onOpen }: {
               return (
                 <tr key={i} data-testid="quote-line">
                   <td className="tight">{i + 1}</td>
-                  <td><input className="cell-input wide" aria-label={`Điểm lấy ${i + 1}`} list="ql-loc" value={l.route_from} onChange={(e) => setLine(i, { route_from: e.target.value })} /></td>
-                  <td><input className="cell-input wide" aria-label={`Điểm giao ${i + 1}`} list="ql-loc" value={l.route_to} onChange={(e) => setLine(i, { route_to: e.target.value })} /></td>
-                  <td><input className="cell-input" aria-label={`Loại xe ${i + 1}`} list="ql-type" value={l.vehicle_type} onChange={(e) => setLine(i, { vehicle_type: e.target.value })} /></td>
+                  <td><input className="cell-input wide" aria-label={`Điểm lấy ${i + 1}`} {...combo('ql-loc')} value={l.route_from} onChange={(e) => setLine(i, { route_from: e.target.value })} /></td>
+                  <td><input className="cell-input wide" aria-label={`Điểm giao ${i + 1}`} {...combo('ql-loc')} value={l.route_to} onChange={(e) => setLine(i, { route_to: e.target.value })} /></td>
+                  <td><input className="cell-input" aria-label={`Loại xe ${i + 1}`} {...combo('ql-type')} value={l.vehicle_type} onChange={(e) => setLine(i, { vehicle_type: e.target.value })} /></td>
                   <td><MoneyCell label={`Đơn giá ${i + 1}`} value={l.price} onChange={(v) => setLine(i, { price: v })} /></td>
                   {SURCHARGES.map((s) => <td key={s.key}><MoneyCell label={`${s.label} ${i + 1}`} pct={s.pct} value={l[s.key as keyof LineDraft]}
                     onChange={(v) => setLine(i, { [s.key]: v })} /></td>)}

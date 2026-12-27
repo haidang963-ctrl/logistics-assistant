@@ -40,16 +40,16 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
   const more = groups.length > MAX_LINES && <button type="button" className="lk" onClick={() => setAll((x) => !x)}>{all ? 'Thu gọn' : `+ ${rest} xe khác`}</button>
   if (phone && editing) return (
     <div className="bh sua">
-      <L label="Tên khách *"><T name="Tên khách hàng" className="big" placeholder="Chọn hoặc gõ tên khách" value={h.customer_name} list={names(ctx.master.customer)} onChange={(v) => set({ customer_name: v })} /></L>
+      <L label="Tên khách *"><T name="Tên khách hàng" className="big" placeholder="Chọn hoặc gõ tên khách" value={h.customer_name} list={names((ctx.hints ?? ctx.master).customer)} onChange={(v) => set({ customer_name: v })} /></L>
       <div className="hai">
-        <L label="Từ"><T name="Từ: điểm lấy hàng" placeholder="Điểm lấy hàng" value={h.pickup_location} list={names(ctx.master.location)} onChange={(v) => set({ pickup_location: v })} /></L>
-        <L label="Đến"><T name="Đến: điểm giao hàng" placeholder="Điểm giao hàng" value={h.delivery_location} list={names(ctx.master.location)} onChange={(v) => set({ delivery_location: v })} /></L>
+        <L label="Từ"><T name="Từ: điểm lấy hàng" placeholder="Điểm lấy hàng" value={h.pickup_location} list={names((ctx.hints ?? ctx.master).location)} onChange={(v) => set({ pickup_location: v })} /></L>
+        <L label="Đến"><T name="Đến: điểm giao hàng" placeholder="Điểm giao hàng" value={h.delivery_location} list={names((ctx.hints ?? ctx.master).location)} onChange={(v) => set({ delivery_location: v })} /></L>
       </div>
       <div className="nhan">Khu vực đóng hàng <small>(chọn nhiều, để trống được)</small></div>
       <AreaChips value={h.packing_area} onChange={(v) => set({ packing_area: v })} />
       <L label="Loại hình">{typePick}</L>
       {otherType}{warn}
-      <L label="Nhà vận tải"><T name="Nhà vận tải" placeholder="Chọn hoặc gõ tên" value={h.supplier_name} list={names(ctx.master.supplier)} onChange={(v) => set({ supplier_name: v })} /></L>
+      <L label="Nhà vận tải"><T name="Nhà vận tải" placeholder="Chọn hoặc gõ tên" value={h.supplier_name} list={names((ctx.hints ?? ctx.master).supplier)} onChange={(v) => set({ supplier_name: v })} /></L>
       {note}
     </div>
   )
@@ -81,14 +81,14 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
         </>}
       </div>
       {editing ? (
-        <div className="l one"><T name="Tên khách hàng" className="big" width={300} placeholder="Tên khách hàng *" value={h.customer_name} list={names(ctx.master.customer)} onChange={(v) => set({ customer_name: v })} />
+        <div className="l one"><T name="Tên khách hàng" className="big" width={300} placeholder="Tên khách hàng *" value={h.customer_name} list={names((ctx.hints ?? ctx.master).customer)} onChange={(v) => set({ customer_name: v })} />
           <AreaPicker value={h.packing_area} onChange={(v) => set({ packing_area: v })} /></div>
       ) : <button type="button" className="nm" aria-expanded="true" title="Bấm để thu lại" onClick={onClose}>{h.customer_name}{h.packing_area ? ` - ${h.packing_area}` : ''}</button>}
       <div className="l">{code ? <><span className="code">{code}</span><Status3 status={status ?? ''} /></> : <span className="auto">Số shipment: máy tự đặt khi lưu</span>}</div>
       {editing ? (
         <div className="l">
-          <T name="Từ: điểm lấy hàng" placeholder="Từ: điểm lấy hàng" width={250} value={h.pickup_location} list={names(ctx.master.location)} onChange={(v) => set({ pickup_location: v })} /> →
-          <T name="Đến: điểm giao hàng" placeholder="Đến: điểm giao hàng" width={250} value={h.delivery_location} list={names(ctx.master.location)} onChange={(v) => set({ delivery_location: v })} /> ·
+          <T name="Từ: điểm lấy hàng" placeholder="Từ: điểm lấy hàng" width={250} value={h.pickup_location} list={names((ctx.hints ?? ctx.master).location)} onChange={(v) => set({ pickup_location: v })} /> →
+          <T name="Đến: điểm giao hàng" placeholder="Đến: điểm giao hàng" width={250} value={h.delivery_location} list={names((ctx.hints ?? ctx.master).location)} onChange={(v) => set({ delivery_location: v })} /> ·
           <span className="auto">{mix} (theo thẻ xe)</span> ·
           {typePick}
           {otherType}
@@ -101,7 +101,7 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
             {shown.map((g, i) => <div key={i}>{groups.length > 1 && <b>{g.n} xe: </b>}{dateGroupText(g, imp).replace(/^c/, (c) => (groups.length > 1 ? c : 'C'))}</div>)}
             {more}
           </div>}
-      <div className="l m">Nhà vận tải: {editing ? <T name="Nhà vận tải" placeholder="Chọn nhà vận tải" width={220} value={h.supplier_name} list={names(ctx.master.supplier)} onChange={(v) => set({ supplier_name: v })} /> : h.supplier_name || '—'}</div>
+      <div className="l m">Nhà vận tải: {editing ? <T name="Nhà vận tải" placeholder="Chọn nhà vận tải" width={220} value={h.supplier_name} list={names((ctx.hints ?? ctx.master).supplier)} onChange={(v) => set({ supplier_name: v })} /> : h.supplier_name || '—'}</div>
       {note}
     </div>
   )

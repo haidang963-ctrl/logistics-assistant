@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { DateInput } from '../components/DateTimeInputs'
@@ -14,6 +14,7 @@ import BrotexGatePicker from '../components/BrotexGatePicker'
 import Status3 from '../components/Status3'
 import { ContLines, useProgress } from '../components/BookingProgress'
 import { loadAllMaster, type MasterLists } from '../lib/master'
+import { useUsedNames, withUsed } from '../lib/usedNames'
 import { loadFeeSums } from '../lib/portFees'
 import { fmtMoney } from '../lib/rates'
 import { useAutoRefresh } from '../lib/hooks'
@@ -44,6 +45,8 @@ export default function BookingList() {
   const [hasBrx, setHasBrx] = useState(false)
   const [anchors, setAnchors] = useState<Map<string, BookingAnchor>>(new Map())
   const [master, setMaster] = useState<MasterLists | null>(null)
+  const used = useUsedNames()
+  const hints = useMemo(() => master && withUsed(master, used), [master, used])
   const [xlsBusy, setXlsBusy] = useState(false)
   const [xlsNote, setXlsNote] = useState('')
   const key = params.toString()
@@ -206,7 +209,7 @@ export default function BookingList() {
             <label>Khách hàng
               <select value={filter.customer} onChange={(e) => setParam('customer', e.target.value)}>
                 <option value="">Tất cả</option>
-                {opts(master?.customer, filter.customer ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
+                {opts(hints?.customer, filter.customer ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
               </select></label>
             <span className="m-range">Ngày vận chuyển
               <span><DateInput aria-label="Từ ngày" value={filter.from ?? ''} onChange={(v) => setParam('from', v)} />
@@ -214,12 +217,12 @@ export default function BookingList() {
             <label>Loại xe / cont
               <select value={filter.vehicleType} onChange={(e) => setParam('vtype', e.target.value)}>
                 <option value="">Tất cả</option>
-                {opts(master?.vehicle_type, filter.vehicleType ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
+                {opts(hints?.vehicle_type, filter.vehicleType ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
               </select></label>
             <label>Nhà vận tải
               <select value={filter.supplier} onChange={(e) => setParam('supplier', e.target.value)}>
                 <option value="">Tất cả</option>
-                {opts(master?.supplier, filter.supplier ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
+                {opts(hints?.supplier, filter.supplier ?? '').map((n) => <option key={n} value={n}>{n}</option>)}
               </select></label>
             {(hasBrx || filter.anchor) && <label>Neo
               <select value={filter.anchor} onChange={(e) => setParam('anchor', e.target.value)}>

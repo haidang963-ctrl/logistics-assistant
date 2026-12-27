@@ -4,6 +4,7 @@ import Icon from '../components/Icon'
 import { useToast } from '../components/toast'
 import { Dialog, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
+import { useUsedNames, withUsed } from '../lib/usedNames'
 import { isMapUrl, loadMaster, MASTER_LABEL, saveMaster, type MasterItem, type MasterKind } from '../lib/master'
 import { errorText } from '../lib/supabase'
 import MasterInput from '../components/MasterInput'
@@ -176,6 +177,7 @@ function DriverList() {
   const [editing, setEditing] = useState<DriverDraft | null>(null)
   const [q, setQ] = useState('')
   const [showInactive, setShowInactive] = useState(false)
+  const used = useUsedNames()
   const load = useCallback(() => {
     loadDrivers(org.orgId).then(setItems).catch((e) => setError(errorText(e)))
     loadMaster(org.orgId, 'supplier').then(setSuppliers).catch(() => {})
@@ -213,7 +215,7 @@ function DriverList() {
           ))}
         </ul>
       )}
-      {editing && <DriverEdit item={editing} suppliers={suppliers} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
+      {editing && <DriverEdit item={editing} suppliers={withUsed({ customer: [], supplier: suppliers, location: [], vehicle_type: [] }, { supplier: used.supplier }).supplier} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load() }} />}
     </div>
   )
 }

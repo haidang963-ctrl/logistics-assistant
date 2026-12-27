@@ -62,7 +62,7 @@ export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, canc
         </div>
         <div className={`gr ${cont ? 'g3' : 'g2'}`}>
           <L label={cont ? 'Loại xe / cont' : 'Loại xe'}><T name={`Loại xe ${n}`} value={v.vehicle_type} disabled={off} placeholder={type === 'Domestic' ? 'VD: Tải 5T' : 'VD: 40HC'} max={100}
-            list={ctx.master.vehicle_type.filter((x) => x.active).map((x) => x.name)} onChange={(x) => set({ vehicle_type: x })} /></L>
+            list={(ctx.hints ?? ctx.master).vehicle_type.filter((x) => x.active).map((x) => x.name)} onChange={(x) => set({ vehicle_type: x })} /></L>
           {cont && <><L label="Số container"><T name={`Số container ${n}`} upper value={v.container_no} disabled={off} placeholder="Chưa có số" max={50} onChange={(x) => set({ container_no: x })} /></L>
             <L label="Số seal"><T name={`Số seal ${n}`} upper value={v.seal_no} disabled={off} max={50} onChange={(x) => set({ seal_no: x })} /></L></>}
         </div>
@@ -73,8 +73,8 @@ export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, canc
             {(type === 'Export' || v.cutoff_at) && <L label="Giờ cắt máng"><DT name={`Giờ cắt máng ${u}`} defTime="17:00" value={v.cutoff_at} disabled={off || !ctx.has21} onChange={(x) => set({ cutoff_at: x })} /></L>}
           </div>
         )}
-        <DriverRow title={brx ? 'Tài xế đóng hàng' : 'Tài xế'} unit={u} d={v.driver} set={(d) => set({ driver: d })} drivers={ctx.drivers} disabled={off} />
-        {brx && <DriverRow title="Tài xế kéo giao" unit={u} d={v.del} set={(d) => set({ del: d })} drivers={ctx.drivers} disabled={off} />}
+        <DriverRow title={brx ? 'Tài xế đóng hàng' : 'Tài xế'} unit={u} d={v.driver} set={(d) => set({ driver: d })} drivers={ctx.drivers} hints={ctx.hintDrivers} disabled={off} />
+        {brx && <DriverRow title="Tài xế kéo giao" unit={u} d={v.del} set={(d) => set({ del: d })} drivers={ctx.drivers} hints={ctx.hintDrivers} disabled={off} />}
         <div className="gr tg">
           <span /><span className="th">Dự kiến</span><span className="th">Thực tế (theo tiến độ)</span>
           <b>{w}</b>

@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import { inMaster, type MasterItem } from '../lib/master'
 import { Field } from './ui'
+import { combo } from '../lib/combo'
 
 interface Props {
   label: string
@@ -25,8 +26,8 @@ export default function MasterInput({ label, value, onChange, list, required, sa
           Lưu “{value.trim()}” vào danh mục
         </label>
       ) : undefined}>
-      <input list={id} value={value} onChange={(e) => onChange(e.target.value)} required={required}
-        autoComplete="off" enterKeyHint="next" />
+      <input {...combo(id)} value={value} onChange={(e) => onChange(e.target.value)} required={required}
+        enterKeyHint="next" />
       <datalist id={id}>
         {list.filter((i) => i.active).map((i) => <option key={i.id} value={i.name} />)}
       </datalist>

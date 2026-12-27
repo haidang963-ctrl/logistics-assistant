@@ -4,6 +4,7 @@ import { AREAS, formatArea, parseArea } from '../../lib/board'
 import { findDriver, driverHint, type Driver } from '../../lib/drivers'
 import type { Drv } from '../../lib/boardSave'
 import Icon from '../Icon'
+import { combo } from '../../lib/combo'
 
 const PATHS = { down: 'M6 9l6 6 6-6', up: 'M6 15l6-6 6 6' }
 export function Arrow({ dir, size = 16 }: { dir: 'down' | 'up'; size?: number }) {
@@ -22,7 +23,7 @@ export function T({ value, onChange, name, list, placeholder, className = '', up
   return (
     <>
       <input className={`i ${className}`} style={width ? { width } : undefined} aria-label={name} value={value} placeholder={placeholder} disabled={disabled} type={type}
-        list={list ? id : undefined} autoComplete="off" spellCheck={false} maxLength={max} onChange={(e) => onChange(upper ? e.target.value.toUpperCase() : e.target.value)} />
+        autoComplete="off" {...combo(list && id)} spellCheck={false} maxLength={max} onChange={(e) => onChange(upper ? e.target.value.toUpperCase() : e.target.value)} />
       {list && <datalist id={id}>{list.map((n) => <option key={n} value={n} />)}</datalist>}
     </>
   )
@@ -76,19 +77,19 @@ export function AreaChips({ value, onChange }: { value: string; onChange: (v: st
 }
 
 /** Tên · SĐT · Biển số trên một hàng; chọn tài xế trong danh sách thì tự điền SĐT + biển số */
-export function DriverRow({ title, d, set, drivers, disabled, unit }: { title: string; d: Drv; set: (d: Drv) => void; drivers: Driver[]; disabled: boolean; unit: string }) {
+export function DriverRow({ title, d, set, drivers, hints = drivers, disabled, unit }: { title: string; d: Drv; set: (d: Drv) => void; drivers: Driver[]; hints?: Driver[]; disabled: boolean; unit: string }) {
   const id = useId()
   const fresh = !disabled && d.name.trim() && d.phone.trim() && !findDriver(drivers, d.name)
   return (
     <div className="gr dr">
       <h6>{title}{d.phone && <a href={`tel:${d.phone.replace(/\s/g, '')}`}><Icon name="phone" size={13} />Gọi</a>}</h6>
       <L label="Tên tài xế">
-        <input className="i" list={id} value={d.name} disabled={disabled} aria-label={`${title} ${unit}`} placeholder="Chọn hoặc gõ tên" autoComplete="off" maxLength={100}
+        <input className="i" {...combo(id)} value={d.name} disabled={disabled} aria-label={`${title} ${unit}`} placeholder="Chọn hoặc gõ tên" maxLength={100}
           onChange={(e) => {
-            const f = findDriver(drivers, e.target.value)
+            const f = findDriver(hints, e.target.value)
             set(f ? { ...d, name: f.name, phone: f.phone ?? '', plate: f.truck_plate ?? '' } : { ...d, name: e.target.value })
           }} />
-        <datalist id={id}>{drivers.filter((x) => x.active).map((x) => <option key={x.id} value={x.name}>{driverHint(x)}</option>)}</datalist>
+        <datalist id={id}>{hints.filter((x) => x.active).map((x) => <option key={x.id} value={x.name}>{driverHint(x)}</option>)}</datalist>
       </L>
       <L label="SĐT"><T name={`SĐT ${title.toLowerCase()} ${unit}`} type="tel" value={d.phone} disabled={disabled} placeholder="Tự điền" max={30} onChange={(v) => set({ ...d, phone: v })} /></L>
       <L label="Biển số xe"><T name={`Biển số ${title.toLowerCase()} ${unit}`} upper value={d.plate} disabled={disabled} placeholder="Tự điền" max={30} onChange={(v) => set({ ...d, plate: v })} /></L>

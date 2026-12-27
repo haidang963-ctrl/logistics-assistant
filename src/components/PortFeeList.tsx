@@ -8,9 +8,11 @@ import {
   DEPOSIT_LABEL, KINDS, KIND_LABEL, PAYER_LABEL, PLACE_HINTS, contLabel, deletePortFee, feeNames, isDeposit, kindText, loadFeeNames, payerText, portTotals, updatePortFee,
   type PortFee, type PortFeeField,
 } from '../lib/portFees'
+import { uniqNames, useUsedNames } from '../lib/usedNames'
 import { useOrg } from '../lib/auth'
 import { fmtMoney, moneyDigits } from '../lib/rates'
 import { fmtDate, vnToday } from '../lib/time'
+import { combo } from '../lib/combo'
 
 type Val = string | number | boolean | null
 export interface UnitOpt { id: string; label: string }
@@ -44,6 +46,7 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
   units?: UnitOpt[]; readOnly: boolean; onError: (m: string) => void; /** điện thoại: khoản vừa thêm, mở ra nhập luôn */ openId?: string | null
 }) {
   const save = useSaver(rows, setRows, onError)
+  const used = useUsedNames()
   const [toDelete, setToDelete] = useState<PortFee | null>(null)
   const [editing, setEditing] = useState<string | null>(null)
   const [opened, setOpened] = useState(openId)
@@ -67,7 +70,7 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
 
   return (
     <>
-      <datalist id="pf-places">{PLACE_HINTS.map((p) => <option key={p} value={p} />)}</datalist>
+      <datalist id="pf-places">{uniqNames([...PLACE_HINTS, ...(used.place ?? []), ...rows.map((r) => r.place)]).map((p) => <option key={p} value={p} />)}</datalist>
       <FeeNameLists rows={rows} />
       <div className="pf-wrap only-desktop">
         <table className="pf-table">
@@ -181,7 +184,7 @@ export function Cell({ r, f, readOnly, save, placeholder, list, focus }: {
     } else save(r.id, f, text.trim() === '' ? null : text.trim())
   }
   return (
-    <input ref={ref} autoFocus={focus} value={text} readOnly={readOnly} placeholder={readOnly ? '' : placeholder} list={readOnly ? undefined : list}
+    <input ref={ref} autoFocus={focus} value={text} readOnly={readOnly} placeholder={readOnly ? '' : placeholder} {...combo(readOnly ? undefined : list)}
       inputMode={money ? 'numeric' : undefined} maxLength={f === 'notes' ? 1000 : f === 'place' ? 200 : money ? 20 : 100}
       aria-label={{ place: 'Nơi thu', amount: 'Số tiền', invoice_no: 'Số HĐ', notes: 'Ghi chú', payer_name: 'Tên người trả', fee_name: 'Tên phí' }[f]}
       onChange={(e) => setText(money ? fmtMoney(moneyDigits(e.target.value)) : e.target.value)}

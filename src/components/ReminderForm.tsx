@@ -12,6 +12,7 @@ import {
 } from '../lib/reminders'
 import { errorText, supabase } from '../lib/supabase'
 import { fmtDateTime } from '../lib/time'
+import { combo } from '../lib/combo'
 
 interface BookingOpt { id: string; booking_code: string; customer_name: string; customer_id: string | null; transport_at: string | null }
 interface UnitOpt { id: string; seq: number; container_no: string | null; truck_plate: string | null; pickup_at: string | null; delivery_at: string | null }
@@ -53,7 +54,7 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
       loadMembers(org.orgId),
       loadMaster(org.orgId, 'customer'),
       supabase.from('bookings').select('id, booking_code, customer_name, customer_id, transport_at').eq('org_id', org.orgId)
-        .order('created_at', { ascending: false }).limit(500),
+        .order('created_at', { ascending: false }).limit(1000),
     ]).then(([m, c, b]) => {
       setMembers(m)
       setCustomers(c)
@@ -150,7 +151,7 @@ export default function ReminderForm({ existing, preset, onClose, onSaved }: {
 
           <div className="form-grid">
             <Field label="Shipment" hint="Không bắt buộc. Gõ mã shipment">
-              <input list="reminder-bookings" value={bookingText} placeholder="HD…" autoCapitalize="characters" autoCorrect="off"
+              <input {...combo('reminder-bookings')} value={bookingText} placeholder="HD…" autoCapitalize="characters" autoCorrect="off"
                 spellCheck={false} onChange={(e) => pickBooking(e.target.value)} />
             </Field>
             <datalist id="reminder-bookings">

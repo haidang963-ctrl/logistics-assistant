@@ -203,8 +203,9 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .th-sort.on span { opacity: 1; }
 .th-sort:hover, .th-sort.on { color: var(--text); }
 .th-sort:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
-.qt-filters { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 100%; }
-.toolbar select { width: auto; min-width: 150px; max-width: 320px; }
+.qt-filters { display: contents; }
+.qt-bar > .count, .qt-bar > .btn { order: 1; }
+.toolbar select { width: auto; min-width: 150px; max-width: 260px; }
 .toolbar .range { display: flex; align-items: center; gap: 6px; }
 .toolbar .count { margin-left: auto; color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
 .segmented { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; flex: none; }
@@ -393,8 +394,6 @@ a.kpi:hover { border-color: var(--line-strong); text-decoration: none; }
 
   .toolbar { padding: var(--sp-3); }
   .toolbar .search { flex: 1 1 100%; max-width: none; }
-  .qt-filters { display: contents; }
-  .qt-bar > .count, .qt-bar > .btn { order: 1; }
   .toolbar select { flex: 1 1 calc(50% - 6px); min-width: 0; }
   .toolbar .range { flex: 1 1 100%; }
   .toolbar .range .dt-input { flex: 1; width: auto; }
@@ -1615,3 +1614,36 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .ch-2 { grid-template-columns: minmax(0, 1fr); } .ch { padding: 14px 12px; } .ch-bars li { grid-template-columns: 112px 1fr; }
   .rep-bar .segmented { order: 3; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); } .rep-range { order: 4; width: 100%; } .rep-range > :not(.dash) { width: auto; flex: 1; min-width: 0; }
 }
+
+/* Dang 27/12: Quotations trên laptop gọn còn 2 dòng: tên trang + 2 phần + tab, rồi ô tìm + lọc + nút. Điện thoại giữ như cũ. */
+@media (min-width: 761px) {
+  .qt-page { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; }
+  .qt-page > * { flex: 1 1 100%; min-width: 0; }
+  .content > .qt-page > .page-header { flex: 0 0 auto; margin: 0; padding: 0; }
+  .content > .qt-page > .page-header h1 { line-height: 34px; }
+  .qt-page > .page-header .page-subtitle, .qt-part span { display: none !important; }
+  .qt-page > .qt-parts { flex: 0 0 auto; display: flex; gap: 2px; margin: 0; padding: 2px; border-radius: 8px; background: #e6ebf2; }
+  .qt-page .qt-part { min-height: 0; padding: 5px 12px; border: 0; border-radius: 6px; background: none; box-shadow: none; }
+  .qt-page .qt-part b { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .qt-page .qt-part.active { background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .16); }
+  .qt-page .qt-part.active b { color: var(--blue); }
+  .qt-page > .tabs { flex: 1 1 0; min-width: 330px; margin: 0; border-bottom: 0; }
+  .qt-page > .tabs button { padding: 9px 10px; font-size: 13px; white-space: nowrap; }
+}
+@media (min-width: 1080px) {
+  .content > .qt-page .qt-bar { flex-wrap: nowrap; }
+  .qt-page .qt-bar > * { white-space: nowrap; }
+  .content > .qt-page .qt-bar .search { flex: 1 1 150px; min-width: 120px; max-width: 300px; }
+  .content > .qt-page .qt-bar select { padding-left: 8px; padding-right: 4px; flex: 0 1 138px; min-width: 96px; text-overflow: ellipsis; }
+  .content > .qt-page .qt-bar select[aria-label="Lọc tuyến"] { flex: 1 1 170px; max-width: 340px; }
+  .qt-bar .btn { flex: 0 0 auto; }
+}
+
+/* Danh sách gợi ý của app (ComboLayer), thay danh sách của trình duyệt */
+.combo-pop { position: fixed; z-index: 150; margin: 0; padding: 4px; list-style: none; overflow-y: auto; overscroll-behavior: contain; width: max-content; max-width: min(440px, calc(100vw - 16px));
+  background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 24px rgba(16, 24, 40, .18); font-size: 14px; }
+.combo-pop li { padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.combo-pop li small { display: block; color: var(--text-2); font-size: 12px; }
+.combo-pop li:hover, .combo-pop li.on { background: #eef2f7; }
+.combo-pop li[aria-selected=true] { color: var(--blue); font-weight: 600; }
+@media (max-width: 760px) { .combo-pop { font-size: 16px; } .combo-pop li { padding: 11px 12px; } }

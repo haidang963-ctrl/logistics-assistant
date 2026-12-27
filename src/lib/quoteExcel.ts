@@ -18,14 +18,19 @@ export function options(items: Opt[]): Opt[] {
 export const routeOpt = (r: RouteLike): Opt => ({ key: routeKey(r), label: routeText(r) })
 export const typeOpt = (r: { vehicle_type: string | null }): Opt => ({ key: norm(r.vehicle_type), label: (r.vehicle_type ?? '').trim() })
 
-export type SortKey = 'supplier' | 'route' | 'type'
+export type SortKey = 'supplier' | 'route' | 'type' | 'price'
 export interface Sort { key: SortKey; desc: boolean }
 /** Xếp theo cột đã bấm; bằng nhau thì theo nhà vận tải → tuyến → loại xe. Ô trống luôn ở cuối. */
 export function sortRates(rates: SupplierRate[], s: Sort): SupplierRate[] {
-  const val: Record<SortKey, (r: SupplierRate) => string> = { supplier: (r) => r.supplier_name, route: routeText, type: (r) => (r.vehicle_type ?? '').trim() }
+  type TextKey = Exclude<SortKey, 'price'>
+  const val: Record<TextKey, (r: SupplierRate) => string> = { supplier: (r) => r.supplier_name, route: routeText, type: (r) => (r.vehicle_type ?? '').trim() }
   const cmp = (a: string, b: string, dir: number) => (!a || !b ? Number(!a) - Number(!b) : a.localeCompare(b, 'vi', { numeric: true }) * dir)
-  const rest = (['supplier', 'route', 'type'] as SortKey[]).filter((k) => k !== s.key)
-  return [...rates].sort((a, b) => cmp(val[s.key](a), val[s.key](b), s.desc ? -1 : 1) || rest.reduce((n, k) => n || cmp(val[k](a), val[k](b), 1), 0))
+  const first = (a: SupplierRate, b: SupplierRate) => {
+    const dir = s.desc ? -1 : 1
+    return s.key === 'price' ? (Number(a.base_price) - Number(b.base_price)) * dir : cmp(val[s.key](a), val[s.key](b), dir)
+  }
+  const rest = (['supplier', 'route', 'type'] as TextKey[]).filter((k) => k !== s.key)
+  return [...rates].sort((a, b) => first(a, b) || rest.reduce((n, k) => n || cmp(val[k](a), val[k](b), 1), 0))
 }
 
 export interface LineFilter { route: string; type: string }
