@@ -84,12 +84,13 @@ try {
   }
   await page.setViewportSize({ width: 1366, height: 768 })
   const col = () => page.getByTestId('rate-table').locator('tbody tr td:nth-child(3)').allTextContents()
-  const head = page.getByRole('columnheader', { name: 'Loại xe' }).getByRole('button')
-  await head.click(); must((await col()).join() === 'Cont 40,Tải 2T,Tải 5T,Tải 10T,Tải 10T', `xếp A→Z: ${await col()}`)
-  await head.click(); must((await col()).join() === 'Tải 10T,Tải 10T,Tải 5T,Tải 2T,Cont 40', `xếp Z→A: ${await col()}`)
-  await page.screenshot({ path: `${SHOTS}/q1b-sort.png` })
-  ok('bấm tiêu đề cột để xếp A→Z / Z→A')
-  await page.getByRole('columnheader', { name: 'Đơn giá' }).getByRole('button', { name: /Đơn giá/ }).first().click()
+  const sortBy = async (p, label, text) => { await p.getByRole('button', { name: new RegExp(`^${label}( |$)`) }).first().click(); await p.getByRole('menu').getByRole(text === 'Bỏ sắp xếp' ? 'menuitem' : 'menuitemradio', { name: text }).click() }
+  await sortBy(page, 'Loại xe', 'A → Z'); must((await col()).join() === 'Cont 40,Tải 2T,Tải 5T,Tải 10T,Tải 10T', `xếp A→Z: ${await col()}`)
+  await sortBy(page, 'Loại xe', 'Z → A'); must((await col()).join() === 'Tải 10T,Tải 10T,Tải 5T,Tải 2T,Cont 40', `xếp Z→A: ${await col()}`)
+  await page.getByRole('button', { name: /^Loại xe/ }).click(); await page.screenshot({ path: `${SHOTS}/q1b-sort.png` }); await page.keyboard.press('Escape')
+  must(!(await page.getByRole('menu').count()), 'Esc đóng bảng chọn')
+  ok('tiêu đề cột: chọn A → Z / Z → A bằng chữ')
+  await sortBy(page, 'Đơn giá', 'Thấp → Cao')
   must(/^1\.500\.000/.test((await page.getByTestId('rate-table').locator('tbody tr td:nth-child(4)').allTextContents())[0]), 'rẻ nhất lên đầu')
   ok('bấm Đơn giá: rẻ nhất lên đầu')
   await page.getByRole('button', { name: 'Thêm giá NVT' }).click()
@@ -142,6 +143,19 @@ try {
     const all = await p.evaluate(() => [...document.querySelectorAll('datalist option')].map((o) => o.value))
     for (const v of ['[TEST] XE CŨ', '[TEST] Tài Cũ']) must(all.includes(v), `${where}: thiếu ${v}`)
   }
+  await post('bookings', { customer_name: 'ĐẠI [TEST]', booking_date: today, unit_count: 1, status: 'New', transport_type: 'Domestic', pickup_location: 'A', transport_at: `${today}T02:00:00Z` })
+  await post('bookings', { customer_name: 'AN [TEST]', booking_date: today, unit_count: 1, status: 'New', transport_type: 'Domestic', pickup_location: 'Z', transport_at: `${today}T01:00:00Z` })
+  await page.goto(BASE); await page.getByTestId('bk-row').nth(2).waitFor()
+  const cus = async () => (await page.getByTestId('bk-row').locator('.cus').allTextContents()).join()
+  for (const [l, o, want] of [['Khách', 'A → Z', '[TEST] KHÁCH CŨ,AN [TEST],ĐẠI [TEST]'], ['Khách', 'Z → A', 'ĐẠI [TEST],AN [TEST],[TEST] KHÁCH CŨ'], ['Tuyến', 'Z → A', 'AN [TEST],ĐẠI [TEST],[TEST] KHÁCH CŨ'],
+    ['Ngày đóng hàng', 'Sớm → Muộn', 'AN [TEST],ĐẠI [TEST],[TEST] KHÁCH CŨ'], ['Ngày đóng hàng', 'Muộn → Sớm', 'ĐẠI [TEST],AN [TEST],[TEST] KHÁCH CŨ'], ['Mã shipment', 'Cũ → Mới', '[TEST] KHÁCH CŨ,ĐẠI [TEST],AN [TEST]'], ['Mã shipment', 'Bỏ sắp xếp', 'AN [TEST],ĐẠI [TEST],[TEST] KHÁCH CŨ']]) {
+    await sortBy(page, l, o); for (let i = 0; i < 20 && (await cus()) !== want; i++) await page.waitForTimeout(50)
+    must((await cus()) === want, `${l} ${o}: ${await cus()}`)
+  }
+  await sortBy(page, 'Ngày đóng hàng', 'Sớm → Muộn'); await page.getByRole('button', { name: /^Ngày đóng hàng/ }).click(); await page.screenshot({ path: `${SHOTS}/q7-ship-sort.png` }); await page.keyboard.press('Escape')
+  await page.getByTestId('bk-row').first().click(); await page.locator('.op').waitFor(); await page.goBack()
+  must((await page.getByRole('button', { name: /^Ngày đóng hàng/ }).innerText()).includes('Sớm→Muộn'), 'mở shipment rồi quay lại vẫn giữ cách xếp')
+  ok('Shipments: xếp theo mã, khách, tuyến, ngày đóng hàng; giữ khi mở rồi thu shipment')
   await page.goto(`${BASE}/bookings/new`); await hintsOk(page, 'laptop')
   await page.goto(`${BASE}/phi-cang`)
   await page.waitForFunction(() => [...document.querySelectorAll('select[aria-label="Nơi thu"] option')].some((o) => o.value === '[TEST] CẢNG CŨ'))
@@ -149,7 +163,6 @@ try {
 
   const m = await open(browser, OWNER, { width: 390, height: 844 })
   await m.goto(`${BASE}/quotations`)
-  await m.getByRole('button', { name: 'Giá nhà vận tải', exact: true }).click()
   await m.getByLabel('Lọc tuyến').waitFor()
   must(!(await m.getByRole('button', { name: 'Excel', exact: true }).isVisible()), 'điện thoại không có nút Excel ở trang này')
   must(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'tràn ngang')

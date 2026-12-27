@@ -73,7 +73,7 @@ sql(`delete from public.buy_price_viewers where org_id = '${org}' and user_id in
 // ---------- 1. Owner adds 2 routes of one supplier in one go, with surcharge columns
 let p = await open(1366)
 await p.goto(`${BASE}/quotations`)
-await p.getByRole('button', { name: 'Giá nhà vận tải' }).click()
+await p.getByRole('button', { name: /^Báo giá từ nhà cung cấp/ }).click()
 await p.getByRole('button', { name: 'Thêm giá NVT' }).click()
 const d = dialog(p)
 await d.getByRole('combobox', { name: /^Nhà vận tải/ }).fill(SUP)
@@ -113,6 +113,7 @@ await rpc('save_supplier_rate', { p_org: org, p_group: null, p_expected_version:
 await p.reload()
 await p.getByLabel('Lọc tuyến').selectOption({ label: `${FROM} → ${TO}` })
 await p.getByRole('columnheader', { name: 'Đơn giá' }).getByRole('button').click()
+await p.getByRole('menuitemradio', { name: 'Thấp → Cao' }).click()
 const lrows = p.getByTestId('rate-table').locator('tbody tr')
 if ((await lrows.count()) !== 2) fail(`lookup rows ${await lrows.count()}`)
 if (!(await lrows.nth(0).innerText()).includes(SUP2)) fail('cheapest first')
@@ -120,7 +121,7 @@ await p.getByRole('button', { name: 'Xoá lọc' }).click()
 ok('Bấm Đơn giá: NVT rẻ nhất lên đầu (4.200.000)')
 
 // ---------- 3. Cập nhật giá → new version, old one kept in history; Huỷ giá with reason
-await p.getByRole('button', { name: 'Giá nhà vận tải' }).click()
+await p.getByRole('button', { name: /^Báo giá từ nhà cung cấp/ }).click()
 await p.getByLabel('Tìm giá').fill(uniq)
 await p.getByTestId('rate-table').locator('tr', { hasText: SUP }).filter({ hasText: TO2 }).click()
 await dialog(p).getByRole('button', { name: 'Cập nhật giá' }).click()

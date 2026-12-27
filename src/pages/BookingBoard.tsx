@@ -22,6 +22,8 @@ import { useAutoRefresh, useUnsavedWarning } from '../lib/hooks'
 import { loadAllMaster, type MasterLists } from '../lib/master'
 import { useUsedNames, withUsed } from '../lib/usedNames'
 import { loadFeeSums } from '../lib/portFees'
+import SortHead from '../components/SortHead'
+import { parseSort, sortParam, sortShipments, type ListKey } from '../lib/listSort'
 import { fmtMoney } from '../lib/rates'
 import { progressText, unitProgress } from '../lib/status'
 import { errorText } from '../lib/supabase'
@@ -43,7 +45,10 @@ export default function BookingBoard() {
   const p = (k: string) => params.get(k) ?? ''
   const filter: BookingFilter = { search: p('q'), status: p('status') as BookingFilter['status'], transportType: p('type') as TransportType | '', from: p('from'), to: p('to'),
     customer: p('customer'), vehicleType: p('vtype'), supplier: p('supplier'), anchor: p('anchor') as BookingFilter['anchor'] }
-  const key = params.toString()
+  const sort = parseSort(params.get('xep'))
+  const setSort = (k: ListKey) => (desc: boolean | null) => setMany({ xep: sortParam(k, desc) })
+  const sorted = (k: ListKey) => (sort?.key === k ? sort.desc : null)
+  const key = [...params].filter(([k]) => k !== 'xep').map((x) => x.join('=')).join('&') // đổi cách xếp thì không phải tải lại
   const [kind, setKind] = useState<Kind>(() => (p('customer') ? 'customer' : p('status') ? 'status' : p('from') || p('to') ? 'date' : 'all'))
   const [search, setSearch] = useState(filter.search ?? '')
 
@@ -92,6 +97,9 @@ export default function BookingBoard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [org.orgId, key])
   useEffect(() => { void loadPages(0) }, [loadPages])
+  // Đang xếp thì phải có đủ danh sách, không chỉ những dòng đã tải
+  const fetchAll = !!sort && more && !loading && !error && page < 40
+  useEffect(() => { if (fetchAll) void loadPages(Math.min(page * 2 + 1, 40)) }, [fetchAll, page, loadPages])
   // Dang 25/12: lấy dữ liệu mới không cần Ctrl+Shift+R (giữ số trang đã tải, không hiện vòng tải)
   const refresh = (quiet: boolean) => { void loadPages(page, quiet); window.dispatchEvent(new Event('la-progress-reload')) }
   useAutoRefresh(() => refresh(true))
@@ -152,7 +160,7 @@ export default function BookingBoard() {
   const view: ReactNode[] = []
   if (openId && !listed) view.push(open || <div className="op" key={openId}><Loading /></div>)
   else if (isNew) view.push(open || <div className="op" key="new"><Loading /></div>)
-  for (const g of groupBookings(rows.map((r) => (r.id === openId && pin.group ? { ...r, status: { run: 'New', done: 'Delivered', cancel: 'Cancelled' }[pin.group] } : r) as BookingListRow))) {
+  for (const g of groupBookings(sortShipments(rows, sort).map((r) => (r.id === openId && pin.group ? { ...r, status: { run: 'New', done: 'Delivered', cancel: 'Cancelled' }[pin.group] } : r) as BookingListRow))) {
     view.push(<div key={`g-${g.key}`} className="grp">{g.label} · {g.rows.length} shipment</div>)
     for (const r of g.rows) {
       if (r.id === openId) { view.push(open || <div className="op" key={r.id}><Loading /></div>); continue }
@@ -191,7 +199,7 @@ export default function BookingBoard() {
               <DateInput aria-label="Ngày đóng / pickup đến" value={filter.to ?? ''} onChange={(v) => setMany({ to: v })} /></>}
           </div>
         </div>
-        {filtered && <button type="button" className="b txt sm" onClick={() => { setKind('all'); setSearch(''); latest.current = new URLSearchParams(); setParams({}, { replace: true }) }}>Xoá lọc{extra ? ' (đang lọc thêm)' : ''}</button>}
+        {filtered && <button type="button" className="b txt sm" onClick={() => { setKind('all'); setSearch(''); const n = new URLSearchParams(sort ? { xep: sortParam(sort.key, sort.desc) } : {}); latest.current = n; setParams(n, { replace: true }) }}>Xoá lọc{extra ? ' (đang lọc thêm)' : ''}</button>}
         <span className="grow st" role="status">{note}</span>
         <button type="button" className="b" disabled={loading} onClick={() => { setNote(''); refresh(false) }} title="Lấy dữ liệu mới nhất" data-testid="bk-reload"><Icon name="refresh" size={16} /> Tải lại</button>
         <button type="button" className="b" disabled={xls} onClick={exportExcel} title="Chỉ các shipment đang lọc (nội bộ, không có giá)"><Icon name="download" size={16} /> {xls ? 'Đang xuất…' : 'Excel'}</button>
@@ -200,7 +208,8 @@ export default function BookingBoard() {
         {org.canEdit && <Link to={`/bookings/new${loc.search}`} className="b pri"><Icon name="plus" size={16} /> New shipment</Link>}
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
-      <div className="g hd"><div>Mã shipment</div><div>Khách · Tuyến</div><div>Số lượng</div><div className="c-sum">Tóm tắt từng xe</div><div>Tiến độ</div><div /></div>
+      <div className="g hd"><div><SortHead label="Mã shipment" kind="code" value={sorted('ma')} onPick={setSort('ma')} /></div>
+        <div className="hd-sorts"><SortHead label="Khách" value={sorted('khach')} onPick={setSort('khach')} /><b>·</b><SortHead label="Tuyến" value={sorted('tuyen')} onPick={setSort('tuyen')} /><b>·</b><SortHead label="Ngày đóng hàng" kind="date" value={sorted('dong')} onPick={setSort('dong')} /></div><div>Số lượng</div><div className="c-sum">Tóm tắt từng xe</div><div>Tiến độ</div><div /></div>
       </div>
       <div className="box">
         {view}

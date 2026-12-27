@@ -14,6 +14,7 @@ import {
   loadRates, moneyDigits, rateDraft, rateState, routeText, saveRate, setBuyPriceAccess,
   type MemberAccess, type RateDraft, type RateState, type SupplierRate,
 } from '../lib/rates'
+import SortHead from '../components/SortHead'
 import OptSelect from '../components/OptSelect'
 import { downloadSheet, lineMatch, options, ratesSheet, routeOpt, sortRates, typeOpt, type Sort, type SortKey } from '../lib/quoteExcel'
 import { useUsedNames, withUsed } from '../lib/usedNames'
@@ -50,17 +51,12 @@ export default function Quotations() {
     <section className="qt-page">
       <PageHeader title="Quotations" subtitle="Giá mua của nhà vận tải và giá bán cho khách hàng" />
       <div className="qt-parts">
-        <button type="button" className={`qt-part ${tab !== 'customer' ? 'active' : ''}`} onClick={() => setTab('supplier')} aria-pressed={tab !== 'customer'}>
+        <button type="button" className={`qt-part ${tab === 'supplier' ? 'active' : ''}`} onClick={() => setTab('supplier')} aria-pressed={tab === 'supplier'}>
           <b>Báo giá từ nhà cung cấp</b><span>Giá nhà vận tải theo tuyến</span></button>
         <button type="button" className={`qt-part ${tab === 'customer' ? 'active' : ''}`} onClick={() => setTab('customer')} aria-pressed={tab === 'customer'}>
           <b>Báo giá cho khách</b><span>Tạo, gửi, in báo giá có logo</span></button>
+        {isOwner && <button type="button" className={`qt-part qt-key ${tab === 'access' ? 'active' : ''}`} onClick={() => setTab('access')} aria-pressed={tab === 'access'}><b>Quyền xem giá mua</b></button>}
       </div>
-      {tab !== 'customer' && isOwner && (
-        <div className="tabs">
-          <button className={tab === 'supplier' ? 'active' : ''} onClick={() => setTab('supplier')}>Giá nhà vận tải</button>
-          <button className={tab === 'access' ? 'active' : ''} onClick={() => setTab('access')}>Quyền xem giá mua</button>
-        </div>
-      )}
       {error && <ErrorBox>{error}</ErrorBox>}
       {tab === 'customer' ? (
         <CustomerQuotes rates={allowed ? rates : null} master={master} />
@@ -87,13 +83,15 @@ function stateTag(st: RateState) {
 }
 
 function RateTable({ rates, onOpen, testId, sort, onSort }: {
-  rates: SupplierRate[]; onOpen?: (r: SupplierRate) => void; testId?: string; sort?: Sort; onSort?: (k: SortKey) => void
+  rates: SupplierRate[]; onOpen?: (r: SupplierRate) => void; testId?: string; sort: Sort | null; onSort: (s: Sort | null) => void
 }) {
   const today = vnToday()
-  const th = (key: SortKey, label: string, right?: boolean) => !onSort ? <th>{label}</th> : (
-    <th style={right ? { textAlign: 'right' } : undefined} aria-sort={sort?.key === key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
-      <button type="button" className={`th-sort ${sort?.key === key ? 'on' : ''}`} title={key === 'price' ? 'Bấm để xếp rẻ → đắt, bấm lại đắt → rẻ' : 'Bấm để xếp A→Z, bấm lại Z→A'} onClick={() => onSort(key)}>
-        {label} <span aria-hidden="true">{sort?.key === key ? (sort.desc ? '▼' : '▲') : '↕'}</span></button></th>)
+  const th = (key: SortKey, label: string, right?: boolean) => {
+    const v = sort?.key === key ? sort.desc : null
+    return (
+      <th style={right ? { textAlign: 'right' } : undefined} aria-sort={v === null ? 'none' : v ? 'descending' : 'ascending'}>
+        <SortHead label={label} kind={key === 'price' ? 'money' : 'text'} value={v} onPick={(desc) => onSort(desc === null ? null : { key, desc })} /></th>)
+  }
   return (
     <div className="table-scroll">
       <table className="table" data-testid={testId}>
@@ -128,7 +126,7 @@ function SupplierRates({ rates, master, onChanged }: { rates: SupplierRate[]; ma
   const [supplier, setSupplier] = useState('')
   const [route, setRoute] = useState('')
   const [type, setType] = useState('')
-  const [sort, setSort] = useState<Sort>({ key: 'supplier', desc: false })
+  const [sort, setSort] = useState<Sort | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [state, setState] = useState<'usable' | 'all' | RateState>('usable')
@@ -145,7 +143,7 @@ function SupplierRates({ rates, master, onChanged }: { rates: SupplierRate[]; ma
   // Mỗi ô chỉ còn các lựa chọn khớp với những ô kia
   const pick = (s: string, rt: string, tp: string) => base.filter((r) => (!s || r.supplier_name === s) && lineMatch(r, { route: rt, type: tp }))
   const nvtOpt = (r: SupplierRate) => ({ key: r.supplier_name, label: r.supplier_name })
-  const shown = sortRates(pick(supplier, route, type), sort)
+  const shown = sortRates(pick(supplier, route, type), sort ?? { key: 'supplier', desc: false })
   const all = { nvt: options(current.map(nvtOpt)), route: options(current.map(routeOpt)), type: options(current.map(typeOpt)) }
   const labelOf = (l: { key: string; label: string }[], k: string) => l.find((o) => o.key === k)?.label
   async function excel() {
@@ -177,7 +175,7 @@ function SupplierRates({ rates, master, onChanged }: { rates: SupplierRate[]; ma
       {error && <ErrorBox>{error}</ErrorBox>}
       {shown.length === 0 ? current.length ? <EmptyState icon="tag" title="Không có giá khớp bộ lọc">Bỏ bớt bộ lọc hoặc bấm "Xoá lọc".</EmptyState> : <EmptyState icon="tag" title="Chưa có giá">Bấm "Thêm giá NVT" để nhập bảng giá nhà vận tải gửi.</EmptyState>
         : <RateTable rates={shown} onOpen={setOpen} testId="rate-table" sort={sort}
-          onSort={(key) => setSort((s) => ({ key, desc: s.key === key && !s.desc }))} />}
+          onSort={setSort} />}
       {adding && <RateDialog master={master} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); onChanged() }} />}
       {open && <RateDetail rate={open} history={rates.filter((r) => r.rate_group_id === open.rate_group_id)} master={master}
         onClose={() => setOpen(null)} onChanged={() => { setOpen(null); onChanged() }} />}

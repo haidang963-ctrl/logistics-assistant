@@ -32,7 +32,7 @@
 /* Bảng */
 .bb .box { background: #fff; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; }
 .bb .g { display: grid; grid-template-columns: 138px minmax(260px, 1fr) 170px 300px 210px 24px; gap: 0 16px; padding: 0 18px; align-items: center; }
-.bb .hd { height: 40px; font-size: 12px; color: var(--t2); font-weight: 600; letter-spacing: .03em; text-transform: uppercase; background: #fff; border: 1px solid var(--line); border-radius: 10px 10px 0 0; }
+.bb .hd { min-height: 40px; font-size: 12px; color: var(--t2); font-weight: 600; letter-spacing: .03em; text-transform: uppercase; background: #fff; border: 1px solid var(--line); border-radius: 10px 10px 0 0; }
 .bb .grp { padding: 10px 18px; background: #f3f4f6; font-size: 12px; font-weight: 700; color: var(--t2); letter-spacing: .04em; text-transform: uppercase; }
 .bb .row { min-height: 74px; padding-top: 8px; padding-bottom: 8px; border-top: 1px solid var(--line); cursor: pointer; }
 .bb .row:hover { background: #f9fafb; }
