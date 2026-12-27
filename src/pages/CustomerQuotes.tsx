@@ -16,8 +16,10 @@ import {
   type LineDraft, type PrintInfo, type Quote, type QuoteDraft, type QuoteState, type QuoteStatus,
 } from '../lib/quotes'
 import { SURCHARGES, fmtMoney, lookupRates, moneyDigits, type SupplierRate } from '../lib/rates'
+import OptSelect from '../components/OptSelect'
+import { downloadSheet, options, quoteLines, quotesSheet, routeOpt, typeOpt } from '../lib/quoteExcel'
 import { supabase, errorText } from '../lib/supabase'
-import { fmtDate } from '../lib/time'
+import { fmtDate, vnToday } from '../lib/time'
 
 function stateTag(st: QuoteState) {
   const cls = st === 'accepted' ? 'tag ok-tag' : st === 'sent' ? 'tag info-tag' : st === 'rejected' || st === 'cancelled' || st === 'expired' ? 'tag danger' : 'tag'
@@ -46,27 +48,54 @@ function QuoteList({ quotes, onOpen }: { quotes: Quote[]; onOpen: (o: Open) => v
   const org = useOrg()
   const [q, setQ] = useState('')
   const [st, setSt] = useState<'' | QuoteState>('')
+  const [cust, setCust] = useState('')
+  const [route, setRoute] = useState('')
+  const [type, setType] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const [printInfo, setPrintInfo] = useState(false)
-  const shown = quotes.filter((x) => {
+  const base = quotes.filter((x) => {
     if (st && quoteState(x) !== st) return false
     const t = q.trim().toLowerCase()
     return !t || [x.quote_code, x.customer_name, ...(x.customer_quote_lines ?? []).flatMap((l) => [l.route_from, l.route_to])]
       .some((v) => (v ?? '').toLowerCase().includes(t))
   })
+  // Mỗi ô chỉ còn các lựa chọn khớp với những ô kia
+  const pick = (c: string, r: string, t: string) => base.filter((x) => (!c || x.customer_name === c) && ((!r && !t) || quoteLines(x, { route: r, type: t }).length > 0))
+  const linesOf = (l: Quote[], r: string, t: string) => l.flatMap((x) => quoteLines(x, { route: r, type: t }))
+  const custOpt = (x: Quote) => ({ key: x.customer_name, label: x.customer_name })
+  const shown = pick(cust, route, type)
+  const all = { cust: options(quotes.map(custOpt)), route: options(linesOf(quotes, '', '').map(routeOpt)), type: options(linesOf(quotes, '', '').map(typeOpt)) }
+  const labelOf = (l: { key: string; label: string }[], k: string) => l.find((o) => o.key === k)?.label
+  async function excel() {
+    setBusy(true); setError('')
+    try {
+      await downloadSheet(quotesSheet(shown, { route, type }, [`Xuất ngày ${fmtDate(vnToday())}`, `${shown.length} phiếu`, cust, labelOf(all.route, route), labelOf(all.type, type), st && QUOTE_STATE_LABEL[st], q.trim() && `tìm "${q.trim()}"`].filter(Boolean).join(' · ')))
+    } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
+  }
   return (
     <div className="card flush">
-      <div className="toolbar">
+      <div className="toolbar qt-bar">
         <div className="search"><Icon name="search" size={16} />
           <input type="search" aria-label="Tìm báo giá" placeholder="Tìm số phiếu, khách hàng, tuyến…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <select aria-label="Trạng thái phiếu" value={st} onChange={(e) => setSt(e.target.value as typeof st)}>
-          <option value="">Mọi trạng thái</option>
-          {(Object.keys(QUOTE_STATE_LABEL) as QuoteState[]).map((k) => <option key={k} value={k}>{QUOTE_STATE_LABEL[k]}</option>)}
-        </select>
         <span className="count">{shown.length} phiếu</span>
+        <button type="button" className="btn only-desktop" disabled={busy || !linesOf(shown, route, type).length} onClick={excel} title="Các phiếu đang lọc, mỗi tuyến một dòng. Không có giá mua"><Icon name="download" size={16} /> {busy ? 'Đang xuất…' : 'Excel'}</button>
         {org.role === 'owner' && <button className="btn" onClick={() => setPrintInfo(true)}><Icon name="edit" size={16} /> Thông tin in</button>}
         {org.canEdit && <button className="btn btn-primary" onClick={() => onOpen({ draft: blankQuote() })}><Icon name="plus" /> Lập báo giá</button>}
+        <div className="qt-filters">
+          <OptSelect label="Lọc khách hàng" all="Mọi khách hàng" value={cust} onChange={setCust} list={options(pick('', route, type).map(custOpt))} every={all.cust} />
+          <OptSelect label="Lọc tuyến" all="Mọi tuyến" value={route} onChange={setRoute} list={options(linesOf(pick(cust, '', type), '', type).map(routeOpt))} every={all.route} />
+          <OptSelect label="Lọc loại xe" all="Mọi loại xe" value={type} onChange={setType} list={options(linesOf(pick(cust, route, ''), route, '').map(typeOpt))} every={all.type} />
+          <select aria-label="Trạng thái phiếu" value={st} onChange={(e) => setSt(e.target.value as typeof st)}>
+            <option value="">Mọi trạng thái</option>
+            {(Object.keys(QUOTE_STATE_LABEL) as QuoteState[]).map((k) => <option key={k} value={k}>{QUOTE_STATE_LABEL[k]}</option>)}
+          </select>
+          {(cust || route || type || q) && <button type="button" className="btn btn-ghost" onClick={() => { setCust(''); setRoute(''); setType(''); setQ('') }}>Xoá lọc</button>}
+        </div>
       </div>
-      {shown.length === 0 ? <EmptyState icon="tag" title="Chưa có phiếu báo giá">Bấm "Lập báo giá" để báo giá cho khách.</EmptyState> : (
+      {error && <ErrorBox>{error}</ErrorBox>}
+      {shown.length === 0 && quotes.length ? <EmptyState icon="tag" title="Không có phiếu khớp bộ lọc">Bỏ bớt bộ lọc hoặc bấm "Xoá lọc".</EmptyState>
+        : shown.length === 0 ? <EmptyState icon="tag" title="Chưa có phiếu báo giá">Bấm "Lập báo giá" để báo giá cho khách.</EmptyState> : (
         <div className="table-scroll"><table className="table" data-testid="quote-table">
           <thead><tr><th>Số phiếu</th><th>Khách hàng</th><th>Ngày báo giá</th><th>Hiệu lực đến</th><th>Số tuyến</th><th>Trạng thái</th></tr></thead>
           <tbody>{shown.map((x) => (

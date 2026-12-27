@@ -14,6 +14,8 @@ import {
   loadRates, lookupRates, moneyDigits, rateDraft, rateState, routeText, saveRate, setBuyPriceAccess,
   type MemberAccess, type RateDraft, type RateState, type SupplierRate,
 } from '../lib/rates'
+import OptSelect from '../components/OptSelect'
+import { downloadSheet, lineMatch, options, ratesSheet, routeOpt, sortRates, typeOpt, type Sort, type SortKey } from '../lib/quoteExcel'
 import { errorText } from '../lib/supabase'
 import { fmtDate, fmtDateTime, vnToday } from '../lib/time'
 
@@ -117,15 +119,19 @@ function stateTag(st: RateState) {
   return <span className={cls} data-testid="rate-state">{STATE_LABEL[st]}</span>
 }
 
-function RateTable({ rates, highlightFirst, onOpen, testId }: {
-  rates: SupplierRate[]; highlightFirst?: boolean; onOpen?: (r: SupplierRate) => void; testId?: string
+function RateTable({ rates, highlightFirst, onOpen, testId, sort, onSort }: {
+  rates: SupplierRate[]; highlightFirst?: boolean; onOpen?: (r: SupplierRate) => void; testId?: string; sort?: Sort; onSort?: (k: SortKey) => void
 }) {
   const today = vnToday()
+  const th = (key: SortKey, label: string) => !onSort ? <th>{label}</th> : (
+    <th aria-sort={sort?.key === key ? (sort.desc ? 'descending' : 'ascending') : 'none'}>
+      <button type="button" className={`th-sort ${sort?.key === key ? 'on' : ''}`} title="Bấm để xếp A→Z, bấm lại Z→A" onClick={() => onSort(key)}>
+        {label} <span aria-hidden="true">{sort?.key === key ? (sort.desc ? '▼' : '▲') : '↕'}</span></button></th>)
   return (
     <div className="table-scroll">
       <table className="table" data-testid={testId}>
         <thead><tr>
-          <th>Nhà vận tải</th><th>Tuyến</th><th>Loại xe</th><th style={{ textAlign: 'right' }}>Đơn giá</th>
+          {th('supplier', 'Nhà vận tải')}{th('route', 'Tuyến')}{th('type', 'Loại xe')}<th style={{ textAlign: 'right' }}>Đơn giá</th>
           {SURCHARGES.map((s) => <th key={s.key} style={{ textAlign: 'right' }}>{s.label}<span className="sub">{s.unit}</span></th>)}
           <th>Hiệu lực</th><th>Trạng thái</th>
         </tr></thead>
@@ -153,37 +159,58 @@ function SupplierRates({ rates, master, onChanged }: { rates: SupplierRate[]; ma
   const org = useOrg()
   const [q, setQ] = useState('')
   const [supplier, setSupplier] = useState('')
+  const [route, setRoute] = useState('')
+  const [type, setType] = useState('')
+  const [sort, setSort] = useState<Sort>({ key: 'supplier', desc: false })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const [state, setState] = useState<'usable' | 'all' | RateState>('usable')
   const [adding, setAdding] = useState(false)
   const [open, setOpen] = useState<SupplierRate | null>(null)
   const today = vnToday()
   const current = rates.filter((r) => r.is_current)
-  const suppliers = [...new Set(current.map((r) => r.supplier_name))].sort()
-  const shown = current.filter((r) => {
+  const base = current.filter((r) => {
     const st = rateState(r, today)
     if (state === 'usable' ? !(st === 'active' || st === 'expiring') : state !== 'all' && st !== state) return false
-    if (supplier && r.supplier_name !== supplier) return false
     const t = q.trim().toLowerCase()
     return !t || [r.supplier_name, r.route_from, r.route_to, r.vehicle_type].some((x) => (x ?? '').toLowerCase().includes(t))
-  }).sort((a, b) => a.supplier_name.localeCompare(b.supplier_name) || routeText(a).localeCompare(routeText(b)))
+  })
+  // Mỗi ô chỉ còn các lựa chọn khớp với những ô kia
+  const pick = (s: string, rt: string, tp: string) => base.filter((r) => (!s || r.supplier_name === s) && lineMatch(r, { route: rt, type: tp }))
+  const nvtOpt = (r: SupplierRate) => ({ key: r.supplier_name, label: r.supplier_name })
+  const shown = sortRates(pick(supplier, route, type), sort)
+  const all = { nvt: options(current.map(nvtOpt)), route: options(current.map(routeOpt)), type: options(current.map(typeOpt)) }
+  const labelOf = (l: { key: string; label: string }[], k: string) => l.find((o) => o.key === k)?.label
+  async function excel() {
+    setBusy(true); setError('')
+    try {
+      await downloadSheet(ratesSheet(shown, [`Xuất ngày ${fmtDate(today)}`, `${shown.length} giá`, supplier, labelOf(all.route, route), labelOf(all.type, type), q.trim() && `tìm "${q.trim()}"`].filter(Boolean).join(' · ')))
+    } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
+  }
   return (
     <div className="card flush">
-      <div className="toolbar">
+      <div className="toolbar qt-bar">
         <div className="search"><Icon name="search" size={16} />
           <input type="search" aria-label="Tìm giá" placeholder="Tìm nhà vận tải, tuyến, loại xe…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
-        <select aria-label="Nhà vận tải" value={supplier} onChange={(e) => setSupplier(e.target.value)}>
-          <option value="">Mọi nhà vận tải</option>{suppliers.map((s) => <option key={s}>{s}</option>)}
-        </select>
-        <select aria-label="Trạng thái giá" value={state} onChange={(e) => setState(e.target.value as typeof state)}>
-          <option value="usable">Còn hiệu lực</option><option value="expiring">Sắp hết hạn (7 ngày)</option>
-          <option value="future">Chưa tới ngày</option><option value="expired">Hết hiệu lực</option>
-          <option value="cancelled">Đã huỷ</option><option value="all">Tất cả</option>
-        </select>
         <span className="count">{shown.length} giá</span>
+        <button type="button" className="btn only-desktop" disabled={busy || !shown.length} onClick={excel} title="Các giá đang lọc. File nội bộ có giá mua, không gửi khách"><Icon name="download" size={16} /> {busy ? 'Đang xuất…' : 'Excel'}</button>
         {org.canEdit && <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" /> Thêm giá NVT</button>}
+        <div className="qt-filters">
+          <OptSelect label="Nhà vận tải" all="Mọi nhà vận tải" value={supplier} onChange={setSupplier} list={options(pick('', route, type).map(nvtOpt))} every={all.nvt} />
+          <OptSelect label="Lọc tuyến" all="Mọi tuyến" value={route} onChange={setRoute} list={options(pick(supplier, '', type).map(routeOpt))} every={all.route} />
+          <OptSelect label="Lọc loại xe" all="Mọi loại xe" value={type} onChange={setType} list={options(pick(supplier, route, '').map(typeOpt))} every={all.type} />
+          <select aria-label="Trạng thái giá" value={state} onChange={(e) => setState(e.target.value as typeof state)}>
+            <option value="usable">Còn hiệu lực</option><option value="expiring">Sắp hết hạn (7 ngày)</option>
+            <option value="future">Chưa tới ngày</option><option value="expired">Hết hiệu lực</option>
+            <option value="cancelled">Đã huỷ</option><option value="all">Tất cả</option>
+          </select>
+          {(supplier || route || type || q) && <button type="button" className="btn btn-ghost" onClick={() => { setSupplier(''); setRoute(''); setType(''); setQ('') }}>Xoá lọc</button>}
+        </div>
       </div>
-      {shown.length === 0 ? <EmptyState icon="tag" title="Chưa có giá">Bấm "Thêm giá NVT" để nhập bảng giá nhà vận tải gửi.</EmptyState>
-        : <RateTable rates={shown} onOpen={setOpen} testId="rate-table" />}
+      {error && <ErrorBox>{error}</ErrorBox>}
+      {shown.length === 0 ? current.length ? <EmptyState icon="tag" title="Không có giá khớp bộ lọc">Bỏ bớt bộ lọc hoặc bấm "Xoá lọc".</EmptyState> : <EmptyState icon="tag" title="Chưa có giá">Bấm "Thêm giá NVT" để nhập bảng giá nhà vận tải gửi.</EmptyState>
+        : <RateTable rates={shown} onOpen={setOpen} testId="rate-table" sort={sort}
+          onSort={(key) => setSort((s) => ({ key, desc: s.key === key && !s.desc }))} />}
       {adding && <RateDialog master={master} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); onChanged() }} />}
       {open && <RateDetail rate={open} history={rates.filter((r) => r.rate_group_id === open.rate_group_id)} master={master}
         onClose={() => setOpen(null)} onChanged={() => { setOpen(null); onChanged() }} />}
