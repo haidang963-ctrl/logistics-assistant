@@ -20,7 +20,7 @@ interface AuthState {
 
 const Ctx = createContext<AuthState>({ session: null, org: null, loading: true, error: '' })
 
-async function loadOrg(userId: string): Promise<OrgContext | null> {
+export async function loadOrg(userId: string): Promise<OrgContext | null> {
   const { data, error } = await supabase
     .from('organization_members')
     .select('org_id, role, organizations(name)')
@@ -77,7 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       else if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') void apply(session)
       // Đăng xuất: xoá bản sao dữ liệu xem khi mất mạng (src/lib/offline.ts)
       if (event === 'SIGNED_OUT') {
-        localStorage.removeItem('la-offline-at')
+        localStorage.removeItem('la-offline-at-2')
         if ('caches' in window) void caches.delete('la-data').catch(() => false)
       }
     })

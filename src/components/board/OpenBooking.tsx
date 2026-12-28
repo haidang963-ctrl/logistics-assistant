@@ -99,7 +99,7 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
     loadBookingReminders(id).then(setRem).catch(() => {})
     loadUnitBuyPrices(id).then(setBuy).catch(() => {})
   }, [id, org.canEdit, startEdit])
-  useEffect(() => { load().catch((e) => setError(errorText(e))) }, [load])
+  useEffect(() => { load().catch((e) => setError(navigator.onLine ? errorText(e) : 'Shipment này chưa được tải sẵn trên máy nên không xem được khi mất mạng. Có mạng lại thì mở được.')) }, [load])
   useEffect(() => {
     if (!id) return
     loadBookingFees(id).then((r) => { setFees([...r.rows].reverse()); setMissing(r.missing) }).catch(() => {})

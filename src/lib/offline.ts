@@ -1,18 +1,21 @@
 // Xem khi mất mạng (Dang 21/12, phương án 1: chỉ xem). Service worker giữ bản sao các lần đọc dữ liệu
 // (vite.config.ts: NetworkFirst, cache "la-data"); khi có mạng, app tự tải sẵn các booking đang làm mỗi 15 phút
 // để lúc mất mạng vẫn mở được. KHÔNG lưu giá mua / lãi / lịch sử thay đổi. Đăng xuất là xoá hết.
+import { loadOrg } from './auth'
+import { supabase } from './supabase'
 import { listBookings, getBooking, type BookingListRow } from './bookings'
 import { loadBookingBrotex } from './brotex'
 import { loadDrivers } from './drivers'
-import { loadMaster } from './master'
+import { loadAllMaster } from './master'
 import { loadBookingReminders } from './reminders'
+import { loadBookingFees } from './portFees'
 import { loadProgress } from '../components/BookingProgress'
 
-// Tên cache 'la-data' và khoá 'la-offline-at' cũng được xoá khi đăng xuất (src/lib/auth.tsx)
+// Tên cache 'la-data' và khoá 'la-offline-at-2' cũng được xoá khi đăng xuất (src/lib/auth.tsx)
 /** Bảng được giữ bản sao trên máy. Không có: unit_buy_prices, supplier_rates, customer_quotes, audit_logs, export_history… */
 export const OFFLINE_TABLES = ['bookings', 'booking_units', 'reminders', 'brotex_containers_v', 'unit_trips', 'drivers', 'customers',
-  'suppliers', 'locations', 'organization_members', 'organizations', 'profiles', 'notifications', 'quarantine_lots', 'port_fees']
-const WARM_AT = 'la-offline-at'
+  'suppliers', 'locations', 'vehicle_types', 'organization_members', 'organizations', 'profiles', 'notifications', 'quarantine_lots', 'port_fees']
+const WARM_AT = 'la-offline-at-2' // đổi tên khi cần mọi máy tải lại từ đầu
 export const WARM_EVERY_MS = 15 * 60e3
 const MAX_DETAIL = 40
 
@@ -31,14 +34,18 @@ let running = false
 /** Tải sẵn (cùng câu hỏi như các trang) để service worker giữ bản sao. Bỏ qua nếu vừa tải < 15 phút. */
 export async function warmOffline(orgId: string, force = false): Promise<void> {
   const last = Date.parse(offlineAt() ?? '')
-  if (running || !navigator.onLine || !('caches' in window) || (!force && Date.now() - last < WARM_EVERY_MS)) return
+  // Lần mở đầu tiên service worker chưa nắm trang thì tải cũng không giữ được: chờ (Layout gọi lại khi có controllerchange)
+  if (running || !navigator.onLine || !('caches' in window) || !navigator.serviceWorker?.controller || (!force && Date.now() - last < WARM_EVERY_MS)) return
   running = true
   try {
     const { rows } = await listBookings(orgId, { search: '', status: '', transportType: '', from: '', to: '', customer: '', vehicleType: '', supplier: '', anchor: '' }, 0)
-    await Promise.all([loadDrivers(orgId), loadMaster(orgId, 'customer'), loadMaster(orgId, 'location'), loadMaster(orgId, 'supplier'),
+    const { data: { session } } = await supabase.auth.getSession()
+    // Quyền trong tổ chức: thiếu thì tắt app mở lại lúc mất mạng sẽ không vào được
+    if (session) await loadOrg(session.user.id)
+    await Promise.all([loadDrivers(orgId), loadAllMaster(orgId),
       loadProgress(orgId, rows)].map((p) => p.catch(() => null)))
     for (const id of warmPick(rows)) {
-      await Promise.all([getBooking(id), loadBookingBrotex(id), loadBookingReminders(id)].map((p) => p.catch(() => null)))
+      await Promise.all([getBooking(id), loadBookingBrotex(id), loadBookingReminders(id), loadBookingFees(id)].map((p) => p.catch(() => null)))
     }
     localStorage.setItem(WARM_AT, new Date().toISOString())
   } catch { /* lần sau thử lại */ } finally { running = false }

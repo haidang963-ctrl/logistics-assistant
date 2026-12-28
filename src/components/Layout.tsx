@@ -101,7 +101,9 @@ function Shell({ children }: { children: ReactNode }) {
     if (!online) return
     void warmOffline(org.orgId)
     const t = setInterval(() => { if (document.visibilityState === 'visible') void warmOffline(org.orgId) }, WARM_EVERY_MS)
-    return () => clearInterval(t)
+    const ready = () => void warmOffline(org.orgId)
+    navigator.serviceWorker?.addEventListener('controllerchange', ready)
+    return () => { clearInterval(t); navigator.serviceWorker?.removeEventListener('controllerchange', ready) }
   }, [online, org.orgId])
   // Tapping a system notification (Phase 2B) opens the reminder inside the running app
   useEffect(() => {

@@ -11,8 +11,24 @@ export const AUTH_LINK_TYPE: string | null = typeof window === 'undefined' ? nul
   : new URLSearchParams(window.location.hash.replace(/^#/, '')).get('type')
 
 // Only the public anon key is ever used in the browser. Data is protected by RLS.
+/** Mất mạng mà phiên đăng nhập đã quá giờ: báo tạm là còn hạn để thư viện không thử làm mới suốt ~30 giây.
+ *  Chỉ đổi lúc đọc, không ghi lại; có mạng thì đọc đúng giờ thật và làm mới như thường. Máy chủ vẫn tự kiểm phiên. */
+const storage = typeof localStorage === 'undefined' ? undefined : {
+  getItem(key: string) {
+    const raw = localStorage.getItem(key)
+    if (!raw || navigator.onLine) return raw
+    try {
+      const s = JSON.parse(raw)
+      const now = Math.floor(Date.now() / 1000)
+      return s?.expires_at && s.expires_at < now + 600 ? JSON.stringify({ ...s, expires_at: now + 3600 }) : raw
+    } catch { return raw }
+  },
+  setItem: (key: string, v: string) => localStorage.setItem(key, v),
+  removeItem: (key: string) => localStorage.removeItem(key),
+}
+
 export const supabase = createClient<Database>(url ?? 'http://localhost', anonKey ?? 'missing-key', {
-  auth: { persistSession: true, autoRefreshToken: true },
+  auth: { persistSession: true, autoRefreshToken: true, storage },
 })
 
 /** Turn Supabase/Postgres errors into short Vietnamese messages. */
