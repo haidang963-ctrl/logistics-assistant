@@ -1,5 +1,10 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## Bàn giao 28/12: nút Nhân bản shipment (nhánh nhan-ban-shipment, không migration)
+
+- Nút "Nhân bản" cạnh "Sửa shipment" (laptop) / "Sửa" (điện thoại), chỉ người có quyền sửa. Bấm thì mở /bookings/new điền sẵn (truyền qua state của router, tải lại trang thì form trống); chưa lưu gì tới khi bấm Lưu shipment, mã mới tự cấp.
+- `copyDraft` (src/lib/copyBooking.ts + test): chép khách, khu vực đóng hàng, tuyến, loại hình, nhà vận tải, ghi chú, loại xe từng xe chưa huỷ. Để trống (Dang chọn 28/12): giá mua / bán, ngày đóng / giao dự kiến; cũng không chép cont, seal, tài xế, giờ thực tế, hạn lệnh / cắt máng / trả rỗng, phí cảng & cược, nhắc việc, lịch sử, ghi chú nội bộ, ghi chú từng xe. Ngày booking = hôm nay.
+
 ## Bàn giao 25/12 (2): nút Xoá shipment (nhánh xoa-shipment-huy, không migration, Dang duyệt "chặn ở app")
 
 - Chỉ hiện ở thẻ Khác khi shipment đã Hủy chuyến, chỉ chủ / quản trị (`org.isAdmin`; database vẫn cho người có quyền sửa xoá theo RLS cũ). Hộp xác nhận phải gõ đúng mã shipment.

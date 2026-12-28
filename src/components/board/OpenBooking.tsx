@@ -17,6 +17,7 @@ import { useNotifications } from '../../lib/notifications'
 import { loadBookingFees, type PortFee } from '../../lib/portFees'
 import { canSeeUnitBuyPrices, loadUnitBuyPrices, type UnitBuyPrice } from '../../lib/pricing'
 import { loadBookingReminders, type ReminderItem } from '../../lib/reminders'
+import { copyDraft, type CopyDraft } from '../../lib/copyBooking'
 import { errorText, supabase } from '../../lib/supabase'
 import { vnToday } from '../../lib/time'
 import { useToast } from '../toast'
@@ -43,9 +44,11 @@ export interface OpenProps {
   onChanged: () => void
   onDirty: (d: boolean) => void
   phone?: boolean
+  /** New shipment điền sẵn từ nút Nhân bản (Dang 28/12) */
+  copy?: CopyDraft
 }
 
-export default function OpenBooking({ id, master, drivers, has21, startEdit, onClose, onCreated, onChanged, onDirty, phone }: OpenProps) {
+export default function OpenBooking({ id, master, drivers, has21, startEdit, onClose, onCreated, onChanged, onDirty, phone, copy }: OpenProps) {
   const org = useOrg()
   const toast = useToast()
   const online = useOnline()
@@ -61,14 +64,20 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
   const [canSeeBuy, setCanSeeBuy] = useState(false)
   const [creator, setCreator] = useState('')
   const [tab, setTab] = useState<Tab>('xe')
-  const [head, setHead] = useState<Head | null>(() => (isNew ? blankHead() : null))
+  const [head, setHead] = useState<Head | null>(() => (isNew ? copy?.head ?? blankHead() : null))
   const [edits, setEdits] = useState<Record<string, Partial<UnitVals>>>({})
-  const [news, setNews] = useState<NewUnit[]>(() => (isNew ? [{ key: nextKey++, v: blankVals(), touched: false }] : []))
+  const [news, setNews] = useState<NewUnit[]>(() => (isNew ? (copy?.units ?? [blankVals()]).map((v) => ({ key: nextKey++, v, touched: false })) : []))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const root = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
   const started = useRef(false)
+  const told = useRef(false)
+  useEffect(() => {
+    if (!isNew || !copy || told.current) return
+    told.current = true
+    toast(`Bản sao của ${copy.from}: ngày và giá để trống. Bấm Lưu shipment mới tạo.`)
+  }, [isNew, copy, toast])
 
   const load = useCallback(async () => {
     if (!id) return
@@ -298,6 +307,7 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
         units={units.length || isNew ? all : [{ status: 'New', pickup_at: b?.transport_at ?? null, delivery_at: null }]}
         editing={!!head} isNew={isNew} readOnly={locked} busy={busy} brxWarn={brxCustomer && h.transport_type !== 'Domestic'} ctx={ctx}
         onEdit={() => setHead(headOf(b!))} onUndo={() => { setHead(null); setError('') }} onSave={saveBookingAll} onClose={onClose}
+        onCopy={b && !isNew ? () => nav(`/bookings/new${phone ? '' : loc.search}`, { state: { copy: copyDraft(b, units) } }) : undefined}
         onNote={(v) => void run(async () => { await setBookingNote(b!, v); return 'Đã lưu ghi chú.' })} />
       {error && !phone && <div className="loi" role="alert">{error}</div>}
       <div className="fold" role="tablist">

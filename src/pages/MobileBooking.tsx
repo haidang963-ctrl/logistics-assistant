@@ -9,6 +9,7 @@ import '../components/board/phone.css'
 import { ConfirmDialog, ErrorBox, Loading } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import { probe0021 } from '../lib/boardSave'
+import type { CopyDraft } from '../lib/copyBooking'
 import { loadDrivers, type Driver } from '../lib/drivers'
 import { useUnsavedWarning } from '../lib/hooks'
 import { loadAllMaster, type MasterLists } from '../lib/master'
@@ -43,7 +44,7 @@ export default function MobileBooking() {
         : !inUnit && <Link to="/bookings" className="b txt bm-lui"><Icon name="back" size={16} /> Danh sách shipment</Link>}
       {isNew && !org.canEdit ? <ErrorBox>Tài khoản chỉ xem, không tạo được shipment.</ErrorBox>
         : !master ? <Loading />
-        : <OpenBooking phone key={id ?? 'new'} id={isNew ? null : id!} master={master} drivers={drivers} has21={has21} startEdit={loc.pathname.endsWith('/edit')}
+        : <OpenBooking phone key={id ?? 'new'} id={isNew ? null : id!} master={master} drivers={drivers} has21={has21} startEdit={loc.pathname.endsWith('/edit')} copy={isNew ? (loc.state as { copy?: CopyDraft } | null)?.copy : undefined}
             onClose={() => nav('/bookings')} onCreated={(x) => nav(`/bookings/${x}`, { replace: true })} onChanged={loadLists} onDirty={onDirty} />}
       {blocker.state === 'blocked' && <ConfirmDialog title="Chưa lưu thay đổi" danger confirmLabel="Bỏ thay đổi" cancelLabel="Ở lại" onCancel={() => blocker.reset()} onConfirm={() => { onDirty(false); blocker.proceed() }}>
         Shipment đang mở có chỗ sửa chưa lưu. Rời đi thì phần đó mất.</ConfirmDialog>}

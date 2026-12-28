@@ -15,6 +15,7 @@ import { useOrg } from '../lib/auth'
 import { exportBookingExcel } from '../lib/bookingExcel'
 import { bookingDeliverAt, bookingPackAt, groupBookings, listBookings, route, vehicleMix, type BookingFilter, type BookingGroupKey, type BookingListRow } from '../lib/bookings'
 import { probe0021 } from '../lib/boardSave'
+import type { CopyDraft } from '../lib/copyBooking'
 import { orgHasBrotex } from '../lib/brotex'
 import type { TransportType } from '../lib/database.types'
 import { loadDrivers, type Driver } from '../lib/drivers'
@@ -142,7 +143,7 @@ export default function BookingBoard() {
     if (top < bar || top > window.innerHeight * 0.6) el.scrollIntoView({ block: 'start' })
   }, [openId, listed])
 
-  const open = openId && master && <OpenBooking key={openId} id={isNew ? null : openId} master={master} drivers={drivers} has21={has21} startEdit={loc.pathname.endsWith('/edit')}
+  const open = openId && master && <OpenBooking key={openId} id={isNew ? null : openId} master={master} drivers={drivers} has21={has21} startEdit={loc.pathname.endsWith('/edit')} copy={isNew ? (loc.state as { copy?: CopyDraft } | null)?.copy : undefined}
     onClose={close} onCreated={(x) => { nav(`/bookings/${x}${loc.search}`); refresh(false); loadLists() }} onChanged={() => { refresh(false); loadLists() }} onDirty={onDirty} />
 
   // Một mảng phẳng, mỗi phần có key riêng: đổi thứ tự không làm mất chỗ đang gõ

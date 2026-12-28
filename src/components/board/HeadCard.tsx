@@ -13,11 +13,13 @@ const names = (l: MasterItem[]) => l.filter((x) => x.active).map((x) => x.name)
 const TYPES: TransportType[] = ['Import', 'Export', 'Domestic', 'Other']
 const MAX_LINES = 3
 
-export default function HeadCard({ h, set, code, status, typeText, mix, units, editing, isNew, readOnly, busy, brxWarn, ctx, onEdit, onUndo, onSave, onClose, onNote, phone }: {
+export default function HeadCard({ h, set, code, status, typeText, mix, units, editing, isNew, readOnly, busy, brxWarn, ctx, onEdit, onUndo, onSave, onClose, onNote, onCopy, phone }: {
   h: Head; set: (p: Partial<Head>) => void; code?: string; status?: string; typeText: string; mix: string
   units: { status: string; pickup_at: string | null; delivery_at: string | null }[]
   editing: boolean; isNew: boolean; readOnly: boolean; busy: boolean; brxWarn: boolean; ctx: SaveCtx
   onEdit: () => void; onUndo: () => void; onSave: () => void; onClose: () => void; onNote: (v: string) => void
+  /** Dang 28/12: mở New shipment điền sẵn từ shipment này */
+  onCopy?: () => void
   /** điện thoại: mỗi ô một nhãn, nút Lưu nằm ở thanh dưới (OpenBooking) */
   phone?: boolean
 }) {
@@ -57,7 +59,8 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
     <>
       <div className={`bh ${status === 'Cancelled' ? 'k-hc' : status === 'Delivered' || status === 'Completed' ? 'k-dg' : ''}`}>
         <div className="dong"><h1 className="nm">{h.customer_name}{h.packing_area ? ` - ${h.packing_area}` : ''}</h1>
-          {!readOnly && <button type="button" className="b sm" disabled={busy} onClick={onEdit}><Icon name="edit" size={14} /> Sửa</button>}</div>
+          {!readOnly && <span className="nut"><button type="button" className="b sm" disabled={busy} onClick={onEdit}><Icon name="edit" size={14} /> Sửa</button>
+            {onCopy && <button type="button" className="b sm" disabled={busy} onClick={onCopy} data-testid="copy-booking"><Icon name="copy" size={14} /> Nhân bản</button>}</span>}</div>
         <div className="l"><span className="code">{code}</span><Status3 status={status ?? ''} /></div>
         <div className="l">{[[h.pickup_location, h.delivery_location].filter(Boolean).join(' → ') || 'Chưa có tuyến', mix, typeText].join(' · ')}</div>
         {h.supplier_name && <div className="l m">Nhà vận tải: {h.supplier_name}</div>}
@@ -77,6 +80,7 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
           <button type="button" className="b pri sm" disabled={busy} onClick={onSave}>{busy ? 'Đang lưu…' : 'Lưu shipment'}</button>
         </> : <>
           {!readOnly && <button type="button" className="b sm" disabled={busy} onClick={onEdit}><Icon name="edit" size={14} /> Sửa shipment</button>}
+          {!readOnly && onCopy && <button type="button" className="b sm" disabled={busy} onClick={onCopy} title="Mở New shipment điền sẵn khách, tuyến, loại xe; ngày và giá để trống" data-testid="copy-booking"><Icon name="copy" size={14} /> Nhân bản</button>}
           <button type="button" className="b txt sm" onClick={onClose}>Thu lại <Arrow dir="up" /></button>
         </>}
       </div>
