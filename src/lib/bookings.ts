@@ -360,6 +360,35 @@ export async function deleteCancelledBooking(b: Pick<Booking, 'id' | 'booking_co
   if (!data?.length) throw new Error('Shipment vừa được người khác cập nhật hoặc tài khoản không có quyền xoá. Hãy tải lại trang.')
 }
 
+/** Dang 28/12: xoá hẳn một xe đã huỷ (nút chỉ hiện với chủ / quản trị). Trả về số xe còn lại.
+ * Database tự lo phần còn lại: nhắc việc của xe giữ lại trên shipment (ghi "Xe n" đã xoá), nhắc việc tự động của xe huỷ,
+ * giá mua của xe xoá kèm, trạng thái shipment tính lại. Không xoá: xe có lịch sử điều xe, xe có phí cảng & cược, xe cuối cùng. */
+export async function deleteCancelledUnit(u: Pick<BookingUnit, 'id' | 'booking_id' | 'version'>, label: string): Promise<number> {
+  const { data: cur, error: e0 } = await supabase.from('booking_units').select('id, status, version').eq('id', u.id).maybeSingle()
+  if (e0) throw e0
+  if (!cur) throw new Error(`${label} đã được xoá.`)
+  if (cur.status !== 'Cancelled') throw new Error(`Chỉ xoá được xe đã huỷ. Hãy tải lại trang.`)
+  const [others, trips, fees] = await Promise.all([
+    supabase.from('booking_units').select('id', { count: 'exact', head: true }).eq('booking_id', u.booking_id).neq('id', u.id),
+    supabase.from('unit_trips').select('id', { count: 'exact', head: true }).eq('unit_id', u.id),
+    supabase.from('port_fees').select('id', { count: 'exact', head: true }).eq('unit_id', u.id),
+  ])
+  if (others.error) throw others.error
+  if (trips.error) throw trips.error
+  if (!others.count) throw new Error(`Shipment chỉ còn ${label}: muốn bỏ thì xoá cả shipment ở thẻ Khác.`)
+  if (trips.count) throw new Error(`${label} đã có lịch sử điều xe nên không xoá được, xe vẫn để Đã huỷ.`)
+  // Database chưa có bảng phí cảng (trước 0018) thì bỏ qua bước này
+  if (!fees.error && fees.count) throw new Error(`${label} còn khoản phí cảng / cược: xoá hoặc chuyển khoản đó ở thẻ Chi phí trước.`)
+  const { data, error } = await supabase.from('booking_units').delete().eq('id', u.id).eq('version', cur.version).select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error(`${label} vừa được người khác cập nhật hoặc tài khoản không có quyền xoá. Hãy tải lại trang.`)
+  // Số xe của shipment theo số xe còn lại (lỗi ở đây không làm hỏng việc đã xoá)
+  const left = others.count
+  const { data: b } = await supabase.from('bookings').select('id, unit_count, version').eq('id', u.booking_id).maybeSingle()
+  if (b && b.unit_count > left) await supabase.from('bookings').update({ unit_count: left }).eq('id', b.id).eq('version', b.version)
+  return left
+}
+
 /** Quick dispatch update of one unit with optimistic locking */
 export async function updateUnit(u: BookingUnit, patch: Partial<BookingUnit>): Promise<BookingUnit> {
   const { data, error } = await supabase

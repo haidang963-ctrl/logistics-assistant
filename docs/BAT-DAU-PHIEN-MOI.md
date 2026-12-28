@@ -1,9 +1,10 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
-## Bàn giao 28/12: nút Nhân bản shipment (nhánh nhan-ban-shipment, không migration)
+## Bàn giao 28/12: nút Nhân bản shipment + Xoá xe đã huỷ (nhánh nhan-ban-shipment, PR #29, không migration)
 
 - Nút "Nhân bản" cạnh "Sửa shipment" (laptop) / "Sửa" (điện thoại), chỉ người có quyền sửa. Bấm thì mở /bookings/new điền sẵn (truyền qua state của router, tải lại trang thì form trống); chưa lưu gì tới khi bấm Lưu shipment, mã mới tự cấp.
 - `copyDraft` (src/lib/copyBooking.ts + test): chép khách, khu vực đóng hàng, tuyến, loại hình, nhà vận tải, ghi chú, loại xe từng xe chưa huỷ. Để trống (Dang chọn 28/12): giá mua / bán, ngày đóng / giao dự kiến; cũng không chép cont, seal, tài xế, giờ thực tế, hạn lệnh / cắt máng / trả rỗng, phí cảng & cược, nhắc việc, lịch sử, ghi chú nội bộ, ghi chú từng xe. Ngày booking = hôm nay.
+- Cùng nhánh (Dang 28/12 "áp dụng tương tự cho các xe bị hủy"): nút "Xoá xe" cạnh "Mở lại xe" ở mọi xe Đã huỷ, chỉ chủ / quản trị (chặn ở app), hỏi lại trước khi xoá. `deleteCancelledUnit` (src/lib/bookings.ts): đọc lại xe → không xoá nếu là xe cuối cùng (xoá cả shipment ở thẻ Khác), có lịch sử điều xe, hoặc còn phí cảng & cược gắn xe (tránh phí thành dòng không có cont) → xoá xe (giá mua xoá kèm; nhắc việc tay giữ trên shipment, ghi "Xe n"; nhắc việc tự động huỷ; trạng thái shipment tự tính lại) → unit_count = số xe còn lại. Test: supabase/tests/phase15_test.sql.
 
 ## Bàn giao 25/12 (2): nút Xoá shipment (nhánh xoa-shipment-huy, không migration, Dang duyệt "chặn ở app")
 

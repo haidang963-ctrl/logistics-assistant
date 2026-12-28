@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useOrg } from '../../lib/auth'
 import { addUnits, blankHead, blankVals, checkUnit, createBooking, headOf, saveHead, saveUnitCard, stageOf, valsOf, type Head, type SaveCtx, type UnitVals } from '../../lib/boardSave'
-import { deleteCancelledBooking, getBooking, getHistory, setBookingNote, setBookingStatus, syncBookingStatus, updateBooking, updateUnit, vehicleMix, type Booking, type BookingUnit } from '../../lib/bookings'
+import { deleteCancelledBooking, deleteCancelledUnit, getBooking, getHistory, setBookingNote, setBookingStatus, syncBookingStatus, updateBooking, updateUnit, vehicleMix, type Booking, type BookingUnit } from '../../lib/bookings'
 import { loadBookingBrotex, setStage, type BrotexContainer, type UnitTrip } from '../../lib/brotex'
 import type { AuditLogRow, ContStage } from '../../lib/database.types'
 import type { Driver } from '../../lib/drivers'
@@ -72,11 +72,10 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
   const root = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
   const started = useRef(false)
-  const told = useRef(false)
   useEffect(() => {
-    if (!isNew || !copy || told.current) return
-    told.current = true
-    toast(`Bản sao của ${copy.from}: ngày và giá để trống. Bấm Lưu shipment mới tạo.`)
+    if (!isNew || !copy) return
+    const t = setTimeout(() => toast(`Bản sao của ${copy.from}: ngày và giá để trống. Bấm Lưu shipment mới tạo.`))
+    return () => clearTimeout(t)
   }, [isNew, copy, toast])
 
   const load = useCallback(async () => {
@@ -166,6 +165,13 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
       onDirty(false); onChanged(); onClose()
     } catch (e) { setError(errorText(e)); setBusy(false) }
   }
+  /** Dang 28/12: xoá hẳn một xe đã huỷ (chủ / quản trị). Điện thoại: về lại danh sách xe. */
+  const removeUnit = (u: BookingUnit, n: number) => run(async () => {
+    await deleteCancelledUnit(u, `Xe ${n}`)
+    dropEdit(u.id)
+    if (phone && openXe) closeUnit()
+    return `Đã xoá xe ${n}.`
+  })
   /** Ô ngày gõ sai trong thẻ xe n (hoặc cả booking) */
   const badDate = (n?: number) => !!root.current?.querySelector(`${n ? `[data-testid="unit-${n}"] ` : ''}[aria-invalid="true"]`)
   const problem = (v: UnitVals, n: number) => {
@@ -262,7 +268,8 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
       {merged.map(({ u, v }, i) => {
         return wrap(i + 1, <UnitCard key={u.id} n={i + 1} v={v} stage={stageOf(u)} type={h.transport_type} ctx={ctx} anchorDays={anchorOf(u)} cancelled={u.status === 'Cancelled'} saved dirty={!!edits[u.id]} readOnly={locked} busy={busy}
           set={(p) => setEdits((e) => ({ ...e, [u.id]: { ...e[u.id], ...p } }))} onAdd={add(i)}
-          onStage={(s, p, d) => stage(u, s, p, d)} onSave={() => saveUnit(i)} onCancel={() => run(async () => { await updateUnit(u, { status: 'Cancelled' }); dropEdit(u.id); return `Đã huỷ xe ${i + 1}.` })} onRestore={() => restore(u)} />)
+          onStage={(s, p, d) => stage(u, s, p, d)} onSave={() => saveUnit(i)} onCancel={() => run(async () => { await updateUnit(u, { status: 'Cancelled' }); dropEdit(u.id); return `Đã huỷ xe ${i + 1}.` })} onRestore={() => restore(u)}
+          onDelete={org.isAdmin && u.status === 'Cancelled' ? () => removeUnit(u, i + 1) : undefined} />)
       })}
       {news.map((x, k) => wrap(units.length + k + 1,
         <UnitCard key={`n${x.key}`} n={units.length + k + 1} v={x.v} stage="waiting_pack" type={h.transport_type} ctx={ctx} anchorDays={null} cancelled={false} saved={false} dirty={!isNew} readOnly={locked} busy={busy}

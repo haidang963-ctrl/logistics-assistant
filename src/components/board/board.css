@@ -194,3 +194,4 @@
 .lich-ngay { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
 .lich-ngay span { font-size: 11.5px; font-weight: 600; color: #6b7280; line-height: 24px; } .lich-ngay button { height: 32px; font-size: 13.5px; }
 .lich-ngay .ngoai { color: #b6bcc6; } .lich-ngay .nay { box-shadow: inset 0 0 0 1.5px var(--navy); font-weight: 700; } .lich-ngay .on, .lich-ngay .on:hover { background: var(--navy); color: #fff; font-weight: 700; }
+.bb .ft .xoa { color: #b42318; }
