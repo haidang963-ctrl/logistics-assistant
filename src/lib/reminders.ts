@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import type { ReminderKind, ReminderPriority, ReminderRow, ReminderSource, ReminderStatus } from './database.types'
+import { isOffline, offlineSpans } from './offlineData'
 import { addDays, vnDayStart } from './time'
 
 export type Reminder = ReminderRow
@@ -102,12 +103,28 @@ export async function loadOpenReminders(orgId: string): Promise<ReminderItem[]> 
   return (data ?? []) as unknown as ReminderItem[]
 }
 
+/** Việc đang mở + mọi việc có hạn trong khoảng đã tải sẵn, để xem khi mất mạng */
+export async function loadRemindersWide(orgId: string, s = offlineSpans().cal): Promise<ReminderItem[]> {
+  const { data, error } = await supabase.from('reminders').select(SELECT).eq('org_id', orgId)
+    .or(`status.eq.open,and(due_at.gte.${vnDayStart(s.from)},due_at.lt.${vnDayStart(addDays(s.to, 1))})`).order('due_at', { ascending: false }).limit(5000)
+  if (error) throw error
+  return (data ?? []) as unknown as ReminderItem[]
+}
+
 export interface ReminderFilter { who: string; me: string; kind: string; prio: string; customer: string; bookingQ: string }
 
 /** One page (newest first) of completed or cancelled reminders, filtered on the server, plus the total count */
 export async function loadClosed(orgId: string, status: 'done' | 'cancelled', f: ReminderFilter, limit: number):
   Promise<{ rows: ReminderItem[]; count: number }> {
   const q = f.bookingQ.trim()
+  if (isOffline()) {
+    const who = f.who === 'me' ? f.me : f.who === 'all' ? '' : f.who
+    const at = (r: ReminderItem) => (status === 'done' ? r.completed_at : r.cancelled_at) ?? ''
+    const all = (await loadRemindersWide(orgId)).filter((r) => r.status === status && (!who || (r.assigned_to ?? r.created_by) === who) && (!f.kind || r.kind === f.kind)
+      && (!f.prio || r.priority === f.prio) && (!f.customer || r.customer_id === f.customer) && (!q || !!r.bookings?.booking_code.toLowerCase().includes(q.toLowerCase())))
+      .sort((a, b) => at(b).localeCompare(at(a)))
+    return { rows: all.slice(0, limit), count: all.length }
+  }
   let query = supabase.from('reminders')
     .select(q ? SELECT.replace('bookings(', 'bookings!inner(') : SELECT, { count: 'exact' })
     .eq('org_id', orgId).eq('status', status)
@@ -138,7 +155,9 @@ export async function loadBookingReminders(bookingId: string): Promise<ReminderI
   return (data ?? []) as unknown as ReminderItem[]
 }
 
-export async function getReminder(id: string): Promise<ReminderItem> {
+export async function getReminder(id: string, orgId: string): Promise<ReminderItem> {
+  const kept = isOffline() ? (await loadRemindersWide(orgId)).find((r) => r.id === id) : undefined
+  if (kept) return kept
   const { data, error } = await supabase.from('reminders').select(SELECT).eq('id', id).single()
   if (error) throw error
   return data as unknown as ReminderItem
@@ -198,6 +217,7 @@ export async function loadMembers(orgId: string): Promise<Member[]> {
 }
 
 export async function getReminderHistory(id: string) {
+  if (isOffline()) return [] // không giữ lịch sử thay đổi trên máy
   const { data, error } = await supabase.from('audit_logs').select('*').eq('table_name', 'reminders').eq('record_id', id)
     .order('changed_at', { ascending: false }).order('id', { ascending: false }).limit(200)
   if (error) throw error

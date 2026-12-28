@@ -1,6 +1,7 @@
 // Phí cảng & cược cont (Dang duyệt 22/12/2026, mock /mnt/project-files/mock-mobile/phi-cang-cuoc.html). Bảng public.port_fees, migration 0018.
 // Mỗi dòng = một khoản phí của booking (thường là hàng nhập khẩu). "Mình chi" = có hoá đơn, thu lại khách; "Khách tự trả" / người khác trả (0024, gõ tay tên) = chỉ ghi để biết.
 import type { PortFeeKind, PortFeeRow } from './database.types'
+import { isOffline, offlineSpans } from './offlineData'
 import { isMissingTable, monthRange } from './quarantine'
 import { supabase } from './supabase'
 import { fmtDate, vnToday } from './time'
@@ -91,8 +92,15 @@ export async function loadBookingFees(bookingId: string): Promise<{ rows: PortFe
 }
 
 /** Trang tổng hợp: theo tháng (ngày chi), khách, nơi thu */
+/** Mọi khoản trong 13 tháng, để xem khi mất mạng */
+export const loadPortFeesWide = (orgId: string, s = offlineSpans().month13) => fetchPortFees(orgId, s.from, s.to, '', '')
 export async function loadPortFees(orgId: string, month: string, customer: string, place: string): Promise<{ rows: PortFee[]; missing: boolean }> {
   const [from, to] = monthRange(month)
+  if (!isOffline()) return fetchPortFees(orgId, from, to, customer, place)
+  const r = await loadPortFeesWide(orgId)
+  return { ...r, rows: r.rows.filter((x) => x.paid_on >= from && x.paid_on <= to && (!customer || x.bookings?.customer_name === customer) && (!place || x.place === place)) }
+}
+async function fetchPortFees(orgId: string, from: string, to: string, customer: string, place: string): Promise<{ rows: PortFee[]; missing: boolean }> {
   let q = supabase.from('port_fees').select(customer ? SELECT.replace('bookings(', 'bookings!inner(') : SELECT)
     .eq('org_id', orgId).gte('paid_on', from).lte('paid_on', to)
   if (customer) q = q.eq('bookings.customer_name', customer)
@@ -120,6 +128,10 @@ export async function loadPortDebt(orgId: string): Promise<PortTotals | null> {
 export async function loadFeeSums(orgId: string, bookingIds: string[]): Promise<Map<string, number>> {
   const out = new Map<string, number>()
   if (!bookingIds.length) return out
+  if (isOffline()) {
+    for (const r of (await loadPortFeesWide(orgId)).rows) if (r.payer === 'us') out.set(r.booking_id, (out.get(r.booking_id) ?? 0) + (Number(r.amount ?? 0) || 0))
+    return out
+  }
   const { data, error } = await supabase.from('port_fees').select('booking_id, amount')
     .eq('org_id', orgId).eq('payer', 'us').in('booking_id', bookingIds.slice(0, 300))
   if (error) return out

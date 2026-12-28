@@ -119,6 +119,16 @@ export function useWide(): boolean {
 
 /** Dang 25/12: danh sách tự lấy dữ liệu mới (shipment người khác vừa nhập, sửa ở máy khác) mà không cần Ctrl+Shift+R:
  *  khi quay lại tab / app, khi có mạng lại, và mỗi `everyMs` lúc trang đang mở. Bỏ qua khi tab ẩn hoặc mất mạng. */
+/** Có mạng lại: tải dữ liệu mới thay cho bản đã lưu trên máy */
+export function useReconnect(refresh: () => void) {
+  const cb = useRef(refresh)
+  useEffect(() => { cb.current = refresh })
+  useEffect(() => {
+    const go = () => cb.current()
+    window.addEventListener('online', go)
+    return () => window.removeEventListener('online', go)
+  }, [])
+}
 export function useAutoRefresh(refresh: () => void, everyMs = 60e3) {
   const cb = useRef(refresh)
   useEffect(() => { cb.current = refresh })

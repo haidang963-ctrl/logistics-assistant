@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import type { AuditLogRow, BookingRow, BookingStatus, BookingUnitRow, Json, TransportType } from './database.types'
 import { CLOSED_STATUSES } from './labels'
 import { vnDayStart, addDays } from './time'
+import { isOffline } from './offlineData'
 import type { MasterKind } from './master'
 import { anchoredBookingIds } from './brotex'
 
@@ -70,7 +71,45 @@ export function bookingDeliverAt(units: DatedUnit[]): string | null {
 /** Mã cũ trên giấy tờ / Excel đã in: gõ BK-2612-0008 vẫn ra HD2612-008 (migration 0023) */
 export const oldCodeToHd = (s: string) => s.replace(/\bBK-?(\d{4})-0?(\d{3,})\b/i, 'HD$1-$2')
 
+const NO_FILTER: BookingFilter = {}
+/** Mất mạng: lọc trên máy từ danh sách đầy đủ đã tải sẵn (200 shipment mới nhất) */
+async function listOffline(orgId: string, f: BookingFilter): Promise<BookingListRow[]> {
+  const low = (v: string | null | undefined) => (v ?? '').toLowerCase()
+  const { rows } = await fetchBookings(orgId, NO_FILTER, 0)
+  const s = low(f.search ? oldCodeToHd(escapeLike(f.search)) : '')
+  const hits = new Set(s ? (await loadUnitWords(orgId)).filter((u) => [u.container_no, u.truck_plate, u.trailer_plate, u.driver_name, u.seal_no].some((v) => low(v).includes(s))).map((u) => u.booking_id) : [])
+  const trips = new Set(f.supplier ? (await loadTripSuppliers(orgId)).filter((t) => t.supplier_name === f.supplier).map((t) => t.booking_id) : [])
+  const anchored = new Set(f.anchor ? await anchoredBookingIds(orgId) : [])
+  const from = f.from ? vnDayStart(f.from) : '', to = f.to ? vnDayStart(addDays(f.to, 1)) : ''
+  return rows.filter((b) => {
+    const at = b.transport_at ? new Date(b.transport_at).toISOString() : ''
+    return (!s || hits.has(b.id) || [b.booking_code, b.customer_name, b.supplier_name, b.pickup_location, b.delivery_location].some((v) => low(v).includes(s)))
+      && (!f.status || (f.status === 'open' ? !(CLOSED_STATUSES as readonly string[]).includes(b.status) : b.status === f.status))
+      && (!f.transportType || b.transport_type === f.transportType) && (!f.customer || b.customer_name === f.customer)
+      && (!f.route || low(routeParam(b)) === low(f.route))
+      && (!f.vehicleType || b.vehicle_type === f.vehicleType || b.booking_units.some((u) => u.vehicle_type === f.vehicleType))
+      && (!f.supplier || b.supplier_name === f.supplier || trips.has(b.id))
+      && (!f.anchor || anchored.has(b.id) === (f.anchor === 'yes'))
+      && (!from || at >= from) && (!to || (!!at && at < to))
+  })
+}
+/** Số cont, biển số, tài xế của mọi xe: để ô tìm kiếm chạy khi mất mạng */
+export async function loadUnitWords(orgId: string) {
+  const { data, error } = await supabase.from('booking_units').select('booking_id, container_no, truck_plate, trailer_plate, driver_name, seal_no').eq('org_id', orgId).order('created_at', { ascending: false }).limit(1000)
+  if (error) throw error
+  return data ?? []
+}
+export async function loadTripSuppliers(orgId: string) {
+  const { data, error } = await supabase.from('unit_trips').select('booking_id, supplier_name').eq('org_id', orgId).eq('state', 'active').limit(1000)
+  if (error) throw error
+  return data ?? []
+}
+
 export async function listBookings(orgId: string, f: BookingFilter, page = 0): Promise<{ rows: BookingListRow[]; more: boolean }> {
+  if (!isOffline()) return fetchBookings(orgId, f, page)
+  return { rows: page ? [] : await listOffline(orgId, f), more: false }
+}
+async function fetchBookings(orgId: string, f: BookingFilter, page = 0): Promise<{ rows: BookingListRow[]; more: boolean }> {
   let q = supabase.from('bookings').select('*, booking_units(seq, status, pickup_at, delivery_at, packed_at, delivered_at, vehicle_type)').eq('org_id', orgId)
 
   const s = f.search ? escapeLike(f.search) : ''

@@ -6,7 +6,8 @@ import Icon from '../components/Icon'
 import PortFeeList from '../components/PortFeeList'
 import { ErrorBox, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { useOnline } from '../lib/hooks'
+import { errorText } from '../lib/supabase'
+import { useOnline, useReconnect } from '../lib/hooks'
 import { loadMaster, type MasterItem } from '../lib/master'
 import { useUsedNames, withUsed } from '../lib/usedNames'
 import { MISSING_PORT_MSG, PLACE_HINTS, exportPortExcel, loadPortFees, portTotals, type PortFee } from '../lib/portFees'
@@ -29,6 +30,8 @@ export default function PortFees() {
   const [missing, setMissing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [again, setAgain] = useState(0)
+  useReconnect(() => setAgain((n) => n + 1))
 
   useEffect(() => { loadMaster(org.orgId, 'customer').then(setMaster).catch(() => {}) }, [org.orgId])
   useEffect(() => {
@@ -36,10 +39,10 @@ export default function PortFees() {
     setLoading(true)
     loadPortFees(org.orgId, month, customer, place)
       .then((r) => { if (!off) { setRows(r.rows); setMissing(r.missing); setError('') } })
-      .catch((e) => { if (!off) setError(e.message ?? String(e)) })
+      .catch((e) => { if (!off) setError(errorText(e)) })
       .finally(() => { if (!off) setLoading(false) })
     return () => { off = true }
-  }, [org.orgId, month, customer, place])
+  }, [org.orgId, month, customer, place, again])
 
   const t = portTotals(rows)
   const title = `Phí cảng & cược – ${monthLabel(month)}${customer ? ` – ${customer}` : ''}`
@@ -62,7 +65,7 @@ export default function PortFees() {
             {[...new Set([...PLACE_HINTS, ...[...(used.place ?? []), ...rows.map((r) => r.place)].filter((p): p is string => !!p)])].map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
           <button type="button" className="btn" disabled={!rows.length}
-            onClick={() => exportPortExcel(title, file, rows).catch((e) => setError(e.message ?? String(e)))}>
+            onClick={() => exportPortExcel(title, file, rows).catch((e) => setError(errorText(e)))}>
             <Icon name="download" size={16} /> Xuất Excel
           </button>
         </div>} />

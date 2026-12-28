@@ -27,8 +27,18 @@ const storage = typeof localStorage === 'undefined' ? undefined : {
   removeItem: (key: string) => localStorage.removeItem(key),
 }
 
+/** Mất mạng mà máy không có bản sao: trả lỗi ngay. Để nguyên thì thư viện tự thử lại ~7 giây, trang quay "Đang tải…" */
+const quickFetch: typeof fetch = async (input, init) => {
+  try { return await fetch(input, init) } catch (e) {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    if (navigator.onLine || !url.includes('/rest/v1/') || (init?.method ?? 'GET') !== 'GET') throw e
+    return new Response(JSON.stringify({ message: 'Failed to fetch', code: '', details: null, hint: null }), { status: 504, headers: { 'content-type': 'application/json' } })
+  }
+}
+
 export const supabase = createClient<Database>(url ?? 'http://localhost', anonKey ?? 'missing-key', {
   auth: { persistSession: true, autoRefreshToken: true, storage },
+  global: { fetch: quickFetch },
 })
 
 /** Turn Supabase/Postgres errors into short Vietnamese messages. */
@@ -40,6 +50,7 @@ export function errorText(e: unknown): string {
     return 'Bạn không có quyền thực hiện thao tác này.'
   if (err?.code === '23505') return 'Giá trị này đã tồn tại.'
   if (/Failed to fetch|NetworkError|Load failed/i.test(msg))
-    return 'Không kết nối được máy chủ. Dữ liệu CHƯA được lưu. Kiểm tra mạng rồi thử lại.'
+    return navigator.onLine === false ? 'Đang mất mạng: phần này chưa có sẵn trên máy, và chưa lưu được gì. Có mạng lại thì dùng bình thường.'
+      : 'Không kết nối được máy chủ. Dữ liệu CHƯA được lưu. Kiểm tra mạng rồi thử lại.'
   return msg
 }

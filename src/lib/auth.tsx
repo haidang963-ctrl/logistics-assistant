@@ -77,7 +77,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       else if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') void apply(session)
       // Đăng xuất: xoá bản sao dữ liệu xem khi mất mạng (src/lib/offline.ts)
       if (event === 'SIGNED_OUT') {
-        localStorage.removeItem('la-offline-at-2')
+        localStorage.removeItem('la-offline-at-3')
+        localStorage.removeItem('la-offline-month')
         if ('caches' in window) void caches.delete('la-data').catch(() => false)
       }
     })

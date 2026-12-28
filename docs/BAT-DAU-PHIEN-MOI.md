@@ -1,5 +1,12 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## Bàn giao 28/12 (7): các trang khác cũng xem được khi mất mạng (không migration)
+
+- `src/lib/offlineData.ts`: bản sao trên máy khớp đúng từng câu hỏi, nên lúc có mạng tải sẵn MỘT câu rộng cho mỗi trang (`warmOffline`), mất mạng thì đọc câu đó rồi lọc trên máy. Phí cảng, kiểm dịch: 13 tháng; Calendar, nhắc việc: 2 tháng trước → 2 tháng sau; Reports: 6 tháng trước → 2 tháng sau; ngoài khoảng thì báo rõ. Shipment: tìm / lọc trong 200 dòng mới nhất.
+- Sửa câu hỏi của trang nào (cột, thứ tự, limit) thì hàm tải sẵn dùng chung nên tự khớp; thêm trang mới thì thêm vào `warmOffline` và danh sách trong `e2e/offline.mjs`. Khoá mới `la-offline-at-3`.
+- Vẫn KHÔNG lưu giá mua, lãi, báo giá, lịch sử: Quotations và phần tiền của Reports báo "chỉ xem được khi có mạng".
+- `quickFetch` (supabase.ts): mất mạng mà máy không có bản sao thì báo lỗi ngay, không quay ~7 giây. PR #34 đã gộp.
+
 ## Bàn giao 28/12 (6): xem khi mất mạng chạy thật (không migration)
 
 - Lỗi từ 21/12: `urlPattern` trong vite.config.ts chỉ khớp ở giữa địa chỉ nên workbox bỏ qua Supabase (khác tên miền), không giữ gì. Bài thử cũ dùng `/sb` cùng địa chỉ nên không thấy. Mẫu phải khớp từ `^https://`.

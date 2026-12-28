@@ -7,7 +7,8 @@ import { DateInput } from '../components/DateTimeInputs'
 import Icon from '../components/Icon'
 import { ConfirmDialog, EmptyState, ErrorBox, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { useOnline } from '../lib/hooks'
+import { errorText } from '../lib/supabase'
+import { useOnline, useReconnect } from '../lib/hooks'
 import { loadMaster, type MasterItem } from '../lib/master'
 import {
   MISSING_TABLE_MSG, addQuarantine, pickCustomer, deleteQuarantine, exportQuarantineExcel, loadQuarantine, monthLabel, newRowDate,
@@ -41,7 +42,7 @@ export default function Quarantine() {
       setCustomers(active)
       setCustomer(pickCustomer(active.map((c) => c.name), localStorage.getItem(CUSTOMER_KEY)))
       if (!active.length) setLoading(false)
-    }).catch((e) => { setError(e.message ?? String(e)); setLoading(false) })
+    }).catch((e) => { setError(errorText(e)); setLoading(false) })
   }, [org.orgId])
 
   const reload = useCallback(async () => {
@@ -53,10 +54,11 @@ export default function Quarantine() {
       setRows(r.rows)
       setMissing(r.missing)
     } catch (e) {
-      setError((e as Error).message ?? String(e))
+      setError(errorText(e))
     } finally { setLoading(false) }
   }, [org.orgId, customer, month])
   useEffect(() => { void reload() }, [reload])
+  useReconnect(() => void reload())
 
   function chooseCustomer(name: string) {
     setCustomer(name)
@@ -71,7 +73,7 @@ export default function Quarantine() {
       const r = await addQuarantine(org.orgId, customer, newRowDate(month))
       setRows((list) => [r, ...list])
       setFresh((s) => new Set(s).add(r.id))
-    } catch (e) { setError((e as Error).message ?? String(e)) } finally { setBusy(false) }
+    } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
   }
 
   // Lưu lần lượt từng dòng, luôn dùng version mới nhất (rời 2 ô liền nhau không bị báo "người khác sửa")
@@ -90,7 +92,7 @@ export default function Quarantine() {
         if (field === 'filed_on' && !String(value).startsWith(month)) setRows((list) => list.filter((x) => x.id !== r.id))
         else setRows((list) => list.map((x) => (x.id === r.id ? r : x)))
       } catch (e) {
-        setError((e as Error).message ?? String(e))
+        setError(errorText(e))
         setRows((list) => list.map((x) => (x.id === id ? { ...x } : x))) // ô quay về giá trị đã lưu
       }
     }
@@ -106,7 +108,7 @@ export default function Quarantine() {
     try {
       await deleteQuarantine(r.id)
       setRows((list) => list.filter((x) => x.id !== r.id))
-    } catch (e) { setError((e as Error).message ?? String(e)) }
+    } catch (e) { setError(errorText(e)) }
   }
 
   const { active, done } = splitDone(rows)
@@ -133,7 +135,7 @@ export default function Quarantine() {
             {months.map((m) => <option key={m} value={m}>{monthLabel(m)}</option>)}
           </select>
           <button type="button" className="btn" disabled={!rows.length || missing}
-            onClick={() => exportQuarantineExcel(customer, month, rows).catch((e) => setError(e.message ?? String(e)))}>
+            onClick={() => exportQuarantineExcel(customer, month, rows).catch((e) => setError(errorText(e)))}>
             <Icon name="download" size={16} /> <span className="kd-hide-phone">Xuất </span>Excel
           </button>
           {!readOnly && !missing && (

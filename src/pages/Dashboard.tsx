@@ -7,12 +7,14 @@ import { useAutoRefresh } from '../lib/hooks'
 import { useToast } from '../components/toast'
 import { ReminderBadges, useCanAct, useComplete } from '../components/ReminderDetail'
 import { useNotifications } from '../lib/notifications'
-import { KIND_SHORT, MAIN_KINDS, isOverdue, linkText, tabOf, type ReminderItem } from '../lib/reminders'
+import { KIND_SHORT, MAIN_KINDS, isOverdue, linkText, loadOpenReminders, tabOf, type ReminderItem } from '../lib/reminders'
 import { orgHasBrotex } from '../lib/brotex'
 import BrotexGatePicker from '../components/BrotexGatePicker'
 import { downloadBackup } from '../lib/backup'
 import { loadPortDebt, type PortTotals } from '../lib/portFees'
-import { monthRange } from '../lib/quarantine'
+import { listBookings } from '../lib/bookings'
+import { isOffline } from '../lib/offlineData'
+import { loadQuarantineWide, monthRange } from '../lib/quarantine'
 import { fmtMoney } from '../lib/rates'
 import { CLOSED_STATUSES } from '../lib/labels'
 import { errorText, supabase } from '../lib/supabase'
@@ -30,7 +32,23 @@ interface Data {
   portDebt: PortTotals | null
 }
 
+/** Mất mạng: đếm từ dữ liệu đã tải sẵn trên máy */
+async function loadOffline(orgId: string, me: string): Promise<Data> {
+  const [from, to] = monthRange(vnToday().slice(0, 7))
+  const [list, rems, kd, portDebt] = await Promise.all([listBookings(orgId, {}), loadOpenReminders(orgId), loadQuarantineWide(orgId).catch(() => null), loadPortDebt(orgId).catch(() => null)])
+  const start = Date.parse(vnDayStart(vnToday()))
+  return {
+    myReminders: rems.filter((r) => (r.assigned_to ?? r.created_by) === me).sort((a, b) => (a.remind_at ?? '').localeCompare(b.remind_at ?? '')),
+    openCount: list.rows.filter((b) => !(CLOSED_STATUSES as readonly string[]).includes(b.status)).length,
+    createdToday: list.rows.filter((b) => Date.parse(b.created_at) >= start).length,
+    quotesSent: 0, // báo giá không lưu trên máy
+    kdOpen: kd?.rows.filter((r) => !r.done && r.filed_on >= from && r.filed_on <= to).length,
+    portDebt,
+  }
+}
+
 async function load(orgId: string, me: string): Promise<Data> {
+  if (isOffline()) return loadOffline(orgId, me)
   const closed = `(${CLOSED_STATUSES.map((s) => `"${s}"`).join(',')})`
   const [from, to] = monthRange(vnToday().slice(0, 7))
   const [active, tasks, created, quotes, kd, portDebt] = await Promise.all([
