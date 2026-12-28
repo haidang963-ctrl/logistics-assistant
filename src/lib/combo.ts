@@ -4,7 +4,7 @@ import { norm } from './rates'
  *  Lý do: danh sách của trình duyệt luôn lọc theo chữ đang có trong ô, nên ô đã có dữ liệu chỉ hiện đúng một mục. */
 export const combo = (id: string | undefined) => (id ? { 'data-combo': id, role: 'combobox', 'aria-autocomplete': 'list', 'aria-expanded': false, autoComplete: 'off' } as const : {})
 
-export interface ComboItem { value: string; hint: string }
+export interface ComboItem { value: string; hint: string; /** dòng để gõ tay: bấm vào thì xoá trắng ô cho gõ */ free?: boolean }
 /** Lọc bỏ dấu, hoa thường; mọi từ đã gõ đều phải có. Khớp từ đầu tên lên trước. */
 export function comboFilter(items: ComboItem[], text: string): ComboItem[] {
   const words = text.trim().split(/\s+/).map(norm).filter(Boolean)
