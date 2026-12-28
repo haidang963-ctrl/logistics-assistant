@@ -1,5 +1,11 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## Bàn giao 28/12 (6): xem khi mất mạng chạy thật (không migration)
+
+- Lỗi từ 21/12: `urlPattern` trong vite.config.ts chỉ khớp ở giữa địa chỉ nên workbox bỏ qua Supabase (khác tên miền), không giữ gì. Bài thử cũ dùng `/sb` cùng địa chỉ nên không thấy. Mẫu phải khớp từ `^https://`.
+- Tải sẵn thêm: quyền tổ chức (`loadOrg`), loại xe, phí cảng từng shipment; chờ service worker nắm trang; khoá mới `la-offline-at-2`. Phiên quá giờ lúc mất mạng: xem `storage` trong supabase.ts.
+- `e2e/offline.mjs`: thử trên bản build, máy chủ dữ liệu khác địa chỉ. Sửa gì ở phần này thì chạy lại. PR #33 đã gộp.
+
 ## Bàn giao 28/12 (5): tách Data và Backup (không migration)
 
 - `/data` chỉ còn danh mục; `/backup` là trang riêng (chủ / quản trị viên), nằm dưới Data, trên Admin, màu sáng hơn (`.nav-backup`). Mở menu trái thì hiện lần sao lưu gần nhất (`useLastBackup` trong Layout.tsx), quá 7 ngày hoặc chưa có thì chữ vàng. Điện thoại: ô riêng ở Home và dòng riêng ở More. `/data#sao-luu` tự chuyển sang `/backup`. PR #32 đã gộp.

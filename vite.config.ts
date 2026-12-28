@@ -36,7 +36,8 @@ export default defineConfig({
         // Xem khi mất mạng (Dang 21/12): giữ bản sao lần đọc gần nhất của các bảng này (src/lib/offline.ts OFFLINE_TABLES).
         // Có mạng thì luôn lấy mới. Không giữ giá mua, lãi, báo giá, lịch sử thay đổi. Đăng xuất là xoá.
         runtimeCaching: [{
-          urlPattern: /\/rest\/v1\/(bookings|booking_units|reminders|brotex_containers_v|unit_trips|drivers|customers|suppliers|locations|organization_members|organizations|profiles|notifications|quarantine_lots|port_fees)\?/,
+          // Phải khớp từ đầu địa chỉ: máy chủ Supabase khác tên miền với app, workbox bỏ qua nếu chỉ khớp ở giữa (lỗi tới 28/12/2026)
+          urlPattern: /^https?:\/\/[^/]+(?:\/sb)?\/rest\/v1\/(bookings|booking_units|reminders|brotex_containers_v|unit_trips|drivers|customers|suppliers|locations|vehicle_types|organization_members|organizations|profiles|notifications|quarantine_lots|port_fees)\?/,
           method: 'GET',
           handler: 'NetworkFirst',
           options: {
@@ -44,7 +45,7 @@ export default defineConfig({
             networkTimeoutSeconds: 10,
             matchOptions: { ignoreVary: true },
             cacheableResponse: { statuses: [200] },
-            expiration: { maxEntries: 400, maxAgeSeconds: 30 * 24 * 3600 },
+            expiration: { maxEntries: 1500, maxAgeSeconds: 30 * 24 * 3600 },
           },
         }],
       },
