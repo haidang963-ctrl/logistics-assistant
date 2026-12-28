@@ -13,7 +13,7 @@ import { DriverRow, L, T } from './inputs'
 const short = (iso: string | null) => { const t = fmtDateTime(iso); return t ? `${t.slice(0, 5)} ${t.slice(11)}` : '' }
 const label = (s: ContStage, imp: boolean) => (s === 'waiting_co' ? 'Neo chờ CO' : stageLabel(s, imp))
 
-export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, cancelled, saved, dirty, readOnly, busy, onAdd, onStage, onSave, onCancel, onRestore, onRemove }: {
+export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, cancelled, saved, dirty, readOnly, busy, onAdd, onStage, onSave, onCancel, onRestore, onRemove, onDelete }: {
   n: number; v: UnitVals; set: (p: Partial<UnitVals>) => void; stage: ContStage; type: TransportType; ctx: SaveCtx
   /** số ngày neo (cont Brotex: database tính) */
   anchorDays: number | null
@@ -22,9 +22,12 @@ export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, canc
   onAdd?: () => void
   onStage: (s: ContStage, packed: string | null, delivered: string | null) => void
   onSave?: () => void; onCancel?: () => void; onRestore?: () => void; onRemove?: () => void
+  /** xoá hẳn xe đã huỷ (chủ / quản trị) */
+  onDelete?: () => void
 }) {
   const [back, setBack] = useState<ContStage | null>(null)
   const [askCancel, setAskCancel] = useState(false)
+  const [askDelete, setAskDelete] = useState(false)
   const imp = type === 'Import', brx = ctx.brotex, off = readOnly || cancelled || busy
   const co = v.need_co ?? (brx || (saved && !ctx.has21 && type === 'Export'))
   const list = boardStages(type, { insp: v.inspection, co }, stage)
@@ -62,7 +65,7 @@ export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, canc
         </div>
         <div className={`gr ${cont ? 'g3' : 'g2'}`}>
           <L label={cont ? 'Loại xe / cont' : 'Loại xe'}><T name={`Loại xe ${n}`} value={v.vehicle_type} disabled={off} placeholder={type === 'Domestic' ? 'VD: Tải 5T' : 'VD: 40HC'} max={100}
-            list={ctx.master.vehicle_type.filter((x) => x.active).map((x) => x.name)} onChange={(x) => set({ vehicle_type: x })} /></L>
+            list={(ctx.hints ?? ctx.master).vehicle_type.filter((x) => x.active).map((x) => x.name)} onChange={(x) => set({ vehicle_type: x })} /></L>
           {cont && <><L label="Số container"><T name={`Số container ${n}`} upper value={v.container_no} disabled={off} placeholder="Chưa có số" max={50} onChange={(x) => set({ container_no: x })} /></L>
             <L label="Số seal"><T name={`Số seal ${n}`} upper value={v.seal_no} disabled={off} max={50} onChange={(x) => set({ seal_no: x })} /></L></>}
         </div>
@@ -73,8 +76,8 @@ export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, canc
             {(type === 'Export' || v.cutoff_at) && <L label="Giờ cắt máng"><DT name={`Giờ cắt máng ${u}`} defTime="17:00" value={v.cutoff_at} disabled={off || !ctx.has21} onChange={(x) => set({ cutoff_at: x })} /></L>}
           </div>
         )}
-        <DriverRow title={brx ? 'Tài xế đóng hàng' : 'Tài xế'} unit={u} d={v.driver} set={(d) => set({ driver: d })} drivers={ctx.drivers} disabled={off} />
-        {brx && <DriverRow title="Tài xế kéo giao" unit={u} d={v.del} set={(d) => set({ del: d })} drivers={ctx.drivers} disabled={off} />}
+        <DriverRow title={brx ? 'Tài xế đóng hàng' : 'Tài xế'} unit={u} d={v.driver} set={(d) => set({ driver: d })} drivers={ctx.drivers} hints={ctx.hintDrivers} disabled={off} />
+        {brx && <DriverRow title="Tài xế kéo giao" unit={u} d={v.del} set={(d) => set({ del: d })} drivers={ctx.drivers} hints={ctx.hintDrivers} disabled={off} />}
         <div className="gr tg">
           <span /><span className="th">Dự kiến</span><span className="th">Thực tế (theo tiến độ)</span>
           <b>{w}</b>
@@ -86,7 +89,8 @@ export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, canc
         </div>
         {v.notes && <div className="gr"><L label="Ghi chú riêng của xe (cũ)"><T name={`Ghi chú ${u}`} value={v.notes} disabled={off} max={2000} onChange={(x) => set({ notes: x })} /></L></div>}
         {!readOnly && <div className="ft">
-          {cancelled ? <button type="button" className="b txt sm" disabled={busy} onClick={onRestore}>Mở lại xe</button>
+          {cancelled ? <><button type="button" className="b txt sm" disabled={busy} onClick={onRestore}>Mở lại xe</button>
+            {onDelete && <button type="button" className="b txt sm do" disabled={busy} onClick={() => setAskDelete(true)}>Xoá xe</button>}</>
             : saved ? <button type="button" className="b txt sm" disabled={busy} onClick={() => setAskCancel(true)}>Huỷ xe</button>
             : onRemove && <button type="button" className="b txt sm" disabled={busy} onClick={onRemove}>Bỏ xe này</button>}
           <span className="grow" />
@@ -100,7 +104,13 @@ export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, canc
       )}
       {askCancel && (
         <ConfirmDialog title={`Huỷ xe ${n}?`} danger confirmLabel="Huỷ xe" cancelLabel="Không" onCancel={() => setAskCancel(false)} onConfirm={() => { setAskCancel(false); onCancel?.() }}>
-          Xe vẫn nằm trong shipment, chuyển thành "Đã huỷ" và không tính vào số lượng. Mở lại được.
+          Xe vẫn nằm trong shipment, chuyển thành "Đã huỷ" và không tính vào số lượng. Mở lại được.{onDelete ? ' Muốn bỏ hẳn thì huỷ xong bấm "Xoá xe".' : ''}
+        </ConfirmDialog>
+      )}
+      {askDelete && (
+        <ConfirmDialog title={`Xoá hẳn xe ${n}?`} danger confirmLabel="Xoá xe" cancelLabel="Không" onCancel={() => setAskDelete(false)} onConfirm={() => { setAskDelete(false); onDelete?.() }}>
+          {[v.vehicle_type, v.container_no].filter(Boolean).join(' · ') || 'Xe này'} sẽ mất khỏi shipment cùng tài xế, ngày giờ và giá mua của xe. Không lấy lại được.
+          {' '}Các xe sau được đánh lại số. Nhắc việc ghi tay của xe vẫn giữ trên shipment.
         </ConfirmDialog>
       )}
     </div>

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import DriverInput from './DriverInput'
 import { useOrg } from '../lib/auth'
 import { loadDrivers, type Driver } from '../lib/drivers'
+import { useUsedNames, withUsedDrivers } from '../lib/usedNames'
 import { DateTimeInput } from './DateTimeInputs'
 import { Dialog, ErrorBox, Field } from './ui'
 import { updateUnit, type Booking, type BookingUnit } from '../lib/bookings'
@@ -23,6 +24,7 @@ export default function UnitQuickEdit({ unit, code, onClose, onSaved, pricing }:
   const online = useOnline()
   const org = useOrg()
   const [drivers, setDrivers] = useState<Driver[]>([])
+  const used = useUsedNames()
   useEffect(() => { loadDrivers(org.orgId).then(setDrivers).catch(() => {}) }, [org.orgId])
   // Cont Brotex đã có lần điều xe đang thực hiện: tài xế / SĐT / biển số theo lần điều xe (đổi bằng "Đổi tài xế/xe"),
   // sửa ở đây sẽ làm lệch với lần điều xe nên khoá lại.
@@ -129,7 +131,7 @@ export default function UnitQuickEdit({ unit, code, onClose, onSaved, pricing }:
                 <input value={[f.driver_name, f.driver_phone, f.truck_plate].filter(Boolean).join(' · ') || '—'} readOnly disabled data-testid="trip-locked-driver" />
               </Field>
             ) : <>
-              <DriverInput value={f.driver_name} drivers={drivers} onChange={(v) => setF((x) => ({ ...x, driver_name: v }))}
+              <DriverInput value={f.driver_name} drivers={withUsedDrivers(drivers, used)} onChange={(v) => setF((x) => ({ ...x, driver_name: v }))}
                 onPick={(d) => setF((x) => ({ ...x, driver_phone: d.phone ?? x.driver_phone, truck_plate: d.truck_plate ?? x.truck_plate }))} />
               <Field label="SĐT tài xế"><input type="tel" inputMode="tel" value={f.driver_phone} onChange={set('driver_phone')} /></Field>
               <Field label="Biển số xe"><input {...caps} value={f.truck_plate} onChange={set('truck_plate')} /></Field>

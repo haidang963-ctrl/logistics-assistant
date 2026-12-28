@@ -198,7 +198,15 @@ fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .toolbar .search { position: relative; flex: 1 1 280px; max-width: 420px; }
 .toolbar .search svg { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-3); }
 .toolbar .search input { padding-left: 34px; }
-.toolbar select { width: auto; min-width: 150px; }
+.th-sort { all: unset; cursor: pointer; white-space: nowrap; }
+.th-sort span { font-size: 10px; opacity: .55; }
+.th-sort.on span { font-size: 11px; opacity: 1; text-transform: none; letter-spacing: 0; }
+.th-sort:hover { color: var(--text); }
+.th-sort.on { color: var(--blue); }
+.th-sort:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.qt-filters { display: contents; }
+.qt-bar > .count, .qt-bar > .btn { order: 1; }
+.toolbar select { width: auto; min-width: 150px; max-width: 260px; }
 .toolbar .range { display: flex; align-items: center; gap: 6px; }
 .toolbar .count { margin-left: auto; color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
 .segmented { display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; flex: none; }
@@ -1607,3 +1615,53 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .ch-2 { grid-template-columns: minmax(0, 1fr); } .ch { padding: 14px 12px; } .ch-bars li { grid-template-columns: 112px 1fr; }
   .rep-bar .segmented { order: 3; width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); } .rep-range { order: 4; width: 100%; } .rep-range > :not(.dash) { width: auto; flex: 1; min-width: 0; }
 }
+
+/* Dang 27/12: Quotations trên laptop gọn còn 2 dòng: tên trang + 2 phần + tab, rồi ô tìm + lọc + nút. Điện thoại giữ như cũ. */
+@media (min-width: 761px) {
+  .qt-page { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; }
+  .qt-page > * { flex: 1 1 100%; min-width: 0; }
+  .content > .qt-page > .page-header { flex: 0 0 auto; margin: 0; padding: 0; }
+  .content > .qt-page > .page-header h1 { line-height: 34px; }
+  .qt-page > .page-header .page-subtitle, .qt-part span { display: none !important; }
+  .qt-page > .qt-parts { flex: 0 0 auto; display: flex; gap: 2px; margin: 0; padding: 2px; border-radius: 8px; background: #e6ebf2; }
+  .qt-page .qt-part { min-height: 0; padding: 5px 12px; border: 0; border-radius: 6px; background: none; box-shadow: none; }
+  .qt-page .qt-part b { font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .qt-page .qt-part.active { background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .16); }
+  .qt-page .qt-part.active b { color: var(--blue); }
+}
+@media (min-width: 1260px) {
+  .content > .qt-page .qt-bar { flex-wrap: nowrap; }
+  .qt-page .qt-bar > * { white-space: nowrap; }
+  .content > .qt-page .qt-bar .search { flex: 1 1 150px; min-width: 120px; max-width: 300px; }
+  .content > .qt-page .qt-bar select { padding-left: 8px; padding-right: 4px; flex: 0 1 138px; min-width: 96px; text-overflow: ellipsis; }
+  .content > .qt-page .qt-bar select[aria-label="Xếp theo đơn giá"] { flex: 0 1 100px; min-width: 84px; }
+  .content > .qt-page .qt-bar select[aria-label="Lọc tuyến"] { flex: 1 1 170px; max-width: 340px; }
+  .qt-bar .btn { flex: 0 0 auto; }
+}
+
+/* Danh sách gợi ý của app (ComboLayer), thay danh sách của trình duyệt */
+.combo-pop { position: fixed; z-index: 150; margin: 0; padding: 4px; list-style: none; overflow-y: auto; overscroll-behavior: contain; width: max-content; max-width: min(440px, calc(100vw - 16px));
+  background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 24px rgba(16, 24, 40, .18); font-size: 14px; }
+.combo-pop li { padding: 7px 10px; border-radius: 6px; cursor: pointer; }
+.combo-pop li small { display: block; color: var(--text-2); font-size: 12px; }
+.combo-pop li:hover, .combo-pop li.on { background: #eef2f7; }
+.combo-pop li[aria-selected=true] { color: var(--blue); font-weight: 600; }
+@media (max-width: 760px) { .combo-pop { font-size: 16px; } .combo-pop li { padding: 11px 12px; } }
+.sort-pop { min-width: 150px; }
+.sort-pop button { all: unset; box-sizing: border-box; display: flex; gap: 6px; width: 100%; padding: 8px 12px 8px 6px; border-radius: 6px; cursor: pointer; color: var(--text); }
+.sort-pop button i { width: 16px; font-style: normal; color: var(--blue); text-align: center; }
+.sort-pop button[aria-checked=true] { color: var(--blue); font-weight: 600; }
+.sort-pop button:hover:not(:disabled), .sort-pop button:focus-visible { background: #eef2f7; }
+.sort-pop { overflow-x: hidden; }
+.sort-pop .tit { margin-top: 4px; padding: 8px 12px 4px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 12px; font-weight: 600; }
+.hd-sorts .th-sort { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.hd-sorts .kq { overflow: hidden; text-overflow: ellipsis; }
+.sort-pop .off { border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; margin-top: 4px; color: var(--text-2); }
+.sort-pop button:disabled { opacity: .45; cursor: default; }
+.bb .hd > div { min-width: 0; }
+.th-sort span { display: inline-block; white-space: nowrap; }
+.hd-sorts { display: flex; align-items: center; gap: 2px 12px; }
+.hd-sorts .th-sort:last-child { flex: none; margin-left: auto; margin-right: 12px; }
+.qt-filters select.xep { color: var(--blue); font-weight: 600; border-color: var(--blue); }
+@media (max-width: 760px) { .qt-key { grid-column: 1 / -1; padding: 8px 14px; min-height: 0; } }
+@media (max-width: 1000px) { .hd-sorts { flex-wrap: wrap; } .hd-sorts .th-sort { max-width: 100%; } .hd-sorts .th-sort:last-child { margin: 0; } }

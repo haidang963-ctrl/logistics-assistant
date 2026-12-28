@@ -138,7 +138,11 @@ export type PortFeeRow = Audit & {
   paid_on: string
   fee_kind: PortFeeKind
   place: string | null
-  payer: 'us' | 'customer'
+  /** other = người khác trả, tên ở payer_name (0024) */
+  payer: 'us' | 'customer' | 'other'
+  payer_name?: string | null
+  /** tên phí gõ tay khi fee_kind = other (0024) */
+  fee_name?: string | null
   amount: number | null
   invoice_no: string | null
   collected: boolean

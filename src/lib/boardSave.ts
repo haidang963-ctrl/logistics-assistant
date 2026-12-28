@@ -67,7 +67,8 @@ export const headOf = (b: Booking): Head => ({
 export const blankHead = (): Head => ({ customer_name: '', packing_area: '', pickup_location: '', delivery_location: '', transport_type: 'Domestic',
   transport_type_other: '', supplier_name: '', note: '', booking_date: vnToday(), internal_notes: '' })
 
-export interface SaveCtx { orgId: string; master: MasterLists; drivers: Driver[]; brotex: boolean; has21: boolean }
+/** hints / hintDrivers: chỉ để gợi ý khi gõ (Danh mục + tên đã dùng); lưu thì so với master / drivers thật */
+export interface SaveCtx { orgId: string; master: MasterLists; drivers: Driver[]; brotex: boolean; has21: boolean; hints?: MasterLists; hintDrivers?: Driver[] }
 
 const up = (s: string) => s.trim().toUpperCase()
 const sameDrv = (a: Drv, b: Drv) => a.name.trim() === b.name.trim() && a.phone.trim() === b.phone.trim() && up(a.plate) === up(b.plate)
@@ -194,6 +195,25 @@ export async function addUnits(c: SaveCtx, bookingId: string, list: UnitVals[]):
   await saveBooking(c.orgId, { ...bookingDraftOf(b), unit_count: Math.max(b.unit_count, units.length + list.length) },
     [...units.map(unitDraftOf), ...list.map((v) => draftOf(v, c))], newMaster(c, headOf(b), list.map((v) => v.vehicle_type)))
   await afterAdd(c, b.id, b.supplier_name ?? '', units.length, list)
+}
+
+/**
+ * Dang 28/12: xoá hẳn một xe ĐÃ HUỶ khỏi shipment (gõ dư). Dùng luồng lưu có sẵn: xe không có trong danh sách thì database xoá,
+ * đánh lại số thứ tự, cùng một lần ghi. Không xoá: xe cuối cùng, xe có lịch sử điều xe, xe còn phí cảng / cược.
+ */
+export async function deleteCancelledUnit(c: SaveCtx, bookingId: string, unitId: string): Promise<void> {
+  const { booking: b, units } = await getBooking(bookingId)
+  const u = units.find((x) => x.id === unitId)
+  if (!u) throw new Error('Xe này đã được xoá.')
+  if (u.status !== 'Cancelled') throw new Error('Chỉ xoá được xe đã huỷ. Hãy tải lại trang.')
+  const rest = units.filter((x) => x.id !== unitId)
+  if (!rest.length) throw new Error('Shipment phải còn ít nhất một xe. Muốn bỏ hết thì xoá cả shipment ở thẻ Khác.')
+  const [trips, fees] = await Promise.all((['unit_trips', 'port_fees'] as const).map((t) => supabase.from(t).select('id', { count: 'exact', head: true }).eq('unit_id', unitId)))
+  if (trips.error ?? fees.error) throw trips.error ?? fees.error
+  if (fees.count) throw new Error('Xe này còn khoản phí cảng / cược: xoá hoặc chuyển khoản đó ở thẻ Chi phí trước.')
+  if (trips.count) throw new Error('Xe này đã có lịch sử điều xe nên không xoá được, chỉ để ở trạng thái Đã huỷ.')
+  await saveBooking(c.orgId, { ...bookingDraftOf(b), unit_count: rest.length }, rest.map(unitDraftOf), [])
+  await syncVehicleType(bookingId)
 }
 
 export async function createBooking(c: SaveCtx, h: Head, list: UnitVals[]): Promise<Booking> {

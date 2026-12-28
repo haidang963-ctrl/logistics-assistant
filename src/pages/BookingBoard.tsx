@@ -1,6 +1,6 @@
 // Tổng quan trên laptop (Dang duyệt 22/12/2026, mẫu docs/mock/laptop-moi): bảng booking, bấm một dòng thì hồ sơ booking sổ ra
 // ngay tại chỗ, giữa hai booking. Địa chỉ /bookings/:id giữ booking đang mở. Điện thoại dùng các trang cũ.
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useBlocker, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ContLines, ProgressCell, useProgress } from '../components/BookingProgress'
 import BrotexGatePicker from '../components/BrotexGatePicker'
@@ -13,14 +13,18 @@ import { Arrow } from '../components/board/inputs'
 import { ConfirmDialog, EmptyState, ErrorBox, Loading } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import { exportBookingExcel } from '../lib/bookingExcel'
-import { bookingDeliverAt, bookingPackAt, groupBookings, listBookings, route, vehicleMix, type BookingFilter, type BookingGroupKey, type BookingListRow } from '../lib/bookings'
+import { bookingDeliverAt, bookingPackAt, groupBookings, listBookings, loadRoutes, route, vehicleMix, type BookingFilter, type BookingGroupKey, type BookingListRow } from '../lib/bookings'
 import { probe0021 } from '../lib/boardSave'
+import type { CopyDraft } from '../lib/copyBooking'
 import { orgHasBrotex } from '../lib/brotex'
 import type { TransportType } from '../lib/database.types'
 import { loadDrivers, type Driver } from '../lib/drivers'
 import { useAutoRefresh, useUnsavedWarning } from '../lib/hooks'
 import { loadAllMaster, type MasterLists } from '../lib/master'
+import { useUsedNames, withUsed } from '../lib/usedNames'
 import { loadFeeSums } from '../lib/portFees'
+import SortHead from '../components/SortHead'
+import { parseSort, sortParam, sortShipments, type ListKey } from '../lib/listSort'
 import { fmtMoney } from '../lib/rates'
 import { progressText, unitProgress } from '../lib/status'
 import { errorText } from '../lib/supabase'
@@ -41,8 +45,11 @@ export default function BookingBoard() {
   useEffect(() => { latest.current = params }, [params])
   const p = (k: string) => params.get(k) ?? ''
   const filter: BookingFilter = { search: p('q'), status: p('status') as BookingFilter['status'], transportType: p('type') as TransportType | '', from: p('from'), to: p('to'),
-    customer: p('customer'), vehicleType: p('vtype'), supplier: p('supplier'), anchor: p('anchor') as BookingFilter['anchor'] }
-  const key = params.toString()
+    customer: p('customer'), vehicleType: p('vtype'), supplier: p('supplier'), anchor: p('anchor') as BookingFilter['anchor'], route: p('tuyen') }
+  const sort = parseSort(params.get('xep'))
+  const setSort = (k: ListKey) => (desc: boolean | null) => setMany({ xep: sortParam(k, desc) })
+  const sorted = (k: ListKey) => (sort?.key === k ? sort.desc : null)
+  const key = [...params].filter(([k]) => k !== 'xep').map((x) => x.join('=')).join('&') // đổi cách xếp thì không phải tải lại
   const [kind, setKind] = useState<Kind>(() => (p('customer') ? 'customer' : p('status') ? 'status' : p('from') || p('to') ? 'date' : 'all'))
   const [search, setSearch] = useState(filter.search ?? '')
 
@@ -55,11 +62,15 @@ export default function BookingBoard() {
   const [hasBrx, setHasBrx] = useState(false)
   const [has21, setHas21] = useState(true)
   const [master, setMaster] = useState<MasterLists | null>(null)
+  const used = useUsedNames()
+  const hints = useMemo(() => master && withUsed(master, used), [master, used])
   const [drivers, setDrivers] = useState<Driver[]>([])
   const [fees, setFees] = useState<Map<string, number>>(new Map())
   const [gate, setGate] = useState<'pack' | 'deliver' | null>(null)
   const [xls, setXls] = useState(false)
   const [dirty, setDirty] = useState(false)
+  const [routes, setRoutes] = useState<{ key: string; label: string }[]>([])
+  useEffect(() => { loadRoutes(org.orgId).then(setRoutes).catch(() => {}) }, [org.orgId, rows])
   const prog = useProgress(org.orgId, rows)
 
   const loadLists = useCallback(() => {
@@ -89,6 +100,9 @@ export default function BookingBoard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [org.orgId, key])
   useEffect(() => { void loadPages(0) }, [loadPages])
+  // Đang xếp thì phải có đủ danh sách, không chỉ những dòng đã tải
+  const fetchAll = !!sort && more && !loading && !error && page < 40
+  useEffect(() => { if (fetchAll) void loadPages(Math.min(page * 2 + 1, 40)) }, [fetchAll, page, loadPages])
   // Dang 25/12: lấy dữ liệu mới không cần Ctrl+Shift+R (giữ số trang đã tải, không hiện vòng tải)
   const refresh = (quiet: boolean) => { void loadPages(page, quiet); window.dispatchEvent(new Event('la-progress-reload')) }
   useAutoRefresh(() => refresh(true))
@@ -107,7 +121,7 @@ export default function BookingBoard() {
   }, [setParams])
   useEffect(() => { const t = setTimeout(() => setMany({ q: search.trim() }), 300); return () => clearTimeout(t) }, [search, setMany])
   function pickKind(k: Kind) { setKind(k); setSearch(''); setMany({ q: '', customer: '', status: '', from: '', to: '' }) }
-  const extra = [filter.transportType, filter.vehicleType, filter.supplier, filter.anchor].some(Boolean)
+  const extra = [filter.transportType, filter.vehicleType, filter.supplier, filter.anchor, filter.route].some(Boolean)
   const filtered = extra || [filter.search, filter.status, filter.from, filter.to, filter.customer].some(Boolean)
 
   async function exportExcel() {
@@ -142,14 +156,14 @@ export default function BookingBoard() {
     if (top < bar || top > window.innerHeight * 0.6) el.scrollIntoView({ block: 'start' })
   }, [openId, listed])
 
-  const open = openId && master && <OpenBooking key={openId} id={isNew ? null : openId} master={master} drivers={drivers} has21={has21} startEdit={loc.pathname.endsWith('/edit')}
+  const open = openId && master && <OpenBooking key={openId} id={isNew ? null : openId} master={master} drivers={drivers} has21={has21} startEdit={loc.pathname.endsWith('/edit')} copy={isNew ? (loc.state as { copy?: CopyDraft } | null)?.copy : undefined}
     onClose={close} onCreated={(x) => { nav(`/bookings/${x}${loc.search}`); refresh(false); loadLists() }} onChanged={() => { refresh(false); loadLists() }} onDirty={onDirty} />
 
   // Một mảng phẳng, mỗi phần có key riêng: đổi thứ tự không làm mất chỗ đang gõ
   const view: ReactNode[] = []
   if (openId && !listed) view.push(open || <div className="op" key={openId}><Loading /></div>)
   else if (isNew) view.push(open || <div className="op" key="new"><Loading /></div>)
-  for (const g of groupBookings(rows.map((r) => (r.id === openId && pin.group ? { ...r, status: { run: 'New', done: 'Delivered', cancel: 'Cancelled' }[pin.group] } : r) as BookingListRow))) {
+  for (const g of groupBookings(sortShipments(rows, sort).map((r) => (r.id === openId && pin.group ? { ...r, status: { run: 'New', done: 'Delivered', cancel: 'Cancelled' }[pin.group] } : r) as BookingListRow))) {
     view.push(<div key={`g-${g.key}`} className="grp">{g.label} · {g.rows.length} shipment</div>)
     for (const r of g.rows) {
       if (r.id === openId) { view.push(open || <div className="op" key={r.id}><Loading /></div>); continue }
@@ -181,14 +195,14 @@ export default function BookingBoard() {
           <div className="v">
             {kind === 'all' && <><Icon name="search" size={16} /><input type="search" aria-label="Tìm kiếm" placeholder="Mã shipment, khách, số cont, biển số, tài xế…" value={search} onChange={(e) => setSearch(e.target.value)} /></>}
             {kind === 'customer' && <select aria-label="Khách hàng" value={filter.customer} onChange={(e) => setMany({ customer: e.target.value })}><option value="">Chọn khách hàng…</option>
-              {[...new Set([...(filter.customer ? [filter.customer] : []), ...(master?.customer ?? []).filter((x) => x.active).map((x) => x.name)])].map((n) => <option key={n} value={n}>{n}</option>)}</select>}
+              {[...new Set([...(filter.customer ? [filter.customer] : []), ...(hints?.customer ?? []).filter((x) => x.active).map((x) => x.name)])].map((n) => <option key={n} value={n}>{n}</option>)}</select>}
             {kind === 'status' && <select aria-label="Trạng thái" value={filter.status} onChange={(e) => setMany({ status: e.target.value })}><option value="">Chọn trạng thái…</option>
               <option value="open">Đang chạy</option><option value="Delivered">Đã giao</option><option value="Cancelled">Huỷ chuyến</option></select>}
             {kind === 'date' && <><DateInput aria-label="Ngày đóng / pickup từ" value={filter.from ?? ''} onChange={(v) => setMany({ from: v })} /><span>đến</span>
               <DateInput aria-label="Ngày đóng / pickup đến" value={filter.to ?? ''} onChange={(v) => setMany({ to: v })} /></>}
           </div>
         </div>
-        {filtered && <button type="button" className="b txt sm" onClick={() => { setKind('all'); setSearch(''); latest.current = new URLSearchParams(); setParams({}, { replace: true }) }}>Xoá lọc{extra ? ' (đang lọc thêm)' : ''}</button>}
+        {filtered && <button type="button" className="b txt sm" onClick={() => { setKind('all'); setSearch(''); const n = new URLSearchParams(sort ? { xep: sortParam(sort.key, sort.desc) } : {}); latest.current = n; setParams(n, { replace: true }) }}>Xoá lọc{extra ? ' (đang lọc thêm)' : ''}</button>}
         <span className="grow st" role="status">{note}</span>
         <button type="button" className="b" disabled={loading} onClick={() => { setNote(''); refresh(false) }} title="Lấy dữ liệu mới nhất" data-testid="bk-reload"><Icon name="refresh" size={16} /> Tải lại</button>
         <button type="button" className="b" disabled={xls} onClick={exportExcel} title="Chỉ các shipment đang lọc (nội bộ, không có giá)"><Icon name="download" size={16} /> {xls ? 'Đang xuất…' : 'Excel'}</button>
@@ -197,7 +211,9 @@ export default function BookingBoard() {
         {org.canEdit && <Link to={`/bookings/new${loc.search}`} className="b pri"><Icon name="plus" size={16} /> New shipment</Link>}
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
-      <div className="g hd"><div>Mã shipment</div><div>Khách · Tuyến</div><div>Số lượng</div><div className="c-sum">Tóm tắt từng xe</div><div>Tiến độ</div><div /></div>
+      <div className="g hd"><div>Mã shipment</div>
+        <div className="hd-sorts"><SortHead label="Khách · Tuyến" value={sorted('khach')} onPick={setSort('khach')}
+          filter={{ title: 'Chọn tuyến', all: 'Mọi tuyến', value: filter.route ?? '', list: routes, onChange: (v) => setMany({ tuyen: v }) }} /><SortHead label="Ngày đóng hàng" kind="date" value={sorted('dong')} onPick={setSort('dong')} /></div><div>Số lượng</div><div className="c-sum">Tóm tắt từng xe</div><div>Tiến độ</div><div /></div>
       </div>
       <div className="box">
         {view}

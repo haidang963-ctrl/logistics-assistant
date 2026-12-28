@@ -20,6 +20,7 @@ import { AuthLinkPassword } from './components/PasswordDialog'
 import MobileBooking from './pages/MobileBooking'
 import Quarantine from './pages/Quarantine'
 import PortFees from './pages/PortFees'
+import ComboLayer from './components/ComboLayer'
 
 /** Laptop (Dang 22/12): một màn hình cho Tổng quan, danh sách, chi tiết, New Booking và Sửa booking (BookingBoard).
  *  Điện thoại (Dang 23/12): Tổng quan, danh sách, và MobileBooking cho chi tiết / New / Sửa, dùng chung phần lưu với laptop.
@@ -57,6 +58,7 @@ export default function App() {
   return (
     <>
     <AuthLinkPassword />
+    <ComboLayer />
     <Routes>
       <Route path="/print/quote/:id" element={<QuotePrint />} />
       <Route path="*" element={<AppShell />} />

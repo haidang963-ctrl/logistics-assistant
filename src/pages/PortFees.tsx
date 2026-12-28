@@ -1,5 +1,5 @@
 // Trang tổng hợp Phí cảng & cược (Dang duyệt 22/12/2026, mock /mnt/project-files/mock-mobile/phi-cang-cuoc.html).
-// Lọc tháng (ngày chi) / khách / nơi thu; ô Mình đã chi, Khách còn nợ, Cược đang giữ, Khách tự trả; xuất Excel.
+// Lọc tháng (ngày chi) / khách / nơi thu; ô Mình đã chi, Khách còn nợ, Cược đang giữ, Khách / người khác trả; xuất Excel.
 // Thêm khoản phí ở tab "Phí cảng" trong chi tiết booking.
 import { useEffect, useMemo, useState } from 'react'
 import Icon from '../components/Icon'
@@ -8,6 +8,7 @@ import { ErrorBox, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import { useOnline } from '../lib/hooks'
 import { loadMaster, type MasterItem } from '../lib/master'
+import { useUsedNames, withUsed } from '../lib/usedNames'
 import { MISSING_PORT_MSG, PLACE_HINTS, exportPortExcel, loadPortFees, portTotals, type PortFee } from '../lib/portFees'
 import { monthLabel, recentMonths } from '../lib/quarantine'
 import { fmtMoney } from '../lib/rates'
@@ -21,13 +22,15 @@ export default function PortFees() {
   const [month, setMonth] = useState(() => vnToday().slice(0, 7))
   const [customer, setCustomer] = useState('')
   const [place, setPlace] = useState('')
-  const [customers, setCustomers] = useState<MasterItem[]>([])
+  const [master, setMaster] = useState<MasterItem[]>([])
+  const used = useUsedNames()
+  const customers = useMemo(() => withUsed({ customer: master, supplier: [], location: [], vehicle_type: [] }, { customer: used.customer }).customer.filter((c) => c.active), [master, used])
   const [rows, setRows] = useState<PortFee[]>([])
   const [missing, setMissing] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  useEffect(() => { loadMaster(org.orgId, 'customer').then((l) => setCustomers(l.filter((c) => c.active))).catch(() => {}) }, [org.orgId])
+  useEffect(() => { loadMaster(org.orgId, 'customer').then(setMaster).catch(() => {}) }, [org.orgId])
   useEffect(() => {
     let off = false
     setLoading(true)
@@ -56,7 +59,7 @@ export default function PortFees() {
           </select>
           <select aria-label="Nơi thu" value={place} onChange={(e) => setPlace(e.target.value)}>
             <option value="">Tất cả cảng</option>
-            {[...new Set([...PLACE_HINTS, ...rows.map((r) => r.place).filter((p): p is string => !!p)])].map((p) => <option key={p} value={p}>{p}</option>)}
+            {[...new Set([...PLACE_HINTS, ...[...(used.place ?? []), ...rows.map((r) => r.place)].filter((p): p is string => !!p)])].map((p) => <option key={p} value={p}>{p}</option>)}
           </select>
           <button type="button" className="btn" disabled={!rows.length}
             onClick={() => exportPortExcel(title, file, rows).catch((e) => setError(e.message ?? String(e)))}>
@@ -71,7 +74,7 @@ export default function PortFees() {
             <div><span>Mình đã chi</span><strong>{fmtMoney(t.paid) || '0'}</strong></div>
             <div className="owe"><span>Khách còn nợ · {t.owedCount} khoản</span><strong>{fmtMoney(t.owed) || '0'}</strong></div>
             <div className="hold"><span>Cược đang giữ · {t.holdingCount}</span><strong>{fmtMoney(t.holding) || '0'}</strong></div>
-            <div className="cust"><span>Khách tự trả</span><strong>{fmtMoney(t.customerPaid) || '0'}</strong></div>
+            <div className="cust"><span>{t.otherPaid ? 'Khách / người khác trả' : 'Khách tự trả'}</span><strong>{fmtMoney(t.customerPaid + t.otherPaid) || '0'}</strong></div>
           </div>
           <PortFeeList rows={rows} setRows={setRows} mode="summary" readOnly={readOnly} onError={setError} />
         </>

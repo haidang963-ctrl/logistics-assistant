@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useOrg } from '../../lib/auth'
-import { addUnits, blankHead, blankVals, checkUnit, createBooking, headOf, saveHead, saveUnitCard, stageOf, valsOf, type Head, type SaveCtx, type UnitVals } from '../../lib/boardSave'
+import { addUnits, blankHead, blankVals, checkUnit, createBooking, deleteCancelledUnit, headOf, saveHead, saveUnitCard, stageOf, valsOf, type Head, type SaveCtx, type UnitVals } from '../../lib/boardSave'
 import { deleteCancelledBooking, getBooking, getHistory, setBookingNote, setBookingStatus, syncBookingStatus, updateBooking, updateUnit, vehicleMix, type Booking, type BookingUnit } from '../../lib/bookings'
 import { loadBookingBrotex, setStage, type BrotexContainer, type UnitTrip } from '../../lib/brotex'
 import type { AuditLogRow, ContStage } from '../../lib/database.types'
@@ -13,10 +13,12 @@ import { historyRows } from '../../lib/history'
 import { useOnline } from '../../lib/hooks'
 import { typeLabel } from '../../lib/labels'
 import type { MasterItem, MasterLists } from '../../lib/master'
+import { useUsedNames, withUsed, withUsedDrivers } from '../../lib/usedNames'
 import { useNotifications } from '../../lib/notifications'
 import { loadBookingFees, type PortFee } from '../../lib/portFees'
 import { canSeeUnitBuyPrices, loadUnitBuyPrices, type UnitBuyPrice } from '../../lib/pricing'
 import { loadBookingReminders, type ReminderItem } from '../../lib/reminders'
+import { copyDraft, type CopyDraft } from '../../lib/copyBooking'
 import { errorText, supabase } from '../../lib/supabase'
 import { vnToday } from '../../lib/time'
 import { useToast } from '../toast'
@@ -43,9 +45,14 @@ export interface OpenProps {
   onChanged: () => void
   onDirty: (d: boolean) => void
   phone?: boolean
+  /** New shipment điền sẵn từ nút Nhân bản (Dang 28/12) */
+  copy?: CopyDraft
 }
 
-export default function OpenBooking({ id, master, drivers, has21, startEdit, onClose, onCreated, onChanged, onDirty, phone }: OpenProps) {
+export default function OpenBooking({ id, master, drivers, has21, startEdit, onClose, onCreated, onChanged, onDirty, phone, copy }: OpenProps) {
+  const used = useUsedNames()
+  const hints = useMemo(() => withUsed(master, used), [master, used])
+  const hintDrivers = useMemo(() => withUsedDrivers(drivers, used), [drivers, used])
   const org = useOrg()
   const toast = useToast()
   const online = useOnline()
@@ -61,14 +68,19 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
   const [canSeeBuy, setCanSeeBuy] = useState(false)
   const [creator, setCreator] = useState('')
   const [tab, setTab] = useState<Tab>('xe')
-  const [head, setHead] = useState<Head | null>(() => (isNew ? blankHead() : null))
+  const [head, setHead] = useState<Head | null>(() => (isNew ? copy?.head ?? blankHead() : null))
   const [edits, setEdits] = useState<Record<string, Partial<UnitVals>>>({})
-  const [news, setNews] = useState<NewUnit[]>(() => (isNew ? [{ key: nextKey++, v: blankVals(), touched: false }] : []))
+  const [news, setNews] = useState<NewUnit[]>(() => (isNew ? (copy?.units ?? [blankVals()]).map((v) => ({ key: nextKey++, v, touched: false })) : []))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const root = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
   const started = useRef(false)
+  useEffect(() => {
+    if (!isNew || !copy) return
+    const t = setTimeout(() => toast(`Bản sao của ${copy.from}: ngày và giá để trống. Bấm Lưu shipment mới tạo.`))
+    return () => clearTimeout(t)
+  }, [isNew, copy, toast])
 
   const load = useCallback(async () => {
     if (!id) return
@@ -107,7 +119,7 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
   const brxCustomer = cust?.flow === 'brotex_cotton'
   // Luật của database: luồng Brotex = khách Brotex + loại hình Nội địa
   const brotex = head ? brxCustomer && h.transport_type === 'Domestic' : (data?.conts.length ?? 0) > 0 || (brxCustomer && h.transport_type === 'Domestic')
-  const ctx: SaveCtx = { orgId: org.orgId, master, drivers, brotex, has21 }
+  const ctx: SaveCtx = { orgId: org.orgId, master, drivers, brotex, has21, hints, hintDrivers }
 
   const merged = units.map((u) => ({ u, v: { ...valsOf(u, b!, data!.trips), ...edits[u.id] } as UnitVals }))
   const headDirty = !!head && JSON.stringify(head) !== JSON.stringify(b ? headOf(b) : { ...blankHead(), booking_date: head.booking_date })
@@ -253,7 +265,8 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
       {merged.map(({ u, v }, i) => {
         return wrap(i + 1, <UnitCard key={u.id} n={i + 1} v={v} stage={stageOf(u)} type={h.transport_type} ctx={ctx} anchorDays={anchorOf(u)} cancelled={u.status === 'Cancelled'} saved dirty={!!edits[u.id]} readOnly={locked} busy={busy}
           set={(p) => setEdits((e) => ({ ...e, [u.id]: { ...e[u.id], ...p } }))} onAdd={add(i)}
-          onStage={(s, p, d) => stage(u, s, p, d)} onSave={() => saveUnit(i)} onCancel={() => run(async () => { await updateUnit(u, { status: 'Cancelled' }); dropEdit(u.id); return `Đã huỷ xe ${i + 1}.` })} onRestore={() => restore(u)} />)
+          onStage={(s, p, d) => stage(u, s, p, d)} onSave={() => saveUnit(i)} onCancel={() => run(async () => { await updateUnit(u, { status: 'Cancelled' }); dropEdit(u.id); return `Đã huỷ xe ${i + 1}.` })} onRestore={() => restore(u)}
+          onDelete={org.isAdmin ? () => run(async () => { await deleteCancelledUnit(ctx, b!.id, u.id); dropEdit(u.id); if (phone) closeUnit(); return `Đã xoá xe ${i + 1}.` }) : undefined} />)
       })}
       {news.map((x, k) => wrap(units.length + k + 1,
         <UnitCard key={`n${x.key}`} n={units.length + k + 1} v={x.v} stage="waiting_pack" type={h.transport_type} ctx={ctx} anchorDays={null} cancelled={false} saved={false} dirty={!isNew} readOnly={locked} busy={busy}
@@ -298,6 +311,7 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
         units={units.length || isNew ? all : [{ status: 'New', pickup_at: b?.transport_at ?? null, delivery_at: null }]}
         editing={!!head} isNew={isNew} readOnly={locked} busy={busy} brxWarn={brxCustomer && h.transport_type !== 'Domestic'} ctx={ctx}
         onEdit={() => setHead(headOf(b!))} onUndo={() => { setHead(null); setError('') }} onSave={saveBookingAll} onClose={onClose}
+        onCopy={b && !isNew ? () => nav(`/bookings/new${phone ? '' : loc.search}`, { state: { copy: copyDraft(b, units) } }) : undefined}
         onNote={(v) => void run(async () => { await setBookingNote(b!, v); return 'Đã lưu ghi chú.' })} />
       {error && !phone && <div className="loi" role="alert">{error}</div>}
       <div className="fold" role="tablist">

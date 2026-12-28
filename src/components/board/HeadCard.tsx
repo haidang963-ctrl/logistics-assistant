@@ -13,11 +13,13 @@ const names = (l: MasterItem[]) => l.filter((x) => x.active).map((x) => x.name)
 const TYPES: TransportType[] = ['Import', 'Export', 'Domestic', 'Other']
 const MAX_LINES = 3
 
-export default function HeadCard({ h, set, code, status, typeText, mix, units, editing, isNew, readOnly, busy, brxWarn, ctx, onEdit, onUndo, onSave, onClose, onNote, phone }: {
+export default function HeadCard({ h, set, code, status, typeText, mix, units, editing, isNew, readOnly, busy, brxWarn, ctx, onEdit, onUndo, onSave, onClose, onNote, onCopy, phone }: {
   h: Head; set: (p: Partial<Head>) => void; code?: string; status?: string; typeText: string; mix: string
   units: { status: string; pickup_at: string | null; delivery_at: string | null }[]
   editing: boolean; isNew: boolean; readOnly: boolean; busy: boolean; brxWarn: boolean; ctx: SaveCtx
   onEdit: () => void; onUndo: () => void; onSave: () => void; onClose: () => void; onNote: (v: string) => void
+  /** Dang 28/12: mở New shipment điền sẵn từ shipment này */
+  onCopy?: () => void
   /** điện thoại: mỗi ô một nhãn, nút Lưu nằm ở thanh dưới (OpenBooking) */
   phone?: boolean
 }) {
@@ -40,16 +42,16 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
   const more = groups.length > MAX_LINES && <button type="button" className="lk" onClick={() => setAll((x) => !x)}>{all ? 'Thu gọn' : `+ ${rest} xe khác`}</button>
   if (phone && editing) return (
     <div className="bh sua">
-      <L label="Tên khách *"><T name="Tên khách hàng" className="big" placeholder="Chọn hoặc gõ tên khách" value={h.customer_name} list={names(ctx.master.customer)} onChange={(v) => set({ customer_name: v })} /></L>
+      <L label="Tên khách *"><T name="Tên khách hàng" className="big" placeholder="Chọn hoặc gõ tên khách" value={h.customer_name} list={names((ctx.hints ?? ctx.master).customer)} onChange={(v) => set({ customer_name: v })} /></L>
       <div className="hai">
-        <L label="Từ"><T name="Từ: điểm lấy hàng" placeholder="Điểm lấy hàng" value={h.pickup_location} list={names(ctx.master.location)} onChange={(v) => set({ pickup_location: v })} /></L>
-        <L label="Đến"><T name="Đến: điểm giao hàng" placeholder="Điểm giao hàng" value={h.delivery_location} list={names(ctx.master.location)} onChange={(v) => set({ delivery_location: v })} /></L>
+        <L label="Từ"><T name="Từ: điểm lấy hàng" placeholder="Điểm lấy hàng" value={h.pickup_location} list={names((ctx.hints ?? ctx.master).location)} onChange={(v) => set({ pickup_location: v })} /></L>
+        <L label="Đến"><T name="Đến: điểm giao hàng" placeholder="Điểm giao hàng" value={h.delivery_location} list={names((ctx.hints ?? ctx.master).location)} onChange={(v) => set({ delivery_location: v })} /></L>
       </div>
       <div className="nhan">Khu vực đóng hàng <small>(chọn nhiều, để trống được)</small></div>
       <AreaChips value={h.packing_area} onChange={(v) => set({ packing_area: v })} />
       <L label="Loại hình">{typePick}</L>
       {otherType}{warn}
-      <L label="Nhà vận tải"><T name="Nhà vận tải" placeholder="Chọn hoặc gõ tên" value={h.supplier_name} list={names(ctx.master.supplier)} onChange={(v) => set({ supplier_name: v })} /></L>
+      <L label="Nhà vận tải"><T name="Nhà vận tải" placeholder="Chọn hoặc gõ tên" value={h.supplier_name} list={names((ctx.hints ?? ctx.master).supplier)} onChange={(v) => set({ supplier_name: v })} /></L>
       {note}
     </div>
   )
@@ -57,7 +59,8 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
     <>
       <div className={`bh ${status === 'Cancelled' ? 'k-hc' : status === 'Delivered' || status === 'Completed' ? 'k-dg' : ''}`}>
         <div className="dong"><h1 className="nm">{h.customer_name}{h.packing_area ? ` - ${h.packing_area}` : ''}</h1>
-          {!readOnly && <button type="button" className="b sm" disabled={busy} onClick={onEdit}><Icon name="edit" size={14} /> Sửa</button>}</div>
+          {!readOnly && <span className="nut"><button type="button" className="b sm" disabled={busy} onClick={onEdit}><Icon name="edit" size={14} /> Sửa</button>
+            {onCopy && <button type="button" className="b sm" disabled={busy} onClick={onCopy} data-testid="copy-booking"><Icon name="copy" size={14} /> Nhân bản</button>}</span>}</div>
         <div className="l"><span className="code">{code}</span><Status3 status={status ?? ''} /></div>
         <div className="l">{[[h.pickup_location, h.delivery_location].filter(Boolean).join(' → ') || 'Chưa có tuyến', mix, typeText].join(' · ')}</div>
         {h.supplier_name && <div className="l m">Nhà vận tải: {h.supplier_name}</div>}
@@ -77,18 +80,19 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
           <button type="button" className="b pri sm" disabled={busy} onClick={onSave}>{busy ? 'Đang lưu…' : 'Lưu shipment'}</button>
         </> : <>
           {!readOnly && <button type="button" className="b sm" disabled={busy} onClick={onEdit}><Icon name="edit" size={14} /> Sửa shipment</button>}
+          {!readOnly && onCopy && <button type="button" className="b sm" disabled={busy} onClick={onCopy} title="Mở New shipment điền sẵn khách, tuyến, loại xe; ngày và giá để trống" data-testid="copy-booking"><Icon name="copy" size={14} /> Nhân bản</button>}
           <button type="button" className="b txt sm" onClick={onClose}>Thu lại <Arrow dir="up" /></button>
         </>}
       </div>
       {editing ? (
-        <div className="l one"><T name="Tên khách hàng" className="big" width={300} placeholder="Tên khách hàng *" value={h.customer_name} list={names(ctx.master.customer)} onChange={(v) => set({ customer_name: v })} />
+        <div className="l one"><T name="Tên khách hàng" className="big" width={300} placeholder="Tên khách hàng *" value={h.customer_name} list={names((ctx.hints ?? ctx.master).customer)} onChange={(v) => set({ customer_name: v })} />
           <AreaPicker value={h.packing_area} onChange={(v) => set({ packing_area: v })} /></div>
       ) : <button type="button" className="nm" aria-expanded="true" title="Bấm để thu lại" onClick={onClose}>{h.customer_name}{h.packing_area ? ` - ${h.packing_area}` : ''}</button>}
       <div className="l">{code ? <><span className="code">{code}</span><Status3 status={status ?? ''} /></> : <span className="auto">Số shipment: máy tự đặt khi lưu</span>}</div>
       {editing ? (
         <div className="l">
-          <T name="Từ: điểm lấy hàng" placeholder="Từ: điểm lấy hàng" width={250} value={h.pickup_location} list={names(ctx.master.location)} onChange={(v) => set({ pickup_location: v })} /> →
-          <T name="Đến: điểm giao hàng" placeholder="Đến: điểm giao hàng" width={250} value={h.delivery_location} list={names(ctx.master.location)} onChange={(v) => set({ delivery_location: v })} /> ·
+          <T name="Từ: điểm lấy hàng" placeholder="Từ: điểm lấy hàng" width={250} value={h.pickup_location} list={names((ctx.hints ?? ctx.master).location)} onChange={(v) => set({ pickup_location: v })} /> →
+          <T name="Đến: điểm giao hàng" placeholder="Đến: điểm giao hàng" width={250} value={h.delivery_location} list={names((ctx.hints ?? ctx.master).location)} onChange={(v) => set({ delivery_location: v })} /> ·
           <span className="auto">{mix} (theo thẻ xe)</span> ·
           {typePick}
           {otherType}
@@ -101,7 +105,7 @@ export default function HeadCard({ h, set, code, status, typeText, mix, units, e
             {shown.map((g, i) => <div key={i}>{groups.length > 1 && <b>{g.n} xe: </b>}{dateGroupText(g, imp).replace(/^c/, (c) => (groups.length > 1 ? c : 'C'))}</div>)}
             {more}
           </div>}
-      <div className="l m">Nhà vận tải: {editing ? <T name="Nhà vận tải" placeholder="Chọn nhà vận tải" width={220} value={h.supplier_name} list={names(ctx.master.supplier)} onChange={(v) => set({ supplier_name: v })} /> : h.supplier_name || '—'}</div>
+      <div className="l m">Nhà vận tải: {editing ? <T name="Nhà vận tải" placeholder="Chọn nhà vận tải" width={220} value={h.supplier_name} list={names((ctx.hints ?? ctx.master).supplier)} onChange={(v) => set({ supplier_name: v })} /> : h.supplier_name || '—'}</div>
       {note}
     </div>
   )

@@ -182,6 +182,11 @@ try {
   await op.getByRole('button', { name: /Thêm khoản/ }).first().click()
   await page.getByRole('dialog').waitFor(); await shot('phi')
   must((await api(`port_fees?select=id&booking_id=eq.${id}`)).length === 1, 'không thêm được khoản phí')
+  const fd = page.getByRole('dialog')
+  await fd.getByLabel('Loại phí').selectOption('other'); await fd.getByLabel('Tên phí').fill('Phí cân'); await fd.getByLabel('Tên phí').blur()
+  await fd.getByLabel('Số tiền').fill('100000'); await fd.getByLabel('Số tiền').blur()
+  await fd.getByLabel('Ai trả', { exact: true }).selectOption('other'); await fd.getByLabel('Tên người trả').fill('Tài xế Hùng'); await fd.getByLabel('Tên người trả').blur()
+  await page.locator('.pf-card').getByText('Tài xế Hùng').waitFor(); await noOverflow('người trả'); await shot('phi-nguoi-tra')
   ok('bốn thẻ không tràn; thêm khoản phí mở bảng nhập ngay')
 
   // ---- 9. Brotex từ điện thoại: có bước Neo chờ CO
@@ -193,6 +198,22 @@ try {
   const bx = await one(`booking_units?select=need_co&booking_id=eq.${page.url().split('/').pop()}`)
   must(bx.need_co === true, 'Brotex tạo từ điện thoại mất Neo chờ CO')
   ok('Brotex tạo từ điện thoại có Neo chờ CO')
+
+  // ---- 9b. Xoá xe đã huỷ, nhân bản
+  await page.goto(`${BASE}/bookings/${id}`); await op.getByTestId('unit-row-1').waitFor()
+  const n0 = await op.locator('[data-testid^=unit-row-]').count()
+  await op.getByRole('button', { name: 'Thêm xe' }).click()
+  const last = op.getByTestId(`unit-${n0 + 1}`)
+  await last.getByRole('button', { name: `Lưu xe ${n0 + 1}` }).click()
+  await last.getByRole('button', { name: 'Huỷ xe' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Huỷ xe' }).click()
+  await last.getByRole('button', { name: 'Xoá xe' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Xoá xe' }).click()
+  await page.getByText(`Đã xoá xe ${n0 + 1}.`).waitFor(); await op.getByTestId('unit-row-1').waitFor()
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid^=unit-row-]').length === n, n0)
+  await page.screenshot({ path: `${process.env.SHOTS ?? 'e2e/screenshots'}/m-dau.png` })
+  await op.getByTestId('copy-booking').click()
+  must(await nb.getByLabel('Tên khách hàng').inputValue(), 'nhân bản trên điện thoại: có tên khách')
+  must(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nhân bản tràn ngang')
+  ok('điện thoại: xoá xe đã huỷ về lại danh sách xe; nhân bản điền sẵn')
 
   // ---- 10. Chỉ xem
   const v = await open(browser, VIEWER, { width: 390, height: 844 })
