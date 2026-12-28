@@ -13,7 +13,7 @@ import { DriverRow, L, T } from './inputs'
 const short = (iso: string | null) => { const t = fmtDateTime(iso); return t ? `${t.slice(0, 5)} ${t.slice(11)}` : '' }
 const label = (s: ContStage, imp: boolean) => (s === 'waiting_co' ? 'Neo chờ CO' : stageLabel(s, imp))
 
-export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, cancelled, saved, dirty, readOnly, busy, onAdd, onStage, onSave, onCancel, onRestore, onRemove, onDelete, fees = 0 }: {
+export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, cancelled, saved, dirty, readOnly, busy, onAdd, onStage, onSave, onCancel, onRestore, onRemove, onDelete }: {
   n: number; v: UnitVals; set: (p: Partial<UnitVals>) => void; stage: ContStage; type: TransportType; ctx: SaveCtx
   /** số ngày neo (cont Brotex: database tính) */
   anchorDays: number | null
@@ -22,8 +22,8 @@ export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, canc
   onAdd?: () => void
   onStage: (s: ContStage, packed: string | null, delivered: string | null) => void
   onSave?: () => void; onCancel?: () => void; onRestore?: () => void; onRemove?: () => void
-  /** xoá hẳn xe đã huỷ (chủ / quản trị); fees = số khoản phí cảng đang gắn với xe */
-  onDelete?: () => void; fees?: number
+  /** xoá hẳn xe đã huỷ (chủ / quản trị) */
+  onDelete?: () => void
 }) {
   const [back, setBack] = useState<ContStage | null>(null)
   const [askCancel, setAskCancel] = useState(false)
@@ -110,7 +110,7 @@ export default function UnitCard({ n, v, set, stage, type, ctx, anchorDays, canc
       {askDelete && (
         <ConfirmDialog title={`Xoá hẳn xe ${n}?`} danger confirmLabel="Xoá xe" cancelLabel="Không" onCancel={() => setAskDelete(false)} onConfirm={() => { setAskDelete(false); onDelete?.() }}>
           {[v.vehicle_type, v.container_no].filter(Boolean).join(' · ') || 'Xe này'} sẽ mất khỏi shipment cùng tài xế, ngày giờ và giá mua của xe. Không lấy lại được.
-          {fees > 0 && ` ${fees} khoản phí cảng của xe vẫn giữ, chuyển thành phí chung của shipment.`} Các xe sau được đánh lại số.
+          {' '}Các xe sau được đánh lại số. Nhắc việc ghi tay của xe vẫn giữ trên shipment.
         </ConfirmDialog>
       )}
     </div>

@@ -199,7 +199,7 @@ export async function addUnits(c: SaveCtx, bookingId: string, list: UnitVals[]):
 
 /**
  * Dang 28/12: xoá hẳn một xe ĐÃ HUỶ khỏi shipment (gõ dư). Dùng luồng lưu có sẵn: xe không có trong danh sách thì database xoá,
- * đánh lại số thứ tự, cùng một lần ghi. Phí cảng của xe giữ lại ở shipment; xe có lịch sử điều xe thì database từ chối.
+ * đánh lại số thứ tự, cùng một lần ghi. Không xoá: xe cuối cùng, xe có lịch sử điều xe, xe còn phí cảng / cược.
  */
 export async function deleteCancelledUnit(c: SaveCtx, bookingId: string, unitId: string): Promise<void> {
   const { booking: b, units } = await getBooking(bookingId)
@@ -208,9 +208,10 @@ export async function deleteCancelledUnit(c: SaveCtx, bookingId: string, unitId:
   if (u.status !== 'Cancelled') throw new Error('Chỉ xoá được xe đã huỷ. Hãy tải lại trang.')
   const rest = units.filter((x) => x.id !== unitId)
   if (!rest.length) throw new Error('Shipment phải còn ít nhất một xe. Muốn bỏ hết thì xoá cả shipment ở thẻ Khác.')
-  const { count, error } = await supabase.from('unit_trips').select('id', { count: 'exact', head: true }).eq('unit_id', unitId)
-  if (error) throw error
-  if (count) throw new Error('Xe này đã có lịch sử điều xe nên không xoá được, chỉ để ở trạng thái Đã huỷ.')
+  const [trips, fees] = await Promise.all((['unit_trips', 'port_fees'] as const).map((t) => supabase.from(t).select('id', { count: 'exact', head: true }).eq('unit_id', unitId)))
+  if (trips.error ?? fees.error) throw trips.error ?? fees.error
+  if (fees.count) throw new Error('Xe này còn khoản phí cảng / cược: xoá hoặc chuyển khoản đó ở thẻ Chi phí trước.')
+  if (trips.count) throw new Error('Xe này đã có lịch sử điều xe nên không xoá được, chỉ để ở trạng thái Đã huỷ.')
   await saveBooking(c.orgId, { ...bookingDraftOf(b), unit_count: rest.length }, rest.map(unitDraftOf), [])
   await syncVehicleType(bookingId)
 }

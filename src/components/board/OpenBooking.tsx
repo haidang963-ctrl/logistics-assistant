@@ -76,11 +76,10 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
   const root = useRef<HTMLDivElement>(null)
   const strip = useRef<HTMLDivElement>(null)
   const started = useRef(false)
-  const told = useRef(false)
   useEffect(() => {
-    if (!isNew || !copy || told.current) return
-    told.current = true
-    toast(`Bản sao của ${copy.from}: ngày và giá để trống. Bấm Lưu shipment mới tạo.`)
+    if (!isNew || !copy) return
+    const t = setTimeout(() => toast(`Bản sao của ${copy.from}: ngày và giá để trống. Bấm Lưu shipment mới tạo.`))
+    return () => clearTimeout(t)
   }, [isNew, copy, toast])
 
   const load = useCallback(async () => {
@@ -267,8 +266,7 @@ export default function OpenBooking({ id, master, drivers, has21, startEdit, onC
         return wrap(i + 1, <UnitCard key={u.id} n={i + 1} v={v} stage={stageOf(u)} type={h.transport_type} ctx={ctx} anchorDays={anchorOf(u)} cancelled={u.status === 'Cancelled'} saved dirty={!!edits[u.id]} readOnly={locked} busy={busy}
           set={(p) => setEdits((e) => ({ ...e, [u.id]: { ...e[u.id], ...p } }))} onAdd={add(i)}
           onStage={(s, p, d) => stage(u, s, p, d)} onSave={() => saveUnit(i)} onCancel={() => run(async () => { await updateUnit(u, { status: 'Cancelled' }); dropEdit(u.id); return `Đã huỷ xe ${i + 1}.` })} onRestore={() => restore(u)}
-          onDelete={org.isAdmin && count > 1 && units.length > 1 ? () => run(async () => { await deleteCancelledUnit(ctx, b!.id, u.id); dropEdit(u.id); if (phone) closeUnit(); return `Đã xoá xe ${i + 1}.` }) : undefined}
-          fees={fees.filter((f) => f.unit_id === u.id).length} />)
+          onDelete={org.isAdmin ? () => run(async () => { await deleteCancelledUnit(ctx, b!.id, u.id); dropEdit(u.id); if (phone) closeUnit(); return `Đã xoá xe ${i + 1}.` }) : undefined} />)
       })}
       {news.map((x, k) => wrap(units.length + k + 1,
         <UnitCard key={`n${x.key}`} n={units.length + k + 1} v={x.v} stage="waiting_pack" type={h.transport_type} ctx={ctx} anchorDays={null} cancelled={false} saved={false} dirty={!isNew} readOnly={locked} busy={busy}

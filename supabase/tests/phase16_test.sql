@@ -13,7 +13,6 @@ select id as u2 from booking_units where booking_id = :'b' and seq = 2 \gset
 select id as u3 from booking_units where booking_id = :'b' and seq = 3 \gset
 insert into reminders (org_id, booking_id, unit_id, kind, title, due_at) values (:'org', :'b', :'u2', 'other', '[TEST] nhắc tay xe 2', now() + interval '2 days');
 update booking_units set cutoff_at = now() + interval '4 days' where id = :'u2';
-insert into port_fees (org_id, booking_id, unit_id, paid_on, fee_kind, amount) values (:'org', :'b', :'u2', current_date, 'import_delivery', 100000);
 update booking_units set status = 'Cancelled' where id = :'u2';
 select public.save_booking_v2(:'org', to_jsonb(b) || '{"unit_count":2}', (select jsonb_agg(to_jsonb(u) order by u.seq) from booking_units u where u.booking_id = b.id and u.id <> :'u2')) is not null as saved
 from bookings b where b.id = :'b';
@@ -24,7 +23,6 @@ begin
   assert (select string_agg(seq || container_no, ',' order by seq) from booking_units where booking_id = v_b) = '1AAAA1111111,2CCCC3333333', 'còn 2 xe, đánh lại số';
   assert (select unit_count from bookings where id = v_b) = 2, 'số xe';
   assert (select status from bookings where id = v_b) <> 'Cancelled', 'shipment vẫn chạy';
-  assert (select count(*) from port_fees where booking_id = v_b and unit_id is null and amount = 100000) = 1, 'phí cảng giữ lại ở shipment';
   assert (select status = 'open' and unit_id is null and unit_removed like 'Xe 2%' from reminders where title = '[TEST] nhắc tay xe 2'), 'nhắc việc tay còn, ghi tên xe cũ';
   assert not exists (select 1 from reminders where booking_id = v_b and status = 'open' and source = 'unit_cutoff'), 'nhắc tự động của xe đã huỷ';
 end $$;

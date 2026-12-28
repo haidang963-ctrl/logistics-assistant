@@ -156,6 +156,12 @@ try {
   must(!(await op.getByRole('button', { name: 'Xoá xe' }).count()), 'xe chưa huỷ không có nút Xoá xe')
   await op.getByTestId('unit-4').getByRole('button', { name: 'Huỷ xe' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Huỷ xe' }).click()
+  const bid = page.url().split('/').pop().split('?')[0], u4 = (await api(`booking_units?booking_id=eq.${bid}&seq=eq.4`))[0]
+  const fee = await api('port_fees', { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ org_id: u4.org_id, booking_id: bid, unit_id: u4.id, paid_on: '2026-12-28', fee_kind: 'import_delivery', amount: 1000 }) })
+  await op.getByTestId('unit-4').getByRole('button', { name: 'Xoá xe' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Xoá xe' }).click()
+  await op.getByText('Xe này còn khoản phí cảng').waitFor()
+  await api(`port_fees?id=eq.${fee[0].id}`, { method: 'DELETE', headers: { Prefer: 'return=representation' } })
   await op.getByTestId('unit-4').getByRole('button', { name: 'Xoá xe' }).click()
   await shot('xoa-xe')
   await page.getByRole('dialog').getByRole('button', { name: 'Xoá xe' }).click()

@@ -2,7 +2,7 @@
 
 ## Bàn giao 28/12 (2): gom chung một đợt (nhánh claude/laughing-pascal-nv8fsg, có migration 0024, thay PR #29)
 
-- **Xoá xe**: Huỷ xe trước, rồi "Xoá xe" ở thẻ xe đã huỷ, chỉ chủ / quản trị, shipment phải còn ít nhất 1 xe. `deleteCancelledUnit` (src/lib/boardSave.ts) dùng luồng lưu có sẵn, không migration: đánh lại số xe, phí cảng chuyển thành phí chung, nhắc việc tay giữ lại, xe có lịch sử điều xe thì không xoá. Test: phase16_test.sql.
+- **Xoá xe**: Huỷ xe trước, rồi "Xoá xe" ở thẻ xe đã huỷ, chỉ chủ / quản trị, shipment phải còn ít nhất 1 xe. `deleteCancelledUnit` (src/lib/boardSave.ts) dùng luồng lưu có sẵn, không migration: đánh lại số xe, nhắc việc tay giữ lại; không xoá xe còn phí cảng / cược hay có lịch sử điều xe. Đã gộp bản cùng tên của PR #29. Test: phase16_test.sql.
 - **Sắp xếp**: `SortHead.tsx` (bảng chọn A → Z / Z → A) ở Quotations và bảng Shipments laptop (`listSort.ts`: mã, khách, tuyến, ngày đóng hàng; giữ ở `?xep=`).
 - **Quotations**: lọc nhà vận tải / tuyến / loại xe, xuất Excel cả hai phần (`quoteExcel.ts`), bỏ Tra giá và thẻ trùng.
 - **Ô gợi ý**: `usedNames.ts` lấy cả tên đã dùng, `combo.ts` + `ComboLayer.tsx` thay `list=` / datalist của trình duyệt.
