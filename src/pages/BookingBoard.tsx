@@ -13,7 +13,7 @@ import { Arrow } from '../components/board/inputs'
 import { ConfirmDialog, EmptyState, ErrorBox, Loading } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import { exportBookingExcel } from '../lib/bookingExcel'
-import { bookingDeliverAt, bookingPackAt, groupBookings, listBookings, route, vehicleMix, type BookingFilter, type BookingGroupKey, type BookingListRow } from '../lib/bookings'
+import { bookingDeliverAt, bookingPackAt, groupBookings, listBookings, loadRoutes, route, vehicleMix, type BookingFilter, type BookingGroupKey, type BookingListRow } from '../lib/bookings'
 import { probe0021 } from '../lib/boardSave'
 import type { CopyDraft } from '../lib/copyBooking'
 import { orgHasBrotex } from '../lib/brotex'
@@ -45,7 +45,7 @@ export default function BookingBoard() {
   useEffect(() => { latest.current = params }, [params])
   const p = (k: string) => params.get(k) ?? ''
   const filter: BookingFilter = { search: p('q'), status: p('status') as BookingFilter['status'], transportType: p('type') as TransportType | '', from: p('from'), to: p('to'),
-    customer: p('customer'), vehicleType: p('vtype'), supplier: p('supplier'), anchor: p('anchor') as BookingFilter['anchor'] }
+    customer: p('customer'), vehicleType: p('vtype'), supplier: p('supplier'), anchor: p('anchor') as BookingFilter['anchor'], route: p('tuyen') }
   const sort = parseSort(params.get('xep'))
   const setSort = (k: ListKey) => (desc: boolean | null) => setMany({ xep: sortParam(k, desc) })
   const sorted = (k: ListKey) => (sort?.key === k ? sort.desc : null)
@@ -69,6 +69,8 @@ export default function BookingBoard() {
   const [gate, setGate] = useState<'pack' | 'deliver' | null>(null)
   const [xls, setXls] = useState(false)
   const [dirty, setDirty] = useState(false)
+  const [routes, setRoutes] = useState<{ key: string; label: string }[]>([])
+  useEffect(() => { loadRoutes(org.orgId).then(setRoutes).catch(() => {}) }, [org.orgId, rows])
   const prog = useProgress(org.orgId, rows)
 
   const loadLists = useCallback(() => {
@@ -119,7 +121,7 @@ export default function BookingBoard() {
   }, [setParams])
   useEffect(() => { const t = setTimeout(() => setMany({ q: search.trim() }), 300); return () => clearTimeout(t) }, [search, setMany])
   function pickKind(k: Kind) { setKind(k); setSearch(''); setMany({ q: '', customer: '', status: '', from: '', to: '' }) }
-  const extra = [filter.transportType, filter.vehicleType, filter.supplier, filter.anchor].some(Boolean)
+  const extra = [filter.transportType, filter.vehicleType, filter.supplier, filter.anchor, filter.route].some(Boolean)
   const filtered = extra || [filter.search, filter.status, filter.from, filter.to, filter.customer].some(Boolean)
 
   async function exportExcel() {
@@ -209,8 +211,9 @@ export default function BookingBoard() {
         {org.canEdit && <Link to={`/bookings/new${loc.search}`} className="b pri"><Icon name="plus" size={16} /> New shipment</Link>}
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
-      <div className="g hd"><div><SortHead label="Mã shipment" kind="code" value={sorted('ma')} onPick={setSort('ma')} /></div>
-        <div className="hd-sorts"><SortHead label="Khách" value={sorted('khach')} onPick={setSort('khach')} /><b>·</b><SortHead label="Tuyến" value={sorted('tuyen')} onPick={setSort('tuyen')} /><b>·</b><SortHead label="Ngày đóng hàng" kind="date" value={sorted('dong')} onPick={setSort('dong')} /></div><div>Số lượng</div><div className="c-sum">Tóm tắt từng xe</div><div>Tiến độ</div><div /></div>
+      <div className="g hd"><div>Mã shipment</div>
+        <div className="hd-sorts"><SortHead label="Khách · Tuyến" value={sorted('khach')} onPick={setSort('khach')}
+          filter={{ title: 'Chọn tuyến', all: 'Mọi tuyến', value: filter.route ?? '', list: routes, onChange: (v) => setMany({ tuyen: v }) }} /><SortHead label="Ngày đóng hàng" kind="date" value={sorted('dong')} onPick={setSort('dong')} /></div><div>Số lượng</div><div className="c-sum">Tóm tắt từng xe</div><div>Tiến độ</div><div /></div>
       </div>
       <div className="box">
         {view}

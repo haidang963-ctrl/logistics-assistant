@@ -10,6 +10,8 @@ export type Booking = BookingRow
 export type BookingUnit = BookingUnitRow
 
 export interface BookingFilter {
+  /** đúng một tuyến, dạng routeParam: "từ|đến" */
+  route?: string
   search?: string
   status?: BookingStatus | 'open' | ''
   transportType?: TransportType | ''
@@ -32,6 +34,18 @@ export const PAGE_SIZE = 200
 
 function escapeLike(s: string) {
   return s.replace(/[%_,()\\]/g, ' ').trim()
+}
+
+const likeExact = (s: string) => s.replace(/[\\%_]/g, '\\$&')
+type RouteOf = Pick<Booking, 'pickup_location' | 'delivery_location'>
+export const routeParam = (b: RouteOf) => (b.pickup_location || b.delivery_location ? `${b.pickup_location ?? ''}|${b.delivery_location ?? ''}` : '')
+/** Các tuyến đã dùng (1.000 shipment mới nhất), xếp A → Z, cho nút Khách · Tuyến */
+export async function loadRoutes(orgId: string): Promise<{ key: string; label: string }[]> {
+  const { data, error } = await supabase.from('bookings').select('pickup_location, delivery_location').eq('org_id', orgId).order('created_at', { ascending: false }).limit(1000)
+  if (error) throw error
+  const m = new Map<string, { key: string; label: string }>()
+  for (const b of data ?? []) { const k = routeParam(b); if (k && !m.has(k.toLowerCase())) m.set(k.toLowerCase(), { key: k, label: route(b) }) }
+  return [...m.values()].sort((a, b) => a.label.localeCompare(b.label, 'vi', { numeric: true }))
 }
 
 /** List row: the booking plus the status of each of its units (for the unit progress summary) */
@@ -81,6 +95,12 @@ export async function listBookings(orgId: string, f: BookingFilter, page = 0): P
   else if (f.status) q = q.eq('status', f.status)
   if (f.transportType) q = q.eq('transport_type', f.transportType)
   if (f.customer) q = q.eq('customer_name', f.customer)
+  if (f.route) {
+    // không phân biệt hoa thường, còn lại phải đúng nguyên tên
+    const [from, to] = f.route.split('|')
+    q = from ? q.ilike('pickup_location', likeExact(from)) : q.is('pickup_location', null)
+    q = to ? q.ilike('delivery_location', likeExact(to)) : q.is('delivery_location', null)
+  }
   if (f.vehicleType) {
     // Bookings of that type, plus bookings where only some vehicles have that type
     const { data, error } = await supabase.from('booking_units').select('booking_id, bookings!inner(vehicle_type)')

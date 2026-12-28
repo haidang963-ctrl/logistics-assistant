@@ -1629,11 +1629,12 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
   .qt-page .qt-part.active { background: #fff; box-shadow: 0 1px 2px rgba(16, 24, 40, .16); }
   .qt-page .qt-part.active b { color: var(--blue); }
 }
-@media (min-width: 1080px) {
+@media (min-width: 1260px) {
   .content > .qt-page .qt-bar { flex-wrap: nowrap; }
   .qt-page .qt-bar > * { white-space: nowrap; }
   .content > .qt-page .qt-bar .search { flex: 1 1 150px; min-width: 120px; max-width: 300px; }
   .content > .qt-page .qt-bar select { padding-left: 8px; padding-right: 4px; flex: 0 1 138px; min-width: 96px; text-overflow: ellipsis; }
+  .content > .qt-page .qt-bar select[aria-label="Xếp theo đơn giá"] { flex: 0 1 100px; min-width: 84px; }
   .content > .qt-page .qt-bar select[aria-label="Lọc tuyến"] { flex: 1 1 170px; max-width: 340px; }
   .qt-bar .btn { flex: 0 0 auto; }
 }
@@ -1651,11 +1652,16 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .sort-pop button i { width: 16px; font-style: normal; color: var(--blue); text-align: center; }
 .sort-pop button[aria-checked=true] { color: var(--blue); font-weight: 600; }
 .sort-pop button:hover:not(:disabled), .sort-pop button:focus-visible { background: #eef2f7; }
+.sort-pop { overflow-x: hidden; }
+.sort-pop .tit { margin-top: 4px; padding: 8px 12px 4px; border-top: 1px solid var(--line); color: var(--text-2); font-size: 12px; font-weight: 600; }
+.hd-sorts .th-sort { display: flex; align-items: baseline; gap: 4px; min-width: 0; }
+.hd-sorts .kq { overflow: hidden; text-overflow: ellipsis; }
 .sort-pop .off { border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; margin-top: 4px; color: var(--text-2); }
 .sort-pop button:disabled { opacity: .45; cursor: default; }
 .bb .hd > div { min-width: 0; }
-.bb .hd > div:first-child .th-sort { white-space: normal; }
 .th-sort span { display: inline-block; white-space: nowrap; }
-.hd-sorts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-.hd-sorts b { font-weight: 400; opacity: .6; }
+.hd-sorts { display: flex; align-items: center; gap: 2px 12px; }
+.hd-sorts .th-sort:last-child { flex: none; margin-left: auto; margin-right: 12px; }
+.qt-filters select.xep { color: var(--blue); font-weight: 600; border-color: var(--blue); }
 @media (max-width: 760px) { .qt-key { grid-column: 1 / -1; padding: 8px 14px; min-height: 0; } }
+@media (max-width: 1000px) { .hd-sorts { flex-wrap: wrap; } .hd-sorts .th-sort { max-width: 100%; } .hd-sorts .th-sort:last-child { margin: 0; } }
