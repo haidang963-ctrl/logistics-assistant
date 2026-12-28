@@ -39,6 +39,8 @@
 .bb .min { min-width: 0; }
 .bb .row small, .bb .mut { color: var(--t2); font-size: 12.5px; display: block; }
 .bb .row .min > small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bb .row .min > small.ngay { white-space: normal; }
+.bb .nvt b { font-weight: 600; color: var(--t1, #1f2937); }
 .bb .code { font-weight: 600; }
 .bb .cus { font-weight: 700; color: #1d4ed8; font-size: 15px; text-decoration: none; }
 .bb .cus:hover { color: var(--blue-hover); }

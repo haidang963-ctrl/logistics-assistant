@@ -1668,3 +1668,8 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .combo-pop li.free { margin-top: 4px; border-top: 1px solid var(--line); border-radius: 0 0 6px 6px; color: var(--blue); font-weight: 600; }
 input.pick { cursor: pointer; text-overflow: ellipsis; }
 input.pick:not(:focus) { padding-right: 24px !important; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%231f2937' stroke-width='2'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 8px center !important; }
+/* Ghi chú trên dòng / thẻ shipment thu gọn: luôn nằm dưới ngày giao, laptop và điện thoại như nhau (Dang 28/12) */
+.gc { max-width: 640px; margin-top: 6px; padding: 3px 8px; border: 1px solid #fed7aa; background: #fff7ed; border-radius: 7px; font-size: 13px; line-height: 18px; color: var(--text);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; overflow-wrap: anywhere; }
+.gc b { color: #9a3412; margin-right: 4px; }
+.pg-card .gc { font-size: 14px; line-height: 20px; padding: 5px 10px; }

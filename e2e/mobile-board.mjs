@@ -172,6 +172,12 @@ try {
   await tile.click(); await page.waitForURL(/status=open/)
   await page.getByText(`${n} shipment đang chạy`).waitFor()
   must(await page.locator('.pg-card.k-dg').count() === 0, 'danh sách Current có shipment đã giao')
+  // Ghi chú hiện ngay trên thẻ, nằm dưới ngày giao
+  await api(`bookings?id=eq.${id}`, { method: 'PATCH', body: JSON.stringify({ special_instructions: 'Tạm hoãn lịch đóng, chờ chốt hợp đồng với khách rồi mới điều xe' }) })
+  await page.reload()
+  const gc = page.locator('.pg-card .gc').first(); await gc.waitFor()
+  must(await gc.evaluate((n) => n.getBoundingClientRect().top >= n.previousElementSibling.getBoundingClientRect().bottom && n.scrollHeight <= n.clientHeight + 1), 'ghi chú trên thẻ bị cắt hoặc đè chữ')
+  await noOverflow('ghi chú trên thẻ'); await shot('ghi-chu')
   await api(`bookings?id=eq.${xong.id}`, { method: 'DELETE' })
   ok('ô Current chỉ đếm shipment đang chạy')
 

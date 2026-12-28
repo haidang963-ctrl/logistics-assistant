@@ -1,5 +1,9 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## Bàn giao 28/12 (4): ghi chú + nhà vận tải trên dòng thu gọn (không migration)
+
+- Dòng shipment thu gọn (`BookingBoard.tsx`) và thẻ điện thoại (`BookingList.tsx`): nhà vận tải, rồi khung Ghi chú `.gc` (index.css) luôn nằm dưới ngày giao (Dang chọn làm chuẩn). Mở chi tiết giữ như cũ. PR #31 đã gộp.
+
 ## Bàn giao 28/12 (3): Ai trả / Loại phí chỉ một ô (không migration)
 
 - `PickOrType` (PortFeeList.tsx): một ô vừa chọn vừa gõ tay, dòng cuối "Gõ tên khác…", lưu ngay khi chọn hoặc rời ô. Chữ → cột bằng `payerPatch` / `kindPatch` (portFees.ts), ghi hai cột một lần. PR #30 đã gộp, app chính đã có.

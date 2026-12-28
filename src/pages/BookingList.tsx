@@ -183,6 +183,7 @@ export default function BookingList() {
                     <div className="li-line bk-tuyen">{route(b) || 'Chưa có tuyến'}</div>
                     <div className="li-line bk-tuyen"><span><b>{vehicleMix(b, b.booking_units ?? [])}</b>{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
                     <Dates b={b} />
+                    {b.special_instructions?.trim() && <div className="gc"><b>Ghi chú</b> {b.special_instructions}</div>}
                     <ContLines list={prog.get(b.id)} />
                     {feeSums.get(b.id) ? <div className="li-line small pf-bsum">Phí cảng {fmtMoney(feeSums.get(b.id))}</div> : null}
                     {anchorCell(anchors.get(b.id)) && <div className="li-line small" data-testid="max-anchor">Neo nhiều nhất: {anchorCell(anchors.get(b.id))}</div>}
