@@ -230,6 +230,7 @@ export async function downloadBackup(o: { orgId: string; orgName: string; userEm
     org_id: o.orgId, user_id: u.user?.id, file_name: fileName, file_type: 'xlsx', scope: o.reason ? 'auto_backup_before_restore' : 'full_backup',
     scope_detail: { sheets: counts, history: o.withHistory }, record_count: total, status: 'success',
   })
+  window.dispatchEvent(new Event('la-backup')) // dòng nhắc và menu cập nhật ngay
   return { fileName, rows: total }
 }
 

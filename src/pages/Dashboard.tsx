@@ -163,7 +163,8 @@ export default function Dashboard() {
             <WideTile icon="cash" tone="pink" title="Port fees" sub={data.portDebt ? `Nợ mọi tháng ${fmtMoney(data.portDebt.owed) || '0'}` : 'Phí cảng, cược'} count={data.portDebt?.owedCount} to="/phi-cang" />
             <WideTile icon="tag" tone="amber" title="Quotations" sub="Chờ khách trả lời" count={data.quotesSent} to="/quotations?phan=khach" />
             <WideTile icon="chart" tone="green" title="Reports" sub="Biểu đồ, số" to="/reports" />
-            <WideTile icon="db" tone="slate" title="Data" sub="Sao lưu" to="/data" />
+            <WideTile icon="db" tone="slate" title="Data" sub="Danh mục, tài xế" to="/data" />
+            {org.isAdmin && <WideTile icon="backup" tone="blue" title="Backup" sub="Sao lưu" to="/backup" />}
             {org.isAdmin && <WideTile icon="shield" tone="navy" title="Admin" sub="Thành viên, nhật ký" to="/admin" />}
           </div>
         </>

@@ -1,5 +1,5 @@
 // Nhắc sao lưu (Dang 21/12): chủ / quản trị viên mở app mà lần sao lưu gần nhất quá 7 ngày thì hiện một dòng nhắc,
-// bấm "Sao lưu ngay" là tải file Excel toàn bộ dữ liệu (như ở Dữ liệu & Sao lưu). "Để mai" ẩn đến hết hôm nay.
+// bấm "Sao lưu ngay" là tải file Excel toàn bộ dữ liệu (như ở trang Backup). "Để mai" ẩn đến hết hôm nay.
 import { useEffect, useState } from 'react'
 import { useAuth, useOrg } from '../lib/auth'
 import { backupDue, downloadBackup, lastBackupAt } from '../lib/backup'
@@ -24,8 +24,10 @@ export default function BackupReminder() {
   useEffect(() => {
     if (!org.isAdmin || !online || hidden) return
     let live = true
-    lastBackupAt(org.orgId).then((t) => { if (live) setDays(backupDue(t)) }).catch(() => {})
-    return () => { live = false }
+    const load = () => { lastBackupAt(org.orgId).then((t) => { if (live) setDays(backupDue(t)) }).catch(() => {}) }
+    load()
+    window.addEventListener('la-backup', load)
+    return () => { live = false; window.removeEventListener('la-backup', load) }
   }, [org.isAdmin, org.orgId, online, hidden])
 
   if (!org.isAdmin || !online || hidden || days === null) return null

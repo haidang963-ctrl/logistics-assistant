@@ -44,7 +44,7 @@ try {
 
     const screens = [
       ['dashboard', '/'], ['bookings', '/bookings'], ['booking-new', '/bookings/new'], ['booking-detail', detail],
-      ['booking-edit', `${detail}/edit`], ['dispatch', '/dispatch'], ['quotations', '/quotations'], ['data', '/data'], ['calendar', '/calendar'], ['calendar-month', '/calendar?phan=lich'], ['reports', '/reports'], ['more', '/more'], ['reminders', '/reminders'],
+      ['booking-edit', `${detail}/edit`], ['dispatch', '/dispatch'], ['quotations', '/quotations'], ['data', '/data'], ['backup', '/backup'], ['calendar', '/calendar'], ['calendar-month', '/calendar?phan=lich'], ['reports', '/reports'], ['more', '/more'], ['reminders', '/reminders'],
     ]
     for (const [name, path] of screens) {
       await page.goto(`${BASE}${path}`)

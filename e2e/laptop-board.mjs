@@ -210,8 +210,20 @@ try {
   const [sb, tbx, lg, ic] = [await side.boundingBox(), await bar.boundingBox(), await bar.locator('.brand-mark').boundingBox(), await side.locator('nav a svg').first().boundingBox()]
   must(sb.width === 56 && tbx.height === 56, `thanh dọc ${sb.width} = thanh ngang ${tbx.height}`)
   must(Math.abs(lg.x + lg.width / 2 - ic.x - ic.width / 2) <= 1, 'biểu tượng thẳng hàng logo')
-  must((await side.locator('nav a .t').allTextContents()).join('|') === 'All shipment|Calendar|Medical quarantine|Port fees & deposits|Quotations|Reports|Data & backup|Admin', 'tên và thứ tự menu')
+  must((await side.locator('nav a .t').evaluateAll((l) => l.map((x) => x.firstChild.textContent.trim()))).join('|') === 'All shipment|Calendar|Medical quarantine|Port fees & deposits|Quotations|Reports|Data|Backup|Admin', 'tên và thứ tự menu')
+  // Backup tách riêng: rê chuột vào menu thấy lần sao lưu gần nhất
+  await side.hover(); await side.getByText('Chưa sao lưu lần nào').waitFor(); await page.waitForTimeout(250); await shot('menu-backup')
+  await side.getByRole('link', { name: /^Backup/ }).click()
+  const bk = page.waitForEvent('download'); await page.getByTestId('backup-download').click(); await bk
+  await page.getByTestId('backup-remind').waitFor({ state: 'detached' }) // sao lưu xong thì dòng nhắc tự tắt
+  await page.mouse.move(900, 500); await page.waitForTimeout(200); await side.hover()
+  await side.getByText(/^Gần nhất \d\d\/\d\d\/\d{4} \d\d:\d\d$/).waitFor(); await page.waitForTimeout(250); await shot('menu-backup-2')
+  await side.getByRole('link', { name: 'Data', exact: true }).click()
+  await page.getByRole('button', { name: 'Tài xế' }).waitFor(); must(!(await page.getByTestId('backup-download').count()), 'Data còn phần sao lưu')
+  await page.goto(`${BASE}/data#sao-luu`); await page.getByTestId('backup-download').waitFor()
+  await page.goto(BASE); await page.mouse.move(900, 500)
   const cus = page.locator('.cus').first()
+  await cus.waitFor()
   if (await cus.count()) {
     const st = () => cus.evaluate((e) => { const c = getComputedStyle(e); return [c.color, c.textDecorationLine] })
     await page.mouse.move(0, 0); const [c0] = await st(); await cus.hover(); await page.waitForTimeout(250); const [c1, line] = await st()
