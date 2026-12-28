@@ -4,6 +4,7 @@
 // The file is INTERNAL: it holds buy prices only when the person downloading may see them (database rules decide).
 // exceljs is loaded on demand.
 import type { Workbook, Worksheet } from 'exceljs'
+import { isOffline } from './offlineData'
 import { supabase } from './supabase'
 import { combineVn, fmtDate, fmtDateTime, parseTime, parseVnDate, vnToday } from './time'
 
@@ -183,6 +184,8 @@ export const backupFileName = () => {
 /** Builds the backup workbook, starts the download and records it in "Lịch sử xuất file". */
 export async function downloadBackup(o: { orgId: string; orgName: string; userEmail: string; withHistory: boolean; reason?: string },
   progress?: (s: string) => void): Promise<{ fileName: string; rows: number }> {
+  // Bản sao trên máy không đủ mọi bảng: không tạo file sao lưu thiếu
+  if (isOffline()) throw new Error('Đang mất mạng: file sao lưu toàn bộ chỉ tải được khi có mạng, để không bị thiếu dữ liệu.')
   const ExcelJS = (await import('exceljs')).default
   const wb = new ExcelJS.Workbook()
   wb.creator = 'Logistics Assistant'

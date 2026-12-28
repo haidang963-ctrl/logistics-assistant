@@ -1,6 +1,7 @@
 // Phase 3A: Giá nhà vận tải (giá mua) + Tra giá (migration 0011).
 // Buy prices are readable only by the owner and the members the owner allows (database RLS); everybody else gets
 // an empty list, and the screen says so. A price change inserts a new version; nothing is ever deleted.
+import { isOffline } from './offlineData'
 import { supabase } from './supabase'
 import { vnToday, addDays } from './time'
 
@@ -77,13 +78,29 @@ const notMigrated = (e: { code?: string; message?: string }) =>
   e.code === 'PGRST202' || e.code === 'PGRST204' || e.code === '42703' || /fuel_pct|save_supplier_rate|can_see_buy_price|buy_price_viewers/.test(e.message ?? '')
 export const NOT_MIGRATED = 'Cơ sở dữ liệu chưa có phần Báo giá (cần chạy migration 0011).'
 
+const BUY_OK = 'la-offline-buy' // xoá khi đăng xuất (auth.tsx)
+/** Bị thu quyền xem giá mua: xoá luôn giá mua đã lưu trên máy */
+async function rememberBuy(orgId: string, ok: boolean) {
+  if (typeof localStorage === 'undefined') return
+  if (ok) { localStorage.setItem(BUY_OK, orgId); return }
+  if (!localStorage.getItem(BUY_OK)) return
+  if (typeof caches !== 'undefined') try {
+    const c = await caches.open('la-data')
+    for (const k of await c.keys()) if (/\/rest\/v1\/(supplier_rates|unit_buy_prices)\?/.test(k.url)) await c.delete(k)
+  } catch { return } // lần sau thử lại
+  localStorage.removeItem(BUY_OK)
+}
+
 /** Can the signed-in user see buy prices? null = database not migrated yet */
 export async function canSeeBuyPrice(orgId: string): Promise<boolean | null> {
+  // Quyền xem là câu hỏi POST nên không có bản sao: nhớ kết quả lần cuối lúc có mạng
+  if (isOffline()) return localStorage.getItem(BUY_OK) === orgId
   const { data, error } = await supabase.rpc('can_see_buy_price' as never, { p_org: orgId } as never)
   if (error) {
     if (notMigrated(error)) return null
     throw error
   }
+  await rememberBuy(orgId, data as unknown as boolean)
   return data as unknown as boolean
 }
 

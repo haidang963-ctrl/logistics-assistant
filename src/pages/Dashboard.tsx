@@ -12,6 +12,7 @@ import { orgHasBrotex } from '../lib/brotex'
 import BrotexGatePicker from '../components/BrotexGatePicker'
 import { downloadBackup } from '../lib/backup'
 import { loadPortDebt, type PortTotals } from '../lib/portFees'
+import { loadQuotes } from '../lib/quotes'
 import { listBookings } from '../lib/bookings'
 import { isOffline } from '../lib/offlineData'
 import { loadQuarantineWide, monthRange } from '../lib/quarantine'
@@ -35,13 +36,13 @@ interface Data {
 /** Mất mạng: đếm từ dữ liệu đã tải sẵn trên máy */
 async function loadOffline(orgId: string, me: string): Promise<Data> {
   const [from, to] = monthRange(vnToday().slice(0, 7))
-  const [list, rems, kd, portDebt] = await Promise.all([listBookings(orgId, {}), loadOpenReminders(orgId), loadQuarantineWide(orgId).catch(() => null), loadPortDebt(orgId).catch(() => null)])
+  const [list, rems, kd, portDebt, quotes] = await Promise.all([listBookings(orgId, {}), loadOpenReminders(orgId), loadQuarantineWide(orgId).catch(() => null), loadPortDebt(orgId).catch(() => null), loadQuotes(orgId).catch(() => null)])
   const start = Date.parse(vnDayStart(vnToday()))
   return {
     myReminders: rems.filter((r) => (r.assigned_to ?? r.created_by) === me).sort((a, b) => (a.remind_at ?? '').localeCompare(b.remind_at ?? '')),
     openCount: list.rows.filter((b) => !(CLOSED_STATUSES as readonly string[]).includes(b.status)).length,
     createdToday: list.rows.filter((b) => Date.parse(b.created_at) >= start).length,
-    quotesSent: 0, // báo giá không lưu trên máy
+    quotesSent: (quotes ?? []).filter((q) => q.status === 'sent').length,
     kdOpen: kd?.rows.filter((r) => !r.done && r.filed_on >= from && r.filed_on <= to).length,
     portDebt,
   }
