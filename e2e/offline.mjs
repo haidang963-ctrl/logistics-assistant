@@ -4,6 +4,7 @@ import { chromium } from 'playwright'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
+import ExcelJS from 'exceljs'
 import path from 'node:path'
 
 const DIST = process.env.DIST, SHOTS = process.env.SHOTS ?? 'e2e/screenshots', BASE = 'http://localhost:4188'
@@ -47,24 +48,55 @@ try {
     const at = `${vn(0)}T16:00:00+07:00`
     await api('reminders', { org_id, title: '[TEST] VIEC HOM NAY', kind: 'cutoff', due_at: at, remind_at: at, assigned_to: sub })
   }
-  const PAGES = [['/phi-cang', '572.000'], ['/kiem-dich', 'LO-NAY'], ['/calendar', 'HD'], ['/calendar?xem=tuan&nguoi=all'], ['/calendar?xem=ngay&nguoi=all', 'VIEC HOM NAY'],
+  // Giá mua, báo giá, giá theo xe, chuyến Brotex (Dang 28/12: xem được giá khi mất mạng)
+  if (!(await api('supplier_rates?select=id')).length) {
+    await api('rpc/save_supplier_rate', { p_org: org_id, p_group: null, p_expected_version: null, p_rate: { supplier_name: 'NVT 1', route_from: 'CẢNG CÁT LÁI', route_to: 'KCN PHƯỚC ĐÔNG', vehicle_type: 'Cont 20', base_price: 3812345 } })
+    const q = await api('rpc/save_customer_quote', { p_org: org_id, p_id: null, p_expected_version: null, p_quote: { customer_name: '[TEST] KHÁCH NHẬP A' }, p_lines: [{ route_from: 'CẢNG CÁT LÁI', route_to: 'KCN PHƯỚC ĐÔNG', vehicle_type: 'Cont 20', price: 4567890 }] })
+    await api('rpc/set_customer_quote_status', { p_id: q.id, p_expected_version: q.version, p_status: 'sent' })
+    for (const u of await api('booking_units?select=id,container_no&container_no=eq.ABCU1234567')) {
+      await api(`booking_units?id=eq.${u.id}`, { sell_price: 4567890 }, 'PATCH')
+      await api('rpc/set_unit_buy_price', { p_unit: u.id, p_trip: null, p_price: 3812345 })
+    }
+    const [x] = await api('booking_units?select=id,booking_id&container_no=eq.TEST0000001')
+    const [brx] = await api(`customers?select=id&name=eq.${encodeURIComponent('[TEST] BROTEX')}`)
+    await api(`bookings?id=eq.${x.booking_id}`, { customer_id: brx.id }, 'PATCH')
+    await api('rpc/add_trip', { p_unit: x.id, p_purpose: 'pack', p_trip_at: `${vn(0)}T10:00:00+07:00`, p_supplier_name: 'NVT 2', p_driver_name: 'Tài Xế Một', p_driver_phone: '0900000001', p_truck_plate: '50H-000.01', p_notes: null })
+  }
+  const [{ id: quoteId }] = await api('customer_quotes?select=id')
+  const PAGES = [['/quotations', '3.812.345'], ['/quotations?phan=khach', 'KHÁCH NHẬP A'], [`/print/quote/${quoteId}`, '4.567.890'], ['/phi-cang', '572.000'], ['/kiem-dich', 'LO-NAY'], ['/calendar', 'HD'], ['/calendar?xem=tuan&nguoi=all'], ['/calendar?xem=ngay&nguoi=all', 'VIEC HOM NAY'],
     ['/reminders', 'VIEC HOM NAY'], ['/reports', 'KHÁCH NHẬP A'], ['/?q=ABCU1234567', 'KHÁCH NHẬP A'], ['/?customer=%5BTEST%5D%20BROTEX', 'BROTEX'], ['/?supplier=NVT%201', 'KHÁCH XUẤT B'], ['/?status=open'], ['/data'], ['/more']]
   const PHONE = [['/', 'VIEC HOM NAY'], ['/bookings'], ['/bookings?q=ABCU1234567', 'KHÁCH NHẬP A'], ['/phi-cang', '572.000'], ['/kiem-dich', 'LO-NAY'], ['/calendar'], ['/calendar?phan=lich'], ['/reminders', 'VIEC HOM NAY'], ['/reports', 'KHÁCH NHẬP A']]
   // Ô ngày của Kiểm dịch lúc chỉ xem là chữ, lúc sửa là ô nhập: bỏ ngày ở hai bên
-  // Chữ của trang; bỏ phần cố ý khác khi mất mạng (dải báo, nhắc sao lưu, dòng "chỉ xem", số chuông, nút Thêm dòng, doanh thu / lãi)
+  // Chữ của trang; bỏ phần cố ý khác khi mất mạng (dải báo, nhắc sao lưu, dòng "chỉ xem", số chuông, nút Thêm dòng)
   const textOf = async (pg, href) => {
-    await pg.goto(BASE + href); await pg.locator('main').waitFor()
+    await pg.goto(BASE + href); await pg.locator('main, .print-page').first().waitFor()
     let was = '', now = ''
     for (let i = 0, same = 0; i < 40 && same < 3; i++) {
       await pg.waitForTimeout(200); was = now
-      now = await pg.evaluate(() => { const src = document.querySelector('main'), m = src.cloneNode(true), vals = [...src.querySelectorAll('input, select, textarea')].map((x) => x.type === 'checkbox' ? x.checked : x.value).join('|'); m.querySelectorAll('[data-testid=offline-banner], [data-testid=backup-remind], [data-testid=rep-off], .page-subtitle, .cal-bell, style, script').forEach((x) => x.remove())
+      now = await pg.evaluate(() => { const src = document.querySelector('main, .print-page'), m = src.cloneNode(true), vals = [...src.querySelectorAll('input, select, textarea')].map((x) => x.type === 'checkbox' ? x.checked : x.value).join('|'); m.querySelectorAll('[data-testid=offline-banner], [data-testid=backup-remind], .page-subtitle, .cal-bell, style, script').forEach((x) => x.remove())
         m.querySelectorAll('button').forEach((x) => x.textContent.includes('Thêm dòng') && x.remove())
-        m.querySelectorAll('[data-testid=rep-kpis] > *, .ch-2 > *').forEach((x) => /^(Doanh thu|Lãi)/.test(x.textContent.trim()) && x.remove()); return `${m.textContent} ## ${vals}`.replace(/\s+/g, ' ').trim() })
+        return `${m.textContent} ## ${vals}`.replace(/\s+/g, ' ').trim() })
       same = now && now === was && !/Đang tải/.test(now) ? same + 1 : 0
     }
     // Phí cảng: tên phí, người trả là ô chọn khi sửa → so mã shipment, số cont, số tiền, danh sách khách
     if (href.startsWith('/phi-cang')) return [...new Set(now.match(/HD\d+-\d+|[A-Z]{4}\d{7}|\d{1,3}(?:\.\d{3})+|\[TEST\] [^[\]]{4}/g))].sort().join(' ')
     return href.startsWith('/kiem-dich') ? now.replace(/\d\d\/\d\d\/\d{4}\|*/g, '').replace(/×/g, '') : now
+  }
+  // Bấm từng nút Excel, đọc lại file: lúc mất mạng phải giống từng ô lúc có mạng
+  const XLS = [['Shipment', '/', 'button[title^="Chỉ các shipment"]'], ['Shipment lọc khách', '/?customer=%5BTEST%5D%20BROTEX', 'button[title^="Chỉ các shipment"]'], ['Brotex pickup', '/', 'button:has-text("Brotex pickup")'],
+    ['Port fees', '/phi-cang', 'button:has-text("Xuất Excel")'], ['Quarantine', '/kiem-dich', 'button:has-text("Xuất Excel")'], ['Reports', '/reports', 'button:has-text("Xuất Excel")'],
+    ['Giá nhà vận tải', '/quotations', 'button[title^="Các giá đang lọc"]'], ['Danh sách báo giá', '/quotations?phan=khach', 'button[title^="Các phiếu đang lọc"]'], ['Phiếu báo giá', '/quotations?phan=khach', 'button:has-text("Xuất Excel")', '[data-testid=quote-table] tbody tr']]
+  const excels = async (pg) => {
+    const out = {}
+    for (const [name, href, btn, first] of XLS) {
+      await textOf(pg, href)
+      if (first) await pg.locator(first).first().click()
+      const [d] = await Promise.all([pg.waitForEvent('download').catch(() => { throw new Error(`${name}: không tải được file Excel`) }), pg.locator(btn).first().click()])
+      const wb = new ExcelJS.Workbook(); await wb.xlsx.readFile(await d.path())
+      out[name] = JSON.stringify([d.suggestedFilename(), ...wb.worksheets.map((w) => [w.name, w.getSheetValues()])])
+      must(/TEST|3812345/.test(out[name]), `${name}: file không có dữ liệu`)
+    }
+    return out
   }
   const phoneView = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
   const wants = {}
@@ -73,6 +105,7 @@ try {
     await pg.goto(BASE); await pg.evaluate((s) => localStorage.setItem('sb-localhost-auth-token', JSON.stringify(s)), session)
     wants[k] = {}
     for (const [href, has] of list) { const x = wants[k][href] = await textOf(pg, href); if (has) must(x.includes(has), `có mạng, ${k} ${href} thiếu "${has}": ${x.slice(0, 300)}`) }
+    if (k === 'laptop') wants.excel = await excels(pg)
     await c.close()
   }))
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'allow' })
@@ -81,11 +114,11 @@ try {
   await page.evaluate((s) => localStorage.setItem('sb-localhost-auth-token', JSON.stringify(s)), session)
   await page.goto(BASE)
   await page.getByTestId('bk-row').first().waitFor()
-  await page.waitForFunction(() => localStorage.getItem('la-offline-at-3'), null, { timeout: 30000 })
+  await page.waitForFunction(() => localStorage.getItem('la-offline-at-4'), null, { timeout: 30000 })
   const links = await page.locator('[data-testid=bk-row] a.cus').evaluateAll((l) => l.map((a) => a.getAttribute('href')))
-  const bad = await page.evaluate(async () => (await (await caches.open('la-data')).keys()).map((k) => k.url).filter((u) => /unit_buy_prices|supplier_rates|customer_quotes|audit_logs/.test(u)))
+  const bad = await page.evaluate(async () => (await (await caches.open('la-data')).keys()).map((k) => k.url).filter((u) => /buy_price_viewers|audit_logs|export_history/.test(u)))
   must(!bad.length, `giữ dữ liệu không được phép: ${bad}`)
-  console.log(`✓ 1. có mạng: tải sẵn xong, ${links.length} shipment, không giữ giá mua / lịch sử`)
+  console.log(`✓ 1. có mạng: tải sẵn xong, ${links.length} shipment, không giữ lịch sử thay đổi`)
 
   stop(); await ctx.setOffline(true)
   const see = async (href) => {
@@ -114,8 +147,12 @@ try {
     }
   }
   await compare('laptop', PAGES)
-  await page.goto(`${BASE}/quotations`); await page.getByText('Quotations chỉ xem được khi có mạng').waitFor()
-  must(!(await page.getByText('Bạn chưa được xem giá mua').count()), 'báo sai quyền xem giá')
+  const got = await excels(page)
+  for (const k in got) must(got[k] === wants.excel[k], `Excel ${k} khác lúc có mạng:\n${wants.excel[k].slice(0, 900)}\n${got[k].slice(0, 900)}`)
+  const inA = await page.goto(`${BASE}/?q=ABCU1234567`).then(() => page.locator('a.cus').first().getAttribute('href'))
+  await page.goto(BASE + inA); await page.getByTestId('open-booking').getByRole('tab', { name: /Chi phí/ }).click()
+  await page.waitForFunction(() => /Lãi cước xe/.test(document.querySelector('[data-testid=open-booking]').textContent) && /3\.812\.345/.test([...document.querySelectorAll('[data-testid=open-booking] input')].map((x) => x.value).join(' ') + document.querySelector('[data-testid=open-booking]').textContent))
+  await page.goto(`${BASE}/backup`); await page.screenshot({ path: `${SHOTS}/off-backup.png` })
   await page.goto(`${BASE}/kiem-dich`); await page.locator('main select').nth(1).selectOption(last.slice(0, 7)) // đổi tháng ngay trên trang
   await page.waitForFunction(() => /LO-TRUOC/.test(document.querySelector('main').textContent + [...document.querySelectorAll('main input')].map((x) => x.value)))
   const t0 = Date.now(); await page.goto(`${BASE}/dispatch?ngay=2020-01-01`); await page.waitForTimeout(300)
@@ -124,7 +161,7 @@ try {
   await compare('phone', PHONE)
   await page.setViewportSize({ width: 1440, height: 900 })
   must(!errs.length, `khác lúc có mạng:\n${errs.join('\n')}`)
-  console.log(`✓ 3b. mất mạng, ${PAGES.length} trang laptop + ${PHONE.length} trang điện thoại chưa từng mở: giống hệt lúc có mạng; Quotations báo đúng`)
+  console.log(`✓ 3b. mất mạng, ${PAGES.length} trang laptop + ${PHONE.length} trang điện thoại chưa từng mở: giống hệt lúc có mạng, cả giá mua / báo giá / lãi; ${XLS.length} nút Excel ra file giống từng ô`)
 
   await page.evaluate(() => { const k = 'sb-localhost-auth-token', s = JSON.parse(localStorage.getItem(k)); s.expires_at = 1000; localStorage.setItem(k, JSON.stringify(s)) })
   const t = Date.now()

@@ -126,7 +126,7 @@ export default function BookingBoard() {
 
   async function exportExcel() {
     setXls(true); setNote(''); setError('')
-    try { const r = await exportBookingExcel(org.orgId, filter); setNote(`Đã xuất ${r.bookings} shipment, ${r.rows} dòng`) } catch (e) { setError(errorText(e)) } finally { setXls(false) }
+    try { const r = await exportBookingExcel(org.orgId, filter); setNote(r.note) } catch (e) { setError(errorText(e)) } finally { setXls(false) }
   }
 
   // Còn chỗ chưa lưu: hỏi trước khi đóng / mở booking khác / sang trang khác

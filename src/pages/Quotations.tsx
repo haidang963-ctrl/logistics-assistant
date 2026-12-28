@@ -18,7 +18,7 @@ import OptSelect from '../components/OptSelect'
 import { downloadSheet, lineMatch, options, ratesSheet, routeOpt, sortRates, typeOpt, type Sort, type SortKey } from '../lib/quoteExcel'
 import { useUsedNames, withUsed } from '../lib/usedNames'
 import { errorText } from '../lib/supabase'
-import { useOnline, useReconnect } from '../lib/hooks'
+import { useReconnect } from '../lib/hooks'
 import { fmtDate, fmtDateTime, vnToday } from '../lib/time'
 
 type Tab = 'supplier' | 'customer' | 'access'
@@ -45,17 +45,8 @@ export default function Quotations() {
     }).catch((e) => setError(errorText(e)))
   }, [org.orgId])
   useEffect(load, [load])
-  const online = useOnline()
   useReconnect(load)
   useEffect(() => { loadAllMaster(org.orgId).then(setCatalog).catch(() => undefined) }, [org.orgId])
-
-  // Mở trang lúc mất mạng: nói rõ là cố ý không lưu giá trên máy. Đang mở sẵn mà rớt mạng thì giữ nguyên, không mất chỗ đang gõ
-  if (!online && allowed === undefined) return (
-    <section className="qt-page">
-      <PageHeader title="Quotations" subtitle="Giá mua của nhà vận tải và giá bán cho khách hàng" />
-      <Card><EmptyState icon="alert" title="Quotations chỉ xem được khi có mạng">Để giữ kín, app không lưu giá mua và báo giá trên máy. Có mạng lại thì trang này tự tải.</EmptyState></Card>
-    </section>
-  )
 
   return (
     <section className="qt-page">

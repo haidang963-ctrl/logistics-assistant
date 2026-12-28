@@ -1,10 +1,16 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## Bàn giao 28/12 (8): xem giá và tải Excel khi mất mạng (không migration)
+
+- Dang 28/12 ĐỔI LUẬT: lưu cả giá mua, báo giá, lãi trên máy (thay quy định 21/12). Lịch sử thay đổi và danh sách quyền vẫn không lưu. Đăng xuất là xoá hết.
+- Quyền xem giá mua nhớ ở `la-offline-buy`; bị thu quyền thì lần có mạng sau xoá giá mua trên máy (`rememberBuy` trong rates.ts). Khoá tải sẵn mới `la-offline-at-4`.
+- Các nút Excel chạy khi mất mạng (Shipment: trong 200 shipment mới nhất, có ghi ở dòng báo). Riêng file sao lưu toàn bộ thì chặn, vì bản trên máy không đủ mọi bảng.
+- `e2e/offline.mjs` bấm từng nút Excel và so từng ô với lúc có mạng. PR #35 đã gộp.
+
 ## Bàn giao 28/12 (7): các trang khác cũng xem được khi mất mạng (không migration)
 
 - `src/lib/offlineData.ts`: bản sao trên máy khớp đúng từng câu hỏi, nên lúc có mạng tải sẵn MỘT câu rộng cho mỗi trang (`warmOffline`), mất mạng thì đọc câu đó rồi lọc trên máy. Phí cảng, kiểm dịch: 13 tháng; Calendar, nhắc việc: 2 tháng trước → 2 tháng sau; Reports: 6 tháng trước → 2 tháng sau; ngoài khoảng thì báo rõ. Shipment: tìm / lọc trong 200 dòng mới nhất.
 - Sửa câu hỏi của trang nào (cột, thứ tự, limit) thì hàm tải sẵn dùng chung nên tự khớp; thêm trang mới thì thêm vào `warmOffline` và danh sách trong `e2e/offline.mjs`. Khoá mới `la-offline-at-3`.
-- Vẫn KHÔNG lưu giá mua, lãi, báo giá, lịch sử: Quotations và phần tiền của Reports báo "chỉ xem được khi có mạng".
 - `quickFetch` (supabase.ts): mất mạng mà máy không có bản sao thì báo lỗi ngay, không quay ~7 giây. PR #34 đã gộp.
 
 ## Bàn giao 28/12 (6): xem khi mất mạng chạy thật (không migration)

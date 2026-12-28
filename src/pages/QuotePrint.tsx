@@ -5,8 +5,8 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { ErrorBox, Loading } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { PRINT_HEADER, customerRows, hasFuel, loadPrintInfo, loadQuote, type CustomerInfo, type PrintInfo, type Quote } from '../lib/quotes'
-import { supabase, errorText } from '../lib/supabase'
+import { PRINT_HEADER, customerRows, hasFuel, loadQuote, loadQuoteParties, type CustomerInfo, type PrintInfo, type Quote } from '../lib/quotes'
+import { errorText } from '../lib/supabase'
 import { fmtDate } from '../lib/time'
 
 export default function QuotePrint() {
@@ -17,13 +17,8 @@ export default function QuotePrint() {
   useEffect(() => {
     if (!id) return
     ;(async () => {
-      const q = await loadQuote(id)
-      const [info, cust, by] = await Promise.all([
-        loadPrintInfo(org.orgId),
-        q.customer_id ? supabase.from('customers').select('*').eq('id', q.customer_id).maybeSingle().then((r) => r.data as CustomerInfo | null) : null,
-        q.created_by ? supabase.from('profiles').select('full_name, email').eq('id', q.created_by).maybeSingle().then((r) => r.data) : null,
-      ])
-      setData({ q, info, cust, by: by?.full_name || by?.email || '' })
+      const q = await loadQuote(id, org.orgId)
+      setData({ q, ...await loadQuoteParties(org.orgId, q) })
       document.title = `Báo giá ${q.quote_code}`
     })().catch((e) => setError(errorText(e)))
   }, [id, org.orgId])

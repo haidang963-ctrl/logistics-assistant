@@ -12,14 +12,14 @@ import { useOrg } from '../lib/auth'
 import type { MasterLists } from '../lib/master'
 import {
   PRINT_FIELDS, QUOTES_NOT_MIGRATED, QUOTE_STATE_LABEL, blankLine, blankQuote, copyDraft, exportQuoteExcel, loadPrintInfo,
-  loadQuote, loadQuotes, logoFromFile, quoteDraft, quoteState, saveQuote, savePrintInfo, savePrintLogo, setQuoteStatus, suggestSell,
+  loadQuote, loadQuoteParties, loadQuotes, logoFromFile, quoteDraft, quoteState, saveQuote, savePrintInfo, savePrintLogo, setQuoteStatus, suggestSell,
   type LineDraft, type PrintInfo, type Quote, type QuoteDraft, type QuoteState, type QuoteStatus,
 } from '../lib/quotes'
 import { SURCHARGES, fmtMoney, lookupRates, moneyDigits, type SupplierRate } from '../lib/rates'
 import OptSelect from '../components/OptSelect'
 import { downloadSheet, options, quoteLines, quotesSheet, routeOpt, typeOpt } from '../lib/quoteExcel'
 import { uniqNames } from '../lib/usedNames'
-import { supabase, errorText } from '../lib/supabase'
+import { errorText } from '../lib/supabase'
 import { fmtDate, vnToday } from '../lib/time'
 import { combo } from '../lib/combo'
 
@@ -185,8 +185,8 @@ function QuoteEditor({ open, rates, master, vatTexts, onBack, onOpen }: {
   const id = 'id' in open ? open.id : null
   useEffect(() => {
     if (!id) return
-    loadQuote(id).then((q) => { setQuote(q); setD(quoteDraft(q)) }).catch((e) => setError(errorText(e)))
-  }, [id])
+    loadQuote(id, org.orgId).then((q) => { setQuote(q); setD(quoteDraft(q)) }).catch((e) => setError(errorText(e)))
+  }, [id, org.orgId])
   const buy = useMemo(() => (d?.lines ?? []).map((l) => {
     if (!rates || !(l.route_from.trim() || l.route_to.trim())) return null
     return lookupRates(rates, l.route_from, l.route_to, l.vehicle_type).exact[0] ?? null
@@ -209,7 +209,7 @@ function QuoteEditor({ open, rates, master, vatTexts, onBack, onOpen }: {
     try {
       const saved = await saveQuote(org.orgId, d, quote, 'copiedFrom' in open ? open.copiedFrom : null)
       toast(quote ? 'Đã lưu phiếu báo giá.' : `Đã lập phiếu ${saved.quote_code}.`)
-      if (quote) { const q = await loadQuote(quote.id); setQuote(q); setD(quoteDraft(q)) } else onOpen({ id: saved.id })
+      if (quote) { const q = await loadQuote(quote.id, org.orgId); setQuote(q); setD(quoteDraft(q)) } else onOpen({ id: saved.id })
     } catch (err) {
       setError(errorText(err))
     } finally {
@@ -223,19 +223,15 @@ function QuoteEditor({ open, rates, master, vatTexts, onBack, onOpen }: {
     try {
       await setQuoteStatus(quote, s, why)
       toast(`Đã chuyển phiếu sang "${QUOTE_STATE_LABEL[s]}".`)
-      const q = await loadQuote(quote.id); setQuote(q); setD(quoteDraft(q))
+      const q = await loadQuote(quote.id, org.orgId); setQuote(q); setD(quoteDraft(q))
     } catch (err) { setError(errorText(err)) } finally { setBusy(false); setCancelling(false) }
   }
   async function excel() {
     if (!quote) return
     setBusy(true)
     try {
-      const [info, cust, creator] = await Promise.all([
-        loadPrintInfo(org.orgId),
-        quote.customer_id ? supabase.from('customers').select('*').eq('id', quote.customer_id).maybeSingle().then((r) => r.data) : Promise.resolve(null),
-        quote.created_by ? supabase.from('profiles').select('full_name, email').eq('id', quote.created_by).maybeSingle().then((r) => r.data) : Promise.resolve(null),
-      ])
-      await exportQuoteExcel(quote, info, cust as never, creator?.full_name || creator?.email || '')
+      const { info, cust, by } = await loadQuoteParties(org.orgId, quote)
+      await exportQuoteExcel(quote, info, cust, by)
     } catch (err) { setError(errorText(err)) } finally { setBusy(false) }
   }
   function fillSuggested() {

@@ -115,12 +115,12 @@ type UJ = {
 const U_COLS = 'id, booking_id, status, delivery_at, delivered_at, sell_price, bookings!inner(booking_code, booking_date, customer_name, supplier_name, pickup_location, delivery_location, status)'
 
 /** Vehicles of [from, to] (report date), with prices when the person may see buy prices */
-export async function loadReportUnits(orgId: string, from: string, to: string, withBuy = true): Promise<{ units: RUnit[]; money: boolean }> {
+export async function loadReportUnits(orgId: string, from: string, to: string): Promise<{ units: RUnit[]; money: boolean }> {
   const s = offlineSpans().report
   if (isOffline() && (from !== s.from || to !== s.to)) {
     needSpan(s, from, to)
     const w = await loadReportUnits(orgId, s.from, s.to)
-    return { units: w.units.filter((u) => u.day >= from && u.day <= to), money: false } // tiền / lãi không giữ trên máy
+    return { units: w.units.filter((u) => u.day >= from && u.day <= to), money: w.money }
   }
   const start = vnDayStart(from), end = vnDayStart(addDays(to, 1))
   const [a, b, money] = await Promise.all([
@@ -130,7 +130,7 @@ export async function loadReportUnits(orgId: string, from: string, to: string, w
       .neq('bookings.status', 'Cancelled').limit(10000),
     supabase.from('booking_units').select(U_COLS).eq('org_id', orgId).is('delivery_at', null).is('delivered_at', null)
       .gte('bookings.booking_date', from).lte('bookings.booking_date', to).neq('bookings.status', 'Cancelled').limit(10000),
-    isOffline() || !withBuy ? false : canSeeBuyPrice(orgId).catch(() => false),
+    canSeeBuyPrice(orgId).catch(() => false),
   ])
   if (a.error) throw a.error
   if (b.error) throw b.error

@@ -126,7 +126,7 @@ export default function BookingList() {
     setXlsBusy(true); setXlsNote(''); setError('')
     try {
       const r = await exportBookingExcel(org.orgId, filter)
-      setXlsNote(`Đã xuất ${r.bookings} shipment, ${r.rows} dòng`)
+      setXlsNote(r.note)
     } catch (e) {
       setError(errorText(e))
     } finally {

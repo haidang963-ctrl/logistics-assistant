@@ -7,7 +7,6 @@ import { useToast } from '../components/toast'
 import { BLUE, Bars, ChartCard, Columns, ORANGE, type Serie } from '../components/Charts'
 import { ErrorBox, Loading, Segmented } from '../components/ui'
 import { useOrg } from '../lib/auth'
-import { isOffline } from '../lib/offlineData'
 import { useReconnect, useWide } from '../lib/hooks'
 import {
   PERIOD_LABEL, brotexBy, exportReportExcel, loadBrotexConts, loadReportReminders, loadReportUnits, moneyBy, onTimeByKind, periodKey,
@@ -31,7 +30,7 @@ export default function Reports() {
   const [period, setPeriod] = useState<Period>('month')
   const [detail, setDetail] = useState(false)
   const [tab, setTab] = useState<Tab>('volume')
-  const [data, setData] = useState<{ units: RUnit[]; money: boolean; off: boolean; conts: BrotexCont[]; rems: RRem[] } | null>(null)
+  const [data, setData] = useState<{ units: RUnit[]; money: boolean; conts: BrotexCont[]; rems: RRem[] } | null>(null)
   const [error, setError] = useState('')
   const [again, setAgain] = useState(0)
   useReconnect(() => setAgain((n) => n + 1))
@@ -41,9 +40,8 @@ export default function Reports() {
     setData(null)
     if (!from || !to || from > to) { setError('Khoảng ngày không hợp lệ.'); return }
     setError('')
-    const off = isOffline()
     Promise.all([loadReportUnits(org.orgId, from, to), loadBrotexConts(org.orgId, from, to).catch(() => []), loadReportReminders(org.orgId, from, to)])
-      .then(([u, conts, rems]) => { if (live) setData({ ...u, conts, rems, off }) })
+      .then(([u, conts, rems]) => { if (live) setData({ ...u, conts, rems }) })
       .catch((e) => { if (live) setError(errorText(e)) })
     return () => { live = false }
   }, [org.orgId, from, to, again])
@@ -144,7 +142,6 @@ export default function Reports() {
       <ErrorBox>{error}</ErrorBox>
       {!data && !error && <Loading />}
       {data && totals && chart && <>
-        {data.off && <p className="muted small" data-testid="rep-off">Đang mất mạng: doanh thu và lãi chỉ xem được khi có mạng.</p>}
         <div className="kpis" data-testid="rep-kpis">
           <div className="card"><span>Shipment</span><b>{fmtN(totals.bookings)}</b><small>{fmtN(totals.units)} xe / cont</small></div>
           {data.money && <>

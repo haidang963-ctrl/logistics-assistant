@@ -34,10 +34,10 @@ export default defineConfig({
         // Phase 2B: open the right reminder when a system notification is tapped
         importScripts: ['sw-notify.js'],
         // Xem khi mất mạng (Dang 21/12): giữ bản sao lần đọc gần nhất của các bảng này (src/lib/offline.ts OFFLINE_TABLES).
-        // Có mạng thì luôn lấy mới. Không giữ giá mua, lãi, báo giá, lịch sử thay đổi. Đăng xuất là xoá.
+        // Có mạng thì luôn lấy mới. Giữ cả giá mua, báo giá (Dang 28/12/2026). Không giữ lịch sử thay đổi. Đăng xuất là xoá.
         runtimeCaching: [{
           // Phải khớp từ đầu địa chỉ: máy chủ Supabase khác tên miền với app, workbox bỏ qua nếu chỉ khớp ở giữa (lỗi tới 28/12/2026)
-          urlPattern: /^https?:\/\/[^/]+(?:\/sb)?\/rest\/v1\/(bookings|booking_units|reminders|brotex_containers_v|unit_trips|drivers|customers|suppliers|locations|vehicle_types|organization_members|organizations|profiles|notifications|quarantine_lots|port_fees)\?/,
+          urlPattern: /^https?:\/\/[^/]+(?:\/sb)?\/rest\/v1\/(bookings|booking_units|reminders|brotex_containers_v|unit_trips|drivers|customers|suppliers|locations|vehicle_types|organization_members|organizations|profiles|notifications|quarantine_lots|port_fees|supplier_rates|customer_quotes|customer_quote_lines|unit_buy_prices)\?/,
           method: 'GET',
           handler: 'NetworkFirst',
           options: {

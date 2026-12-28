@@ -1,6 +1,9 @@
 // Phase 3B: Báo giá khách hàng (migration 0012). A quotation (phiếu) BG-YYMM-0001 with route lines, each with the
 // selling price and the same 5 surcharge columns as the carrier prices. Saved only through save_customer_quote
 // (owner/admin/staff), never deleted (Huỷ). Print / PDF and Excel NEVER contain buy prices, margin or internal notes.
+import { loadMaster } from './master'
+import { isOffline } from './offlineData'
+import { loadMembers } from './reminders'
 import { supabase } from './supabase'
 import { SURCHARGES, fmtMoney, fmtPct, routeText, type SurchargeKey } from './rates'
 import { addDays, fmtDate, vnToday } from './time'
@@ -124,7 +127,9 @@ export async function loadQuotes(orgId: string): Promise<Quote[] | null> {
   return (data ?? []) as unknown as Quote[]
 }
 
-export async function loadQuote(id: string): Promise<Quote> {
+export async function loadQuote(id: string, orgId: string): Promise<Quote> {
+  const kept = isOffline() ? (await loadQuotes(orgId))?.find((q) => q.id === id) : undefined
+  if (kept) return kept
   const { data, error } = await supabase.from('customer_quotes' as never).select('*, customer_quote_lines(*)').eq('id', id).single()
   if (error) throw friendly(error)
   return data as unknown as Quote
@@ -166,6 +171,19 @@ export async function loadPrintInfo(orgId: string): Promise<PrintInfo & { name: 
   const o = data as Record<string, string | null>
   return { name: o.name ?? '', print_name: o.print_name ?? '', print_address: o.print_address ?? '', print_tax_code: o.print_tax_code ?? '',
     print_phone: o.print_phone ?? '', print_email: o.print_email ?? '', logo: o.print_logo ?? null }
+}
+/** Phần đầu phiếu in / Excel: công ty, khách hàng, người lập */
+export async function loadQuoteParties(orgId: string, q: Pick<Quote, 'customer_id' | 'created_by'>) {
+  if (isOffline()) { // đọc từ danh mục và thành viên đã tải sẵn
+    const [info, custs, members] = await Promise.all([loadPrintInfo(orgId), loadMaster(orgId, 'customer'), loadMembers(orgId)])
+    return { info, cust: (custs.find((c) => c.id === q.customer_id) ?? null) as unknown as CustomerInfo | null, by: members.find((m) => m.id === q.created_by)?.name ?? '' }
+  }
+  const [info, cust, by] = await Promise.all([
+    loadPrintInfo(orgId),
+    q.customer_id ? supabase.from('customers').select('*').eq('id', q.customer_id).maybeSingle().then((r) => r.data as CustomerInfo | null) : null,
+    q.created_by ? supabase.from('profiles').select('full_name, email').eq('id', q.created_by).maybeSingle().then((r) => r.data) : null,
+  ])
+  return { info, cust, by: by?.full_name || by?.email || '' }
 }
 /** Phase 5C: logo on the printed quote (needs migration 0015) */
 export async function savePrintLogo(orgId: string, logo: string | null): Promise<void> {

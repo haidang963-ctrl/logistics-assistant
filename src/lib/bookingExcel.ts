@@ -6,6 +6,7 @@
 // No prices, no profit, no internal notes. Times DD/MM/YYYY HH:mm in Vietnam time, written as text.
 // "Chưa giao / Đã giao / Huỷ chuyến" only exists in this file: statuses in the app do not change.
 // exceljs is loaded on demand (only when someone exports), so it does not slow down the app.
+import { isOffline } from './offlineData'
 import { supabase } from './supabase'
 import { listBookings, route, type BookingFilter, type BookingListRow } from './bookings'
 import { loadBrotexForBookings, type BrotexContainer, type UnitTrip } from './brotex'
@@ -111,7 +112,16 @@ async function loadAll(orgId: string, f: BookingFilter): Promise<BookingListRow[
   return all.slice(0, EXPORT_MAX)
 }
 
-async function loadUnits(ids: string[]): Promise<UnitLite[]> {
+/** Xe / cont, chặng của các shipment. Mất mạng: hỏi đúng danh sách đầy đủ đã tải sẵn rồi lọc trên máy */
+async function loadDetails(orgId: string, ids: string[]) {
+  const ask = isOffline() ? (await listBookings(orgId, {})).rows.map((b) => b.id) : ids
+  const [units, brx] = await Promise.all([loadUnits(ask), loadBrotexForBookings(ask)])
+  if (ask === ids) return { units, brx }
+  const keep = new Set(ids), mine = (x: { booking_id: string }) => keep.has(x.booking_id)
+  return { units: units.filter(mine), brx: { containers: brx.containers.filter(mine), trips: brx.trips.filter(mine) } }
+}
+
+export async function loadUnits(ids: string[]): Promise<UnitLite[]> {
   const out: UnitLite[] = []
   for (let i = 0; i < ids.length; i += 100) {
     // '*' so the file still works before migration 0006 (packing_area / inspection then simply stay empty)
@@ -123,10 +133,10 @@ async function loadUnits(ids: string[]): Promise<UnitLite[]> {
 }
 
 /** Builds the workbook in the browser and starts the download. Returns the counts for the message. */
-export async function exportBookingExcel(orgId: string, f: BookingFilter): Promise<{ bookings: number; rows: number }> {
+export async function exportBookingExcel(orgId: string, f: BookingFilter): Promise<{ bookings: number; rows: number; note: string }> {
   const bookings = await loadAll(orgId, f)
   const ids = bookings.map((b) => b.id)
-  const [units, brx] = await Promise.all([loadUnits(ids), loadBrotexForBookings(ids)])
+  const { units, brx } = await loadDetails(orgId, ids)
   const rows = buildSummaryRows(bookings, units, brx.containers, brx.trips)
   const ExcelJS = (await import('exceljs')).default
   const wb = new ExcelJS.Workbook()
@@ -147,7 +157,7 @@ export async function exportBookingExcel(orgId: string, f: BookingFilter): Promi
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 10000)
-  return { bookings: bookings.length, rows: rows.length - 1 }
+  return { bookings: bookings.length, rows: rows.length - 1, note: `Đã xuất ${bookings.length} shipment, ${rows.length - 1} dòng${isOffline() ? ' (mất mạng: chỉ trong 200 shipment mới nhất đã lưu)' : ''}` }
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -224,10 +234,9 @@ export function buildBrotexBookingGate(b: BookingListRow, units: UnitLite[], con
 export async function loadBrotexBookingGates(orgId: string, f: BookingFilter, purpose: TripPurpose): Promise<BookingGate[]> {
   const bookings = await loadAll(orgId, f)
   const ids = bookings.map((b) => b.id)
-  const brx = await loadBrotexForBookings(ids)
+  const { units, brx } = await loadDetails(orgId, ids)
   const brotex = new Set(brx.containers.map((c) => c.booking_id))
   const list = bookings.filter((b) => brotex.has(b.id))
-  const units = await loadUnits(list.map((b) => b.id))
   return list.map((b) => buildBrotexBookingGate(b, units, brx.containers, brx.trips, purpose)).filter((g): g is BookingGate => !!g)
 }
 
