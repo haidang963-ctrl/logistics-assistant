@@ -32,6 +32,17 @@ export const PAYER_LABEL = { us: 'Mình chi', customer: 'Khách tự trả', oth
 export const payerText = (r: Pick<PortFeeRow, 'payer' | 'payer_name'>) => (r.payer === 'other' && r.payer_name) || PAYER_LABEL[r.payer]
 /** Tên phí để hiện: "Phí khác" có tên gõ tay thì dùng tên đó */
 export const kindText = (r: Pick<PortFeeRow, 'fee_kind' | 'fee_name'>) => (r.fee_kind === 'other' && r.fee_name) || KIND_LABEL[r.fee_kind]
+export type PortFeePatch = Partial<Pick<PortFeeRow, PortFeeField>>
+const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+/** Chữ trong ô Ai trả / Loại phí → cột cần ghi: đúng mục có sẵn thì lấy mục đó, còn lại là tên gõ tay */
+export function payerPatch(text: string) {
+  const k = (Object.keys(PAYER_LABEL) as (keyof typeof PAYER_LABEL)[]).find((x) => same(PAYER_LABEL[x], text))
+  return { payer: k ?? 'other', payer_name: k ? null : text.trim() } as const
+}
+export function kindPatch(text: string) {
+  const k = KINDS.find((x) => same(KIND_LABEL[x], text))
+  return { fee_kind: k ?? 'other', fee_name: k ? null : text.trim() } as const
+}
 export const DEPOSIT_LABEL = { holding: 'Đang giữ', refunded: 'Đã hoàn' } as const
 /** Gợi ý ô Nơi thu (gõ tự do được) */
 export const PLACE_HINTS = ['Cát Lái', 'SP-ITC', 'Cái Mép (TCIT)', 'Cái Mép (CMIT)', 'Hiệp Phước', 'Depot Tân Cảng', 'Depot Phước Long']
@@ -125,7 +136,7 @@ export async function addPortFee(orgId: string, bookingId: string, unitId: strin
 }
 
 /** Sửa một ô, có kiểm version: 0 dòng → người khác vừa sửa */
-export async function updatePortFee(id: string, version: number, patch: Partial<Pick<PortFeeRow, PortFeeField>>): Promise<PortFee> {
+export async function updatePortFee(id: string, version: number, patch: PortFeePatch): Promise<PortFee> {
   const { data, error } = await supabase.from('port_fees').update(patch).eq('id', id).eq('version', version).select(SELECT)
   if (error && /payer_check|payer_name|fee_name/.test(error.message ?? '')) throw new Error('Phần gõ tên này cần chạy migration 0024 trên database trước.')
   if (error) throw /port_fees_fee_kind_check/.test(error.message ?? '') ? new Error('Loại phí này cần chạy migration 0021 trên database trước.') : error

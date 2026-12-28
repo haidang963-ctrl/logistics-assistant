@@ -5,8 +5,8 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { DateInput } from './DateTimeInputs'
 import { ConfirmDialog, Dialog } from './ui'
 import {
-  DEPOSIT_LABEL, KINDS, KIND_LABEL, PAYER_LABEL, PLACE_HINTS, contLabel, deletePortFee, feeNames, isDeposit, kindText, loadFeeNames, payerText, portTotals, updatePortFee,
-  type PortFee, type PortFeeField,
+  DEPOSIT_LABEL, KINDS, KIND_LABEL, PAYER_LABEL, PLACE_HINTS, contLabel, deletePortFee, feeNames, isDeposit, kindPatch, kindText, loadFeeNames, payerPatch, payerText, portTotals, updatePortFee,
+  type PortFee, type PortFeeField, type PortFeePatch,
 } from '../lib/portFees'
 import { uniqNames, useUsedNames } from '../lib/usedNames'
 import { useOrg } from '../lib/auth'
@@ -22,13 +22,13 @@ export function useSaver(rows: PortFee[], setRows: Dispatch<SetStateAction<PortF
   const ref = useRef(rows)
   useEffect(() => { ref.current = rows }, [rows])
   const queue = useRef(new Map<string, Promise<void>>())
-  return (id: string, field: PortFeeField, value: Val) => {
+  return (id: string, field: PortFeeField, value: Val, patch: PortFeePatch = { [field]: value }) => {
     const run = async () => {
       const row = ref.current.find((x) => x.id === id)
-      if (!row || (row[field] ?? null) === value) return
+      if (!row || (Object.keys(patch) as PortFeeField[]).every((k) => (row[k] ?? null) === (patch[k] ?? null))) return
       onError('')
       try {
-        const r = await updatePortFee(row.id, row.version, { [field]: value })
+        const r = await updatePortFee(row.id, row.version, patch)
         ref.current = ref.current.map((x) => (x.id === r.id ? r : x))
         setRows((list) => list.map((x) => (x.id === r.id ? r : x)))
       } catch (e) {
@@ -155,20 +155,24 @@ export default function PortFeeList({ rows, setRows, mode, units = [], readOnly,
   )
 }
 
-export type Save = (id: string, f: PortFeeField, v: Val) => void
+export type Save = (id: string, f: PortFeeField, v: Val, /** ghi nhiều cột một lần */ patch?: PortFeePatch) => void
 
-/** Gợi ý tên người trả / tên phí đã từng gõ */
+/** Danh sách của ô Ai trả / Loại phí: mục có sẵn, tên đã từng gõ, rồi dòng để gõ tay */
 export function FeeNameLists({ rows }: { rows: PortFee[] }) {
   const { orgId } = useOrg()
   const [old, setOld] = useState<{ payers: string[]; kinds: string[] }>({ payers: [], kinds: [] })
-  useEffect(() => { let on = true; loadFeeNames(orgId).then((n) => { if (on) setOld(n) }).catch(() => {}); return () => { on = false } }, [orgId])
+  useEffect(() => { let on = true; loadFeeNames(orgId).then((n) => { if (on) setOld((o) => ({ payers: [...o.payers, ...n.payers], kinds: [...o.kinds, ...n.kinds] })) }).catch(() => {}); return () => { on = false } }, [orgId])
   const now = feeNames(rows)
-  const opts = (a: string[], b: string[]) => [...new Set([...a, ...b])].map((x) => <option key={x} value={x} />)
-  return <><datalist id="pf-payers">{opts(old.payers, now.payers)}</datalist><datalist id="pf-kinds">{opts(old.kinds, now.kinds)}</datalist></>
+  // Tên vừa gõ rồi đổi lại vẫn còn trong danh sách
+  const add = { payers: now.payers.filter((x) => !old.payers.includes(x)), kinds: now.kinds.filter((x) => !old.kinds.includes(x)) }
+  if (add.payers.length || add.kinds.length) setOld({ payers: [...old.payers, ...add.payers], kinds: [...old.kinds, ...add.kinds] })
+  const opts = (fixed: string[], names: string[], free: string) => <>
+    {[...fixed, ...uniqNames(names).filter((x) => !fixed.includes(x))].map((x) => <option key={x} value={x} />)}<option value={free} data-free="" /></>
+  return <><datalist id="pf-payers">{opts([PAYER_LABEL.us, PAYER_LABEL.customer], old.payers, 'Gõ tên người khác…')}</datalist><datalist id="pf-kinds">{opts(KINDS.filter((k) => k !== 'other').map((k) => KIND_LABEL[k]), old.kinds, 'Gõ tên phí khác…')}</datalist></>
 }
 
-export function Cell({ r, f, readOnly, save, placeholder, list, focus }: {
-  r: PortFee; f: 'place' | 'amount' | 'invoice_no' | 'notes' | 'payer_name' | 'fee_name'; readOnly: boolean; save: Save; placeholder: string; list?: string; focus?: boolean
+export function Cell({ r, f, readOnly, save, placeholder, list }: {
+  r: PortFee; f: 'place' | 'amount' | 'invoice_no' | 'notes'; readOnly: boolean; save: Save; placeholder: string; list?: string
 }) {
   const money = f === 'amount'
   const shown = (v: unknown) => (v === null || v === undefined ? '' : money ? fmtMoney(v as number) : String(v))
@@ -184,34 +188,36 @@ export function Cell({ r, f, readOnly, save, placeholder, list, focus }: {
     } else save(r.id, f, text.trim() === '' ? null : text.trim())
   }
   return (
-    <input ref={ref} autoFocus={focus} value={text} readOnly={readOnly} placeholder={readOnly ? '' : placeholder} {...combo(readOnly ? undefined : list)}
+    <input ref={ref} value={text} readOnly={readOnly} placeholder={readOnly ? '' : placeholder} {...combo(readOnly ? undefined : list)}
       inputMode={money ? 'numeric' : undefined} maxLength={f === 'notes' ? 1000 : f === 'place' ? 200 : money ? 20 : 100}
-      aria-label={{ place: 'Nơi thu', amount: 'Số tiền', invoice_no: 'Số HĐ', notes: 'Ghi chú', payer_name: 'Tên người trả', fee_name: 'Tên phí' }[f]}
+      aria-label={{ place: 'Nơi thu', amount: 'Số tiền', invoice_no: 'Số HĐ', notes: 'Ghi chú' }[f]}
       onChange={(e) => setText(money ? fmtMoney(moneyDigits(e.target.value)) : e.target.value)}
       onBlur={() => { if (!readOnly) commit() }}
       onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
   )
 }
 
+/** Một ô vừa chọn vừa gõ tay (Dang 28/12): bấm vào hiện danh sách, dòng cuối "Gõ tên khác…"; chọn hay gõ xong thì lưu luôn */
+function PickOrType({ label, list, shown, hint, onSave }: { label: string; list: string; shown: string; hint: string; onSave: (text: string) => void }) {
+  const [text, setText] = useState(shown)
+  const [prev, setPrev] = useState(shown)
+  if (prev !== shown) { setPrev(shown); setText(shown) }
+  const fresh = useRef(false) // vừa bấm vào ô: bôi đen để gõ là thay luôn
+  return (
+    <input className="pick" aria-label={label} value={text} placeholder={hint} title={text} maxLength={100} {...combo(list)} data-combo-done=""
+      onFocus={() => { fresh.current = true }} onClick={(e) => { if (fresh.current) e.currentTarget.select(); fresh.current = false }}
+      onChange={(e) => setText(e.target.value)}
+      onBlur={(e) => { const v = e.target.value.trim(); setText(v || shown); if (v && v !== shown) onSave(v) }}
+      onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+  )
+}
 export function KindSelect({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
-  const [picked, setPicked] = useState(false) // vừa chọn thì trỏ sẵn vào ô gõ tên
   if (readOnly) return <span className="pf-ro">{kindText(r)}</span>
-  return (<>
-    <select aria-label="Loại phí" value={r.fee_kind} onChange={(e) => { setPicked(true); save(r.id, 'fee_kind', e.target.value) }}>
-      {KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
-    </select>
-    {r.fee_kind === 'other' && <Cell r={r} f="fee_name" readOnly={false} save={save} placeholder="Gõ tên phí" list="pf-kinds" focus={picked} />}
-  </>)
+  return <PickOrType label="Loại phí" list="pf-kinds" shown={kindText(r)} hint="Gõ tên phí" onSave={(v) => { const p = kindPatch(v); save(r.id, 'fee_kind', p.fee_kind, p) }} />
 }
 export function PayerSelect({ r, readOnly, save }: { r: PortFee; readOnly: boolean; save: Save }) {
-  const [picked, setPicked] = useState(false)
   if (readOnly) return <span className="pf-ro">{payerText(r)}</span>
-  return (<>
-    <select aria-label="Ai trả" value={r.payer} onChange={(e) => { setPicked(true); save(r.id, 'payer', e.target.value) }}>
-      <option value="us">{PAYER_LABEL.us}</option><option value="customer">{PAYER_LABEL.customer}</option><option value="other">{PAYER_LABEL.other}</option>
-    </select>
-    {r.payer === 'other' && <Cell r={r} f="payer_name" readOnly={false} save={save} placeholder="Gõ tên người trả" list="pf-payers" focus={picked} />}
-  </>)
+  return <PickOrType label="Ai trả" list="pf-payers" shown={payerText(r)} hint="Gõ tên người trả" onSave={(v) => { const p = payerPatch(v); save(r.id, 'payer', p.payer, p) }} />
 }
 function UnitSelect({ r, units, save }: { r: PortFee; units: UnitOpt[]; save: Save }) {
   return (

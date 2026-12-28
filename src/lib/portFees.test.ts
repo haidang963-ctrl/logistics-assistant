@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { contLabel, feeNames, kindText, payerText, portTotals } from './portFees'
+import { contLabel, feeNames, kindPatch, kindText, payerPatch, payerText, portTotals } from './portFees'
 
 describe('phí cảng & cược', () => {
+  it('một ô vừa chọn vừa gõ: đúng mục có sẵn thì lấy mục, còn lại là tên gõ tay', () => {
+    expect(payerPatch('mình chi ')).toEqual({ payer: 'us', payer_name: null })
+    expect(payerPatch(' Phấn')).toEqual({ payer: 'other', payer_name: 'Phấn' })
+    expect(payerPatch('Người khác')).toEqual({ payer: 'other', payer_name: null })
+    expect(kindPatch('Phí nâng hạ')).toEqual({ fee_kind: 'lift', fee_name: null })
+    expect(kindPatch('Phí chi ngoài')).toEqual({ fee_kind: 'other', fee_name: 'Phí chi ngoài' })
+  })
   it('Mình đã chi / Khách còn nợ (không tính cược) / Cược đang giữ / Khách tự trả', () => {
     const t = portTotals([
       { fee_kind: 'import_delivery', payer: 'us', amount: 3_650_000, collected: false, deposit_state: null },

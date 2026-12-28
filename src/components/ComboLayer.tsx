@@ -7,7 +7,7 @@ interface Open { el: HTMLInputElement; typed: boolean }
 const isCombo = (t: EventTarget | null): t is HTMLInputElement => t instanceof HTMLInputElement && !!t.dataset.combo && !t.disabled && !t.readOnly
 const itemsOf = (el: HTMLInputElement): ComboItem[] => {
   const l = document.getElementById(el.dataset.combo!)
-  return l instanceof HTMLDataListElement ? [...l.options].map((o) => ({ value: o.value, hint: o.text === o.value ? '' : o.text })) : []
+  return l instanceof HTMLDataListElement ? [...l.options].map((o) => ({ value: o.value, hint: o.text === o.value ? '' : o.text, free: 'free' in o.dataset })) : []
 }
 /** Như người dùng gõ: React nhận được onChange */
 function setValue(el: HTMLInputElement, v: string) {
@@ -25,12 +25,13 @@ export default function ComboLayer() {
   const value = open?.el.value ?? ''
   const all = open ? comboFilter(itemsOf(open.el), open.typed ? value : '') : []
   const items = open?.typed && all.length === 1 && all[0].value === value ? [] : all
-  const pick = (v: string) => {
+  const pick = (i: ComboItem) => {
     if (!open) return
     picking.current = true
-    setValue(open.el, v)
+    setValue(open.el, i.free ? '' : i.value)
     picking.current = false
     setOpen(null)
+    if (!i.free && 'comboDone' in open.el.dataset) open.el.blur() // ô chọn xong lưu luôn
   }
   // Bộ nghe chỉ gắn một lần, đọc trạng thái mới nhất qua ref
   const now = useRef({ open, items, active, pick })
@@ -52,7 +53,7 @@ export default function ComboLayer() {
         const step = e.key === 'ArrowDown' ? 1 : -1
         const from = a >= 0 ? a : o.typed ? (step > 0 ? -1 : 0) : list.findIndex((i) => i.value === o.el.value)
         setActive((from + step + list.length) % list.length)
-      } else if (e.key === 'Enter' && shown && a >= 0) { stop(); choose(list[a].value) }
+      } else if (e.key === 'Enter' && shown && a >= 0) { stop(); choose(list[a]) }
       else if (e.key === 'Escape' && shown) { stop(); setOpen(null) }
       else if (e.key === 'Enter') setOpen(null)
     }
@@ -112,7 +113,7 @@ export default function ComboLayer() {
   return createPortal(
     <ul ref={box} className="combo-pop" role="listbox" aria-label="Gợi ý" onMouseDown={(e) => e.preventDefault()}>
       {items.map((i, k) => (
-        <li key={`${i.value}|${k}`} role="option" aria-selected={i.value === value} className={k === active ? 'on' : ''} onClick={() => pick(i.value)}>
+        <li key={`${i.value}|${k}`} role="option" aria-selected={i.value === value} className={`${k === active ? 'on' : ''}${i.free ? ' free' : ''}`} onClick={() => pick(i)}>
           {i.value}{i.hint && <small>{i.hint}</small>}</li>
       ))}
     </ul>, document.body)

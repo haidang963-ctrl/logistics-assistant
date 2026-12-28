@@ -1,5 +1,9 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## Bàn giao 28/12 (3): Ai trả / Loại phí chỉ một ô (không migration)
+
+- `PickOrType` (PortFeeList.tsx): một ô vừa chọn vừa gõ tay, dòng cuối "Gõ tên khác…", lưu ngay khi chọn hoặc rời ô. Chữ → cột bằng `payerPatch` / `kindPatch` (portFees.ts), ghi hai cột một lần. PR #30 đã gộp, app chính đã có.
+
 ## Bàn giao 28/12 (2): gom chung một đợt (nhánh claude/laughing-pascal-nv8fsg, có migration 0024, thay PR #29)
 
 - **Xoá xe**: Huỷ xe trước, rồi "Xoá xe" ở thẻ xe đã huỷ, chỉ chủ / quản trị, shipment phải còn ít nhất 1 xe. `deleteCancelledUnit` (src/lib/boardSave.ts) dùng luồng lưu có sẵn, không migration: đánh lại số xe, nhắc việc tay giữ lại; không xoá xe còn phí cảng / cược hay có lịch sử điều xe. Đã gộp bản cùng tên của PR #29. Test: phase16_test.sql.
