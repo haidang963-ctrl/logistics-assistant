@@ -249,6 +249,15 @@ try {
   must(tb.y === nw.y, 'thanh công cụ một dòng')
   ok('Thanh trên = menu trái = 56px, logo thẳng hàng; menu tự thu gọn; Calendar tick xong việc; Reports 4 biểu đồ')
 
+  // Dòng thu gọn: thấy ngay ghi chú, nhà vận tải; mở ra thì ghi chú nằm trong chi tiết
+  const r1 = page.getByTestId('bk-row').filter({ hasText: 'Xe 2 neo 1 đêm' })
+  await r1.getByText('Nhà vận tải: NVT 1').waitFor()
+  for (const w of [1920, 1440, 1100, 900]) {
+    await page.setViewportSize({ width: w, height: 900 }); await noOverflow(`ghi chú ${w}`); await shot(`ghi-chu-${w}`)
+    must(await r1.evaluate((el) => { const a = el.querySelector('.kh > .min').getBoundingClientRect(), n = el.querySelector('.gc').getBoundingClientRect(), c = el.querySelector('.c-kh').getBoundingClientRect(); return (n.left >= a.right || n.top >= a.bottom) && n.right <= c.right + 1 }), `ghi chú đè chữ ở ${w}`)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+
   // ---- 7. Chi phí
   await page.getByTestId('bk-row').first().click()
   await op.waitFor()
