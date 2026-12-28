@@ -1528,6 +1528,12 @@ li.no-driver > .list-item { box-shadow: inset 3px 0 0 #dc2626; }
 .sidebar .t { opacity: 0; transition: opacity .12s; } .sidebar.open .t { opacity: 1; }
 .sidebar nav a:hover, .sidebar-user button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
 .sidebar nav a.active { background: #2a4672; color: #fff; }
+.sidebar nav a.nav-backup { background: rgba(125, 211, 252, .14); color: #bae6fd; }
+.sidebar nav a.nav-backup:hover { background: rgba(125, 211, 252, .24); color: #e0f2fe; }
+.sidebar nav a.nav-backup.active { background: #2f6d9e; color: #fff; }
+.sidebar nav a.nav-backup .t { line-height: 1.2; }
+.sidebar nav a.nav-backup small { display: block; font-size: 11.5px; font-weight: 400; opacity: .9; }
+.sidebar nav a.nav-backup small.cu { color: #fcd34d; opacity: 1; }
 .sidebar nav a.nav-group { margin-top: 17px; }
 .sidebar nav a.nav-group::before { content: ''; position: absolute; left: 6px; right: 6px; top: -11px; border-top: 1px solid rgba(255, 255, 255, .16); }
 .sidebar .nav-count { position: absolute; top: 2px; left: 25px; margin: 0; min-width: 17px; height: 17px; line-height: 17px; padding: 0 4px; border-radius: 9px; }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import Icon from '../components/Icon'
 import { useToast } from '../components/toast'
 import { Dialog, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui'
@@ -14,24 +14,27 @@ import { DateInput } from '../components/DateTimeInputs'
 import { fmtDate, vnToday } from '../lib/time'
 
 const KINDS: MasterKind[] = ['customer', 'supplier', 'location', 'vehicle_type']
-type Tab = MasterKind | 'driver' | 'backup'
+type Tab = MasterKind | 'driver'
+
+/** Trang Backup (Dang 28/12: tách khỏi Data) */
+export function Backup() {
+  return <section><PageHeader title="Backup" subtitle="Sao lưu và khôi phục dữ liệu" /><BackupPanel /></section>
+}
 
 export default function DataBackup() {
   const { hash } = useLocation()
-  const [tab, setTab] = useState<Tab>(hash === '#sao-luu' ? 'backup' : 'customer')
-  // "Thêm → Dữ liệu / Sao lưu" on the phone opens the matching tab
-  useEffect(() => { setTab(hash === '#sao-luu' ? 'backup' : 'customer') }, [hash])
+  const [tab, setTab] = useState<Tab>('customer')
+  if (hash === '#sao-luu') return <Navigate to="/backup" replace /> // đường dẫn cũ
   return (
     <section>
-      <PageHeader title="Data & backup" subtitle="Danh mục dùng chung và sao lưu dữ liệu" />
+      <PageHeader title="Data" subtitle="Danh mục dùng chung" />
       <div className="tabs">
         {KINDS.map((k) => (
           <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{MASTER_LABEL[k]}</button>
         ))}
         <button className={tab === 'driver' ? 'active' : ''} onClick={() => setTab('driver')}>Tài xế</button>
-        <button className={tab === 'backup' ? 'active' : ''} onClick={() => setTab('backup')}>Sao lưu / Khôi phục</button>
       </div>
-      {tab === 'backup' ? <BackupPanel /> : tab === 'driver' ? <DriverList /> : <MasterList key={tab} kind={tab} />}
+      {tab === 'driver' ? <DriverList /> : <MasterList key={tab} kind={tab} />}
     </section>
   )
 }

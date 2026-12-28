@@ -12,6 +12,7 @@ import PasswordDialog from './PasswordDialog'
 import BackupReminder from './BackupReminder'
 import { WARM_EVERY_MS, offlineAt, warmOffline } from '../lib/offline'
 import { loadPortDebt } from '../lib/portFees'
+import { backupDue, lastBackupAt } from '../lib/backup'
 import { fmtDateTime } from '../lib/time'
 
 interface NavItem { to: string; label: string; short: string; icon: IconName }
@@ -25,16 +26,19 @@ const SIDEBAR: NavItem[] = [
   { to: '/phi-cang', label: 'Port fees & deposits', short: 'Port fees', icon: 'cash' },
   { to: '/quotations', label: 'Quotations', short: 'Quotations', icon: 'tag' },
   { to: '/reports', label: 'Reports', short: 'Reports', icon: 'chart' },
-  { to: '/data', label: 'Data & backup', short: 'Data', icon: 'db' },
+  { to: '/data', label: 'Data', short: 'Data', icon: 'db' },
+  { to: '/backup', label: 'Backup', short: 'Backup', icon: 'backup' },
   { to: '/admin', label: 'Admin', short: 'Admin', icon: 'shield' },
 ]
 /** Sidebar group breaks: a thin line before these items */
 const GROUP_START = new Set(['/kiem-dich', '/reports'])
+/** Chỉ chủ và quản trị viên thấy */
+const ADMIN_ONLY = new Set(['/backup', '/admin'])
 const item = (to: string) => SIDEBAR.find((n) => n.to === to)!
 /** Thanh dưới điện thoại: cùng thứ tự với menu laptop (Dang 23/12), phần còn lại nằm trong More */
 const BOTTOM: NavItem[] = [item('/'), { to: '/bookings', label: 'Shipments', short: 'Shipments', icon: 'list' }, item('/calendar'), item('/kiem-dich'), item('/phi-cang')]
 /** Trang More trên điện thoại */
-const MORE: NavItem[] = ['/quotations', '/reports', '/data', '/admin'].map(item)
+const MORE: NavItem[] = ['/quotations', '/reports', '/data', '/backup', '/admin'].map(item)
 /** Danh sách nhắc việc đầy đủ (/reminders) là một phần của Calendar */
 const isOn = (to: string, path: string) => to === '/' ? path === '/' || path.startsWith('/bookings')
   : path === to || (to === '/calendar' && path === '/reminders')
@@ -51,6 +55,21 @@ function usePortOwed(): number {
     return () => { live = false }
   }, [org.orgId, pathname, tick])
   return owed
+}
+
+/** Lần sao lưu gần nhất, hỏi lại mỗi lần mở menu. undefined = chưa biết, null = chưa sao lưu lần nào */
+function useLastBackup(open: boolean): string | null | undefined {
+  const { orgId, isAdmin } = useOrg()
+  const [at, setAt] = useState<string | null | undefined>()
+  useEffect(() => {
+    if (!isAdmin) return
+    let live = true
+    const load = () => { lastBackupAt(orgId).then((t) => { if (live) setAt(t) }).catch(() => {}) }
+    load()
+    window.addEventListener('la-backup', load)
+    return () => { live = false; window.removeEventListener('la-backup', load) }
+  }, [orgId, isAdmin, open])
+  return at
 }
 
 export function BrandMark() {
@@ -99,6 +118,7 @@ function Shell({ children }: { children: ReactNode }) {
   const env = import.meta.env.VITE_APP_ENV
   const envBadge = env && env !== 'production' ? <span className="env-badge">{env}</span> : null
   const owed = usePortOwed()
+  const backupAt = useLastBackup(open)
   const moreActive = loc.pathname === '/more' || MORE.some((m) => loc.pathname === m.to)
 
   return (
@@ -116,10 +136,11 @@ function Shell({ children }: { children: ReactNode }) {
         onFocus={(e) => { if (e.target.matches(':focus-visible')) setOpen(true) }}
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false) }}>
         <nav aria-label="Điều hướng chính">
-          {SIDEBAR.filter((n) => n.to !== '/admin' || org.isAdmin).map((n) => (
+          {SIDEBAR.filter((n) => !ADMIN_ONLY.has(n.to) || org.isAdmin).map((n) => (
             <Link key={n.to} to={n.to} onClick={() => setOpen(false)} aria-current={isOn(n.to, loc.pathname) ? 'page' : undefined}
-              className={[GROUP_START.has(n.to) && 'nav-group', isOn(n.to, loc.pathname) && 'active'].filter(Boolean).join(' ')}>
-              <Icon name={n.icon} size={22} /><span className="t">{n.label}</span>
+              className={[GROUP_START.has(n.to) && 'nav-group', n.to === '/backup' && 'nav-backup', isOn(n.to, loc.pathname) && 'active'].filter(Boolean).join(' ')}>
+              <Icon name={n.icon} size={22} /><span className="t">{n.label}
+                {n.to === '/backup' && backupAt !== undefined && <small className={backupDue(backupAt) === null ? '' : 'cu'} data-testid="backup-at">{backupAt ? `Gần nhất ${fmtDateTime(backupAt)}` : 'Chưa sao lưu lần nào'}</small>}</span>
               {n.to === '/calendar' && (overdue > 0 || unread > 0) && <span className="nav-count" data-testid="cal-badge"
                 title={[overdue && `${overdue} việc quá hạn`, unread && `${unread} thông báo chưa đọc`].filter(Boolean).join(', ')}>{Math.max(overdue, unread)}</span>}
               {n.to === '/phi-cang' && owed > 0 && <span className="nav-count phi" title={`${owed} khoản phí chưa thu lại khách`}>{owed}</span>}
@@ -165,7 +186,7 @@ export function More() {
       <PageHeader title="More" />
       <div className="card flush">
         <ul className="more-list">
-          {MORE.filter((m) => m.to !== '/admin' || isAdmin).map((m) => (
+          {MORE.filter((m) => !ADMIN_ONLY.has(m.to) || isAdmin).map((m) => (
             <li key={m.to}>
               <Link to={m.to}><Icon name={m.icon} size={20} /><span>{m.label}</span>
                 <Icon name="chevron" size={16} /></Link>

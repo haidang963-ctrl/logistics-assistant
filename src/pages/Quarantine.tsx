@@ -148,7 +148,7 @@ export default function Quarantine() {
       {missing && <div className="alert warn" role="alert">{MISSING_TABLE_MSG}</div>}
 
       {!customers.length && !loading ? (
-        <EmptyState title="Chưa có khách hàng">Thêm khách hàng ở trang Dữ liệu &amp; Sao lưu.</EmptyState>
+        <EmptyState title="Chưa có khách hàng">Thêm khách hàng ở trang Data.</EmptyState>
       ) : loading ? <Loading /> : !missing && (
         <>
           <div className="kd-sum" aria-label="Tổng tháng">

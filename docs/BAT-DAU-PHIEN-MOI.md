@@ -1,5 +1,9 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## Bàn giao 28/12 (5): tách Data và Backup (không migration)
+
+- `/data` chỉ còn danh mục; `/backup` là trang riêng (chủ / quản trị viên), nằm dưới Data, trên Admin, màu sáng hơn (`.nav-backup`). Mở menu trái thì hiện lần sao lưu gần nhất (`useLastBackup` trong Layout.tsx), quá 7 ngày hoặc chưa có thì chữ vàng. Điện thoại: ô riêng ở Home và dòng riêng ở More. `/data#sao-luu` tự chuyển sang `/backup`. PR #32 đã gộp.
+
 ## Bàn giao 28/12 (4): ghi chú + nhà vận tải trên dòng thu gọn (không migration)
 
 - Dòng shipment thu gọn (`BookingBoard.tsx`) và thẻ điện thoại (`BookingList.tsx`): nhà vận tải, rồi khung Ghi chú `.gc` (index.css) luôn nằm dưới ngày giao (Dang chọn làm chuẩn). Mở chi tiết giữ như cũ. PR #31 đã gộp.

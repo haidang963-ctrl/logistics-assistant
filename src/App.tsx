@@ -10,7 +10,7 @@ import BookingBoard from './pages/BookingBoard'
 import BookingList from './pages/BookingList'
 import Dispatch from './pages/Dispatch'
 import Quotations from './pages/Quotations'
-import DataBackup from './pages/DataBackup'
+import DataBackup, { Backup } from './pages/DataBackup'
 import Reminders from './pages/Reminders'
 import Calendar from './pages/Calendar'
 import Reports from './pages/Reports'
@@ -85,6 +85,7 @@ function AppShell() {
         <Route path="/admin" element={<Admin />} />
         <Route path="/quotations" element={<Quotations />} />
         <Route path="/data" element={<DataBackup />} />
+        <Route path="/backup" element={<Backup />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Layout>
