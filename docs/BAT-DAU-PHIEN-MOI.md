@@ -2,7 +2,7 @@
 
 ## Bàn giao 28/12 (4): ghi chú + nhà vận tải trên dòng thu gọn (không migration)
 
-- `BookingBoard.tsx` (laptop): dòng shipment thu gọn hiện nhà vận tải sau ngày giao và khung Ghi chú (`.gc`): cột rộng từ 640px nằm bên phải, hẹp hơn thì xuống dưới. Mở chi tiết giữ như cũ. Danh sách điện thoại chưa hiện ghi chú. PR #31 đã gộp.
+- Dòng shipment thu gọn (`BookingBoard.tsx`) và thẻ điện thoại (`BookingList.tsx`): nhà vận tải, rồi khung Ghi chú `.gc` (index.css) luôn nằm dưới ngày giao (Dang chọn làm chuẩn). Mở chi tiết giữ như cũ. PR #31 đã gộp.
 
 ## Bàn giao 28/12 (3): Ai trả / Loại phí chỉ một ô (không migration)
 

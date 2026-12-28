@@ -171,10 +171,10 @@ export default function BookingBoard() {
       view.push(
         <div key={r.id} className={`g row${g.key === 'run' ? '' : ' done'}`} data-testid="bk-row" onClick={(e) => { if (!(e.target as HTMLElement).closest('a') && !window.getSelection()?.toString()) nav(to) }}>
           <div><div className="code">{r.booking_code}</div><Status3 status={r.status} /></div>
-          <div className="min c-kh"><div className="kh"><div className="min"><Link to={to} className="cus">{r.customer_name}{r.packing_area ? ` - ${r.packing_area}` : ''}</Link>
-            <small>{route(r) || '—'}</small><small className="ngay">{r.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(bookingPackAt(r, us))} · Giao {shortDT(bookingDeliverAt(us))}{r.supplier_name?.trim() && <> · <span className="nvt">Nhà vận tải: <b>{r.supplier_name}</b></span></>}</small></div>
+          <div className="min"><Link to={to} className="cus">{r.customer_name}{r.packing_area ? ` - ${r.packing_area}` : ''}</Link>
+            <small>{route(r) || '—'}</small><small className="ngay">{r.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(bookingPackAt(r, us))} · Giao {shortDT(bookingDeliverAt(us))}{r.supplier_name?.trim() && <> · <span className="nvt">Nhà vận tải: <b>{r.supplier_name}</b></span></>}</small>
             {/* Ghi chú và nhà vận tải thấy ngay khi chưa mở (Dang 28/12) */}
-            {r.special_instructions?.trim() && <div className="gc" title={r.special_instructions}><b>Ghi chú</b> {r.special_instructions}</div>}</div></div>
+            {r.special_instructions?.trim() && <div className="gc" title={r.special_instructions}><b>Ghi chú</b> {r.special_instructions}</div>}</div>
           <div>{vehicleMix(r, us)}<small>{progressText(unitProgress(us))}</small>{fees.get(r.id) ? <small className="fee">Phí cảng {fmtMoney(fees.get(r.id))}</small> : null}</div>
           <div className="min c-sum"><ContLines list={prog.get(r.id)} /></div>
           <div><ProgressCell list={prog.get(r.id)} /></div>

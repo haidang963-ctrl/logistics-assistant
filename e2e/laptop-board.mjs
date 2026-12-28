@@ -254,7 +254,7 @@ try {
   await r1.getByText('Nhà vận tải: NVT 1').waitFor()
   for (const w of [1920, 1440, 1100, 900]) {
     await page.setViewportSize({ width: w, height: 900 }); await noOverflow(`ghi chú ${w}`); await shot(`ghi-chu-${w}`)
-    must(await r1.evaluate((el) => { const a = el.querySelector('.kh > .min').getBoundingClientRect(), n = el.querySelector('.gc').getBoundingClientRect(), c = el.querySelector('.c-kh').getBoundingClientRect(); return (n.left >= a.right || n.top >= a.bottom) && n.right <= c.right + 1 }), `ghi chú đè chữ ở ${w}`)
+    must(await r1.evaluate((el) => { const a = el.querySelector('.ngay').getBoundingClientRect(), n = el.querySelector('.gc').getBoundingClientRect(), c = el.querySelector('.gc').parentElement.getBoundingClientRect(); return n.top >= a.bottom && n.right <= c.right + 1 }), `ghi chú không nằm dưới ngày giao ở ${w}`)
   }
   await page.setViewportSize({ width: 1440, height: 900 })
 
