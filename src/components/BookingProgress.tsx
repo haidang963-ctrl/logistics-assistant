@@ -2,6 +2,8 @@
 import { useEffect, useState } from 'react'
 import { loadBrotexForBookings } from '../lib/brotex'
 import { unitTimeline, type Timeline, type TlCont, type TlTrip, type TlUnit } from '../lib/progress'
+import { listBookings } from '../lib/bookings'
+import { isOffline } from '../lib/offlineData'
 import { supabase } from '../lib/supabase'
 import { vnToday } from '../lib/time'
 
@@ -12,10 +14,12 @@ const RELOAD = 'la-progress-reload'
 /** Loads vehicles / containers and Brotex trips of the listed bookings and builds one timeline per live vehicle. */
 export interface ProgBooking { id: string; unit_count: number; transport_at: string | null; transport_type?: string | null }
 
-export async function loadProgress(orgId: string, bookings: ProgBooking[]): Promise<ProgressMap> {
+export async function loadProgress(orgId: string, bookings: ProgBooking[], wide = false): Promise<ProgressMap> {
   const map: ProgressMap = new Map()
   const bookingIds = bookings.map((b) => b.id)
   if (!bookingIds.length) return map
+  // Mất mạng: đang lọc thì vẫn hỏi đúng danh sách đầy đủ đã tải sẵn
+  if (isOffline() && !wide) return loadProgress(orgId, (await listBookings(orgId, {})).rows, true)
   const units: (TlUnit & { booking_id: string })[] = []
   for (let i = 0; i < bookingIds.length; i += 100) {
     const ids = bookingIds.slice(i, i + 100)

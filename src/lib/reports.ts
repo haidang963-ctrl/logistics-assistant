@@ -2,6 +2,7 @@
 // here; the adding up is pure and unit tested. Report date of a vehicle = its delivery time (Vietnam day);
 // a vehicle not delivered yet counts on its booking date. Cancelled bookings / vehicles are left out.
 import { canSeeBuyPrice } from './rates'
+import { isOffline, needSpan, offlineSpans } from './offlineData'
 import { supabase } from './supabase'
 import { addDays, splitVn, vnDayStart } from './time'
 import { weekStart } from './calendar'
@@ -114,7 +115,13 @@ type UJ = {
 const U_COLS = 'id, booking_id, status, delivery_at, delivered_at, sell_price, bookings!inner(booking_code, booking_date, customer_name, supplier_name, pickup_location, delivery_location, status)'
 
 /** Vehicles of [from, to] (report date), with prices when the person may see buy prices */
-export async function loadReportUnits(orgId: string, from: string, to: string): Promise<{ units: RUnit[]; money: boolean }> {
+export async function loadReportUnits(orgId: string, from: string, to: string, withBuy = true): Promise<{ units: RUnit[]; money: boolean }> {
+  const s = offlineSpans().report
+  if (isOffline() && (from !== s.from || to !== s.to)) {
+    needSpan(s, from, to)
+    const w = await loadReportUnits(orgId, s.from, s.to)
+    return { units: w.units.filter((u) => u.day >= from && u.day <= to), money: false } // tiền / lãi không giữ trên máy
+  }
   const start = vnDayStart(from), end = vnDayStart(addDays(to, 1))
   const [a, b, money] = await Promise.all([
     // Dang 22/12: ngày giao thực tế nếu đã giao, chưa có thì ngày giao kế hoạch
@@ -123,7 +130,7 @@ export async function loadReportUnits(orgId: string, from: string, to: string): 
       .neq('bookings.status', 'Cancelled').limit(10000),
     supabase.from('booking_units').select(U_COLS).eq('org_id', orgId).is('delivery_at', null).is('delivered_at', null)
       .gte('bookings.booking_date', from).lte('bookings.booking_date', to).neq('bookings.status', 'Cancelled').limit(10000),
-    canSeeBuyPrice(orgId).catch(() => false),
+    isOffline() || !withBuy ? false : canSeeBuyPrice(orgId).catch(() => false),
   ])
   if (a.error) throw a.error
   if (b.error) throw b.error
@@ -162,6 +169,11 @@ export async function loadBrotexConts(orgId: string, from: string, to: string): 
 }
 
 export async function loadReportReminders(orgId: string, from: string, to: string): Promise<RRem[]> {
+  const s = offlineSpans().report
+  if (isOffline() && (from !== s.from || to !== s.to)) {
+    needSpan(s, from, to)
+    return (await loadReportReminders(orgId, s.from, s.to)).filter((r) => { const d = splitVn(r.due).date; return d >= from && d <= to })
+  }
   const { data, error } = await supabase.from('reminders').select('kind, status, due_at, completed_at').eq('org_id', orgId)
     .gte('due_at', vnDayStart(from)).lt('due_at', vnDayStart(addDays(to, 1))).limit(10000)
   if (error) throw error

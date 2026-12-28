@@ -76,7 +76,7 @@ export default function ReminderDetail({ id, onClose, onChanged }: { id: string;
 
   const load = useCallback(async () => {
     try {
-      const x = await getReminder(id)
+      const x = await getReminder(id, org.orgId)
       setR(x)
       setHistory(await getReminderHistory(id) as AuditLogRow[])
       // Current booking / unit time for a deadline taken from it (warn when it changed)
@@ -91,7 +91,7 @@ export default function ReminderDetail({ id, onClose, onChanged }: { id: string;
     } catch (e) {
       setError(errorText(e))
     }
-  }, [id])
+  }, [id, org.orgId])
   useEffect(() => { void load() }, [load, tick])
   useEffect(() => { loadMembers(org.orgId).then(setMembers).catch(() => {}) }, [org.orgId])
 

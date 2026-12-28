@@ -1,6 +1,7 @@
 // Trang Kiểm Dịch Y Tế (Dang duyệt 22/12/2026, mock docs/mock/kiem-dich.html). Bảng public.quarantine_lots, migration 0017.
 // Mỗi dòng = một lần nộp hồ sơ kiểm dịch của một khách. Cột total do database tự tính (tổng 3 phí).
 import type { QuarantineLotRow } from './database.types'
+import { isOffline, offlineSpans } from './offlineData'
 import { supabase } from './supabase'
 import { fmtDate, vnToday } from './time'
 
@@ -62,10 +63,18 @@ export function quarantineTotals(rows: Pick<QuarantineLot, 'lot_count' | 'fee_kd
 }
 
 /** Danh sách theo khách + tháng, mới nhất trước. Bảng chưa có → missing = true, rows = [] */
+/** Mọi khách trong 13 tháng, để xem khi mất mạng */
+export const loadQuarantineWide = (orgId: string, s = offlineSpans().month13) => fetchQuarantine(orgId, '', s.from, s.to)
 export async function loadQuarantine(orgId: string, customer: string, month: string): Promise<{ rows: QuarantineLot[]; missing: boolean }> {
   const [from, to] = monthRange(month)
-  const { data, error } = await supabase.from('quarantine_lots').select('*')
-    .eq('org_id', orgId).eq('customer_name', customer).gte('filed_on', from).lte('filed_on', to)
+  if (!isOffline()) return fetchQuarantine(orgId, customer, from, to)
+  const r = await loadQuarantineWide(orgId)
+  return { ...r, rows: r.rows.filter((x) => x.customer_name === customer && x.filed_on >= from && x.filed_on <= to) }
+}
+async function fetchQuarantine(orgId: string, customer: string, from: string, to: string): Promise<{ rows: QuarantineLot[]; missing: boolean }> {
+  let q = supabase.from('quarantine_lots').select('*').eq('org_id', orgId).gte('filed_on', from).lte('filed_on', to)
+  if (customer) q = q.eq('customer_name', customer)
+  const { data, error } = await q
     .order('filed_on', { ascending: false }).order('created_at', { ascending: false })
   if (error) {
     if (isMissingTable(error)) return { rows: [], missing: true }

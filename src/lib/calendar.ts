@@ -1,8 +1,9 @@
 // Phase 2B-1: calendar (day / week / month) of reminders by Deadline + vehicle pickup / delivery times.
 // Every day is a Vietnam calendar day (00:00 +07:00), whatever the device time zone. No calendar library.
+import { isOffline, needSpan, offlineSpans } from './offlineData'
 import { supabase } from './supabase'
 import type { BookingStatus, ReminderKind } from './database.types'
-import { isOverdue, type ReminderItem } from './reminders'
+import { isOverdue, loadRemindersWide, type ReminderItem } from './reminders'
 import { addDays, splitVn, vnDayStart } from './time'
 
 export type CalView = 'day' | 'week' | 'month'
@@ -134,6 +135,10 @@ const R_SELECT = '*, bookings(booking_code, customer_name), booking_units(seq, c
 
 /** Reminders whose Deadline falls in [from, to] (Vietnam dates). Completed / cancelled only when asked. */
 export async function loadCalendarReminders(orgId: string, from: string, to: string, withClosed: boolean): Promise<ReminderItem[]> {
+  if (isOffline()) {
+    needSpan(offlineSpans().cal, from, to)
+    return (await loadRemindersWide(orgId)).filter((r) => { const d = r.due_at ? splitVn(r.due_at).date : ''; return d >= from && d <= to && (withClosed || r.status === 'open') })
+  }
   let q = supabase.from('reminders').select(R_SELECT).eq('org_id', orgId)
     .gte('due_at', vnDayStart(from)).lt('due_at', vnDayStart(addDays(to, 1)))
   if (!withClosed) q = q.eq('status', 'open')
@@ -154,6 +159,11 @@ type UnitJoin = {
  * Cancelled bookings and cancelled units are left out. View only.
  */
 export async function loadVehicleTimes(orgId: string, from: string, to: string): Promise<VehicleTime[]> {
+  const s = offlineSpans().cal
+  if (isOffline() && (from !== s.from || to !== s.to)) {
+    needSpan(s, from, to)
+    return (await loadVehicleTimes(orgId, s.from, s.to)).filter((v) => { const d = splitVn(v.at).date; return d >= from && d <= to })
+  }
   const start = vnDayStart(from), end = vnDayStart(addDays(to, 1))
   const cols = 'id, seq, status, pickup_at, delivery_at, packed_at, delivered_at, container_no, truck_plate, bookings!inner(id, booking_code, customer_name, customer_id, status, unit_count)'
   const [p, d, b] = await Promise.all([
