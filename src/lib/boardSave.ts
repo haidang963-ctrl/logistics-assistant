@@ -197,6 +197,24 @@ export async function addUnits(c: SaveCtx, bookingId: string, list: UnitVals[]):
   await afterAdd(c, b.id, b.supplier_name ?? '', units.length, list)
 }
 
+/**
+ * Dang 28/12: xoá hẳn một xe ĐÃ HUỶ khỏi shipment (gõ dư). Dùng luồng lưu có sẵn: xe không có trong danh sách thì database xoá,
+ * đánh lại số thứ tự, cùng một lần ghi. Phí cảng của xe giữ lại ở shipment; xe có lịch sử điều xe thì database từ chối.
+ */
+export async function deleteCancelledUnit(c: SaveCtx, bookingId: string, unitId: string): Promise<void> {
+  const { booking: b, units } = await getBooking(bookingId)
+  const u = units.find((x) => x.id === unitId)
+  if (!u) throw new Error('Xe này đã được xoá.')
+  if (u.status !== 'Cancelled') throw new Error('Chỉ xoá được xe đã huỷ. Hãy tải lại trang.')
+  const rest = units.filter((x) => x.id !== unitId)
+  if (!rest.length) throw new Error('Shipment phải còn ít nhất một xe. Muốn bỏ hết thì xoá cả shipment ở thẻ Khác.')
+  const { count, error } = await supabase.from('unit_trips').select('id', { count: 'exact', head: true }).eq('unit_id', unitId)
+  if (error) throw error
+  if (count) throw new Error('Xe này đã có lịch sử điều xe nên không xoá được, chỉ để ở trạng thái Đã huỷ.')
+  await saveBooking(c.orgId, { ...bookingDraftOf(b), unit_count: rest.length }, rest.map(unitDraftOf), [])
+  await syncVehicleType(bookingId)
+}
+
 export async function createBooking(c: SaveCtx, h: Head, list: UnitVals[]): Promise<Booking> {
   const first = (k: 'pickup_at' | 'cutoff_at' | 'empty_return_at' | 'order_expiry_at') =>
     list.map((v) => v[k]).filter((x): x is string => !!x).sort((a, z) => Date.parse(a) - Date.parse(z))[0] ?? null

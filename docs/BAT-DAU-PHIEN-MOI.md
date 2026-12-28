@@ -1,5 +1,17 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## Bàn giao 28/12 (2): gom chung một đợt (nhánh claude/laughing-pascal-nv8fsg, có migration 0024, thay PR #29)
+
+- **Xoá xe**: Huỷ xe trước, rồi "Xoá xe" ở thẻ xe đã huỷ, chỉ chủ / quản trị, shipment phải còn ít nhất 1 xe. `deleteCancelledUnit` (src/lib/boardSave.ts) dùng luồng lưu có sẵn, không migration: đánh lại số xe, phí cảng chuyển thành phí chung, nhắc việc tay giữ lại, xe có lịch sử điều xe thì không xoá. Test: phase16_test.sql.
+- **Sắp xếp**: `SortHead.tsx` (bảng chọn A → Z / Z → A) ở Quotations và bảng Shipments laptop (`listSort.ts`: mã, khách, tuyến, ngày đóng hàng; giữ ở `?xep=`).
+- **Quotations**: lọc nhà vận tải / tuyến / loại xe, xuất Excel cả hai phần (`quoteExcel.ts`), bỏ Tra giá và thẻ trùng.
+- **Ô gợi ý**: `usedNames.ts` lấy cả tên đã dùng, `combo.ts` + `ComboLayer.tsx` thay `list=` / datalist của trình duyệt.
+
+## Bàn giao 28/12: nút Nhân bản shipment (nhánh nhan-ban-shipment, không migration)
+
+- Nút "Nhân bản" cạnh "Sửa shipment" (laptop) / "Sửa" (điện thoại), chỉ người có quyền sửa. Bấm thì mở /bookings/new điền sẵn (truyền qua state của router, tải lại trang thì form trống); chưa lưu gì tới khi bấm Lưu shipment, mã mới tự cấp.
+- `copyDraft` (src/lib/copyBooking.ts + test): chép khách, khu vực đóng hàng, tuyến, loại hình, nhà vận tải, ghi chú, loại xe từng xe chưa huỷ. Để trống (Dang chọn 28/12): giá mua / bán, ngày đóng / giao dự kiến; cũng không chép cont, seal, tài xế, giờ thực tế, hạn lệnh / cắt máng / trả rỗng, phí cảng & cược, nhắc việc, lịch sử, ghi chú nội bộ, ghi chú từng xe. Ngày booking = hôm nay.
+
 ## Bàn giao 25/12 (2): nút Xoá shipment (nhánh xoa-shipment-huy, không migration, Dang duyệt "chặn ở app")
 
 - Chỉ hiện ở thẻ Khác khi shipment đã Hủy chuyến, chỉ chủ / quản trị (`org.isAdmin`; database vẫn cho người có quyền sửa xoá theo RLS cũ). Hộp xác nhận phải gõ đúng mã shipment.

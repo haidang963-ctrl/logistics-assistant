@@ -153,7 +153,30 @@ try {
   await op.getByText('3 × Cont 20', { exact: false }).first().waitFor()
   await op.getByTestId('unit-4').getByRole('button', { name: 'Mở lại xe' }).click()
   await op.getByTestId('unit-4').getByText('Đã huỷ xe').waitFor({ state: 'detached' })
-  ok('Thêm xe thứ 4 tự trượt, nút + cạnh xe cuối; huỷ xe và mở lại')
+  must(!(await op.getByRole('button', { name: 'Xoá xe' }).count()), 'xe chưa huỷ không có nút Xoá xe')
+  await op.getByTestId('unit-4').getByRole('button', { name: 'Huỷ xe' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Huỷ xe' }).click()
+  await op.getByTestId('unit-4').getByRole('button', { name: 'Xoá xe' }).click()
+  await shot('xoa-xe')
+  await page.getByRole('dialog').getByRole('button', { name: 'Xoá xe' }).click()
+  await toast('Đã xoá xe 4.')
+  await op.getByTestId('unit-4').waitFor({ state: 'detached' })
+  const left = await api(`booking_units?booking_id=eq.${page.url().split('/').pop().split('?')[0]}&order=seq`)
+  must(left.map((u) => u.seq).join() === '1,2,3', `còn 3 xe: ${left.map((u) => u.seq)}`)
+  ok('Thêm xe thứ 4 tự trượt, nút + cạnh xe cuối; huỷ, mở lại, xoá hẳn xe đã huỷ')
+
+  // ---- 5b. Nhân bản: điền sẵn, chưa lưu gì; ngày và cont trống
+  const nBk = (await api('bookings?select=id')).length
+  await op.getByTestId('copy-booking').click()
+  await page.waitForURL(/bookings\/new/)
+  const cp = page.getByTestId('new-booking')
+  must(await cp.getByLabel('Tên khách hàng').inputValue() === '[TEST] KHÁCH NHẬP A', 'nhân bản: tên khách')
+  must(await cp.getByLabel(/^Loại xe \d/).count() === 3, 'nhân bản: đủ 3 xe')
+  must(!(await cp.getByLabel('Số container 1').inputValue()), 'nhân bản: cont trống')
+  await shot('nhan-ban')
+  must((await api('bookings?select=id')).length === nBk, 'nhân bản chưa lưu gì')
+  await page.goBack(); await page.getByRole('button', { name: 'Bỏ thay đổi' }).click(); await op.getByTestId('unit-1').waitFor()
+  ok('Nhân bản: New shipment điền sẵn, chưa lưu gì')
 
   // ---- 6. Chưa lưu thì hỏi
   await op.getByTestId('unit-1').getByLabel('Số seal 1').fill('XX')

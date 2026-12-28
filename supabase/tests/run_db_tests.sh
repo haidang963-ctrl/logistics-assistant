@@ -137,6 +137,8 @@ fresh la_dbtest
 cat tests/supabase_stub.sql migrations/*.sql | $PSQL -d la_dbtest >/dev/null
 OUT=$($PSQL -d la_dbtest -f tests/phase15_test.sql 2>&1 || true); echo "$OUT" | grep -E "PASSED|ERROR"
 echo "$OUT" | grep -q "ALL PHASE 15 DATABASE TESTS PASSED" || { echo "Phase 15 (0024 người trả) FAILED"; exit 1; }
+OUT=$($PSQL -d la_dbtest -f tests/phase16_test.sql 2>&1 || true); echo "$OUT" | grep -E "PASSED|ERROR"
+echo "$OUT" | grep -q "ALL DELETE UNIT DATABASE TESTS PASSED" || { echo "Phase 16 (xoá xe đã huỷ) FAILED"; exit 1; }
 M24=migrations/20261225000024_fee_payer_name.sql
 $PSQL -d la_dbtest -f $M24 >/dev/null 2>&1 || { echo "0024 must run twice"; exit 1; }
 [ "$($PSQL -At -d la_dbtest -c "select payer_name || '|' || fee_name from port_fees")" = "Tài xế Hùng|Phí cân" ] || { echo "0024 rerun changed data"; exit 1; }

@@ -199,6 +199,22 @@ try {
   must(bx.need_co === true, 'Brotex tạo từ điện thoại mất Neo chờ CO')
   ok('Brotex tạo từ điện thoại có Neo chờ CO')
 
+  // ---- 9b. Xoá xe đã huỷ, nhân bản
+  await page.goto(`${BASE}/bookings/${id}`); await op.getByTestId('unit-row-1').waitFor()
+  const n0 = await op.locator('[data-testid^=unit-row-]').count()
+  await op.getByRole('button', { name: 'Thêm xe' }).click()
+  const last = op.getByTestId(`unit-${n0 + 1}`)
+  await last.getByRole('button', { name: `Lưu xe ${n0 + 1}` }).click()
+  await last.getByRole('button', { name: 'Huỷ xe' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Huỷ xe' }).click()
+  await last.getByRole('button', { name: 'Xoá xe' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Xoá xe' }).click()
+  await page.getByText(`Đã xoá xe ${n0 + 1}.`).waitFor(); await op.getByTestId('unit-row-1').waitFor()
+  await page.waitForFunction((n) => document.querySelectorAll('[data-testid^=unit-row-]').length === n, n0)
+  await page.screenshot({ path: `${process.env.SHOTS ?? 'e2e/screenshots'}/m-dau.png` })
+  await op.getByTestId('copy-booking').click()
+  must(await nb.getByLabel('Tên khách hàng').inputValue(), 'nhân bản trên điện thoại: có tên khách')
+  must(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nhân bản tràn ngang')
+  ok('điện thoại: xoá xe đã huỷ về lại danh sách xe; nhân bản điền sẵn')
+
   // ---- 10. Chỉ xem
   const v = await open(browser, VIEWER, { width: 390, height: 844 })
   await v.goto(`${BASE}/bookings/${id}`)
