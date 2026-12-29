@@ -5,7 +5,7 @@ import { isOffline, offlineSpans } from './offlineData'
 import { isMissingTable, monthRange } from './quarantine'
 import { supabase } from './supabase'
 import { fmtDate, vnToday } from './time'
-import { fmtNum, moneyFmt } from './rates'
+import { fmtNum } from './rates'
 
 export type PortFee = PortFeeRow & {
   bookings?: { booking_code: string; customer_name: string } | null
@@ -198,7 +198,7 @@ export async function exportPortExcel(title: string, fileName: string, rows: Por
       r.place ?? '', payerText(r), r.amount, r.invoice_no ?? '', r.payer === 'us' ? (r.collected ? 'Có' : 'Chưa') : '',
       r.deposit_state ? DEPOSIT_LABEL[r.deposit_state] : '', r.refunded_on ? fmtDate(r.refunded_on) : '', r.notes ?? ''])
   }
-  ws.getColumn(8).eachCell((c) => { c.numFmt = moneyFmt(c.value) })
+  ws.getColumn(8).numFmt = '#,##0'
   const buf = await wb.xlsx.writeBuffer()
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))

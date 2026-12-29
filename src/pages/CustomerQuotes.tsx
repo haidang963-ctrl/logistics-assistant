@@ -166,7 +166,7 @@ function MoneyCell({ label, value, onChange, pct, disabled }: { label: string; v
   return pct
     ? <input aria-label={label} className="cell-input" inputMode="decimal" value={value} disabled={disabled} placeholder="—"
         onChange={(e) => onChange(decimalText(e.target.value))} />
-    : <input aria-label={label} className="cell-input" inputMode="decimal" value={fmtMoney(value)} disabled={disabled} placeholder="—"
+    : <input aria-label={label} className="cell-input" inputMode="numeric" value={fmtMoney(value)} disabled={disabled} placeholder="—"
         onChange={(e) => onChange(moneyDigits(e.target.value))} />
 }
 

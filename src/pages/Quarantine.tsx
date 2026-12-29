@@ -266,7 +266,7 @@ function Cell({ row, field, readOnly, placeholder, onSave }: {
 
   return (
     <input ref={ref} aria-label={LABELS[field]} value={text} placeholder={readOnly ? '' : placeholder} readOnly={readOnly}
-      inputMode={isMoney ? 'decimal' : isNum ? 'numeric' : undefined} maxLength={field === 'notes' ? 1000 : field === 'lot_code' ? 100 : 20}
+      inputMode={isNum ? 'numeric' : undefined} maxLength={field === 'notes' ? 1000 : field === 'lot_code' ? 100 : 20}
       onChange={(e) => setText(isMoney ? fmtMoney(moneyDigits(e.target.value)) : field === 'lot_count' ? e.target.value.replace(/\D/g, '') : e.target.value)}
       onBlur={() => { if (!readOnly) commit() }}
       onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />

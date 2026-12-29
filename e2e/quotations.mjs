@@ -191,24 +191,24 @@ try {
   await r5.click(); await page.getByRole('button', { name: /Cập nhật giá/ }).click()
   await dlg.getByLabel('Dài (m)').waitFor(); must((await dlg.getByLabel('Dài (m)').inputValue()) === '6.2', 'form tự điền kích thước')
   await dlg.getByLabel('Dài (m)').fill('6,1'); await dlg.getByText(/Khác chuẩn của loại xe/).waitFor()
-  // tiền: phẩy hàng nghìn, chấm số lẻ (0027); gõ từng phím
+  // tiền: phẩy hàng nghìn, tròn đồng; gõ từng phím
   const gia = dlg.getByLabel('Đơn giá', { exact: true })
-  await gia.fill(''); await gia.pressSequentially('735012.12'); must((await gia.inputValue()) === '735,012.12', `đơn giá gõ: ${await gia.inputValue()}`)
+  await gia.fill(''); await gia.pressSequentially('735012'); must((await gia.inputValue()) === '735,012', `đơn giá gõ: ${await gia.inputValue()}`)
   await page.screenshot({ path: `${SHOTS}/c3-form.png` })
   await dlg.locator('button[type=submit], .btn-primary').last().click()
   await page.locator('[data-testid=rate-cbm]', { hasText: '6.1 x 2.1 x 2.2 m' }).first().waitFor()
-  await page.getByText('735,012.12').first().waitFor()
+  await page.getByText('735,012').first().waitFor()
   const cx = await excel(); const row = cx.rows.find((r) => r[3] === 'Tải 5T')
-  must(cx.rows[2].slice(4, 8).join() === 'Dài (m),Rộng (m),Cao (m),CBM' && row.slice(4, 9).join() === '6.1,2.1,2.2,28.2,735012.12', `Excel kích thước: ${row}`)
+  must(cx.rows[2].slice(4, 8).join() === 'Dài (m),Rộng (m),Cao (m),CBM' && row.slice(4, 9).join() === '6.1,2.1,2.2,28.2,735012', `Excel kích thước: ${row}`)
   ok('kích thước: chuẩn ở Data, giá tự hiện CBM, sửa riêng một giá, Excel có Dài/Rộng/Cao/CBM')
 
-  // Phí cảng: số lẻ lưu được
+  // Phí cảng: gõ kiểu cũ dùng chấm vẫn hiểu là hàng nghìn
   await page.goto(`${BASE}/phi-cang`)
   const tien = page.getByLabel('Số tiền').first()
-  await tien.click(); await tien.fill('1000.55'); await tien.press('Enter'); await page.waitForTimeout(600)
-  await page.reload(); await page.waitForFunction(() => [...document.querySelectorAll('input[aria-label="Số tiền"]')].some((i) => i.value === '1,000.55'))
+  await tien.click(); await tien.fill('1.250.000'); await tien.press('Enter'); await page.waitForTimeout(600)
+  await page.reload(); await page.waitForFunction(() => [...document.querySelectorAll('input[aria-label="Số tiền"]')].some((i) => i.value === '1,250,000'))
   await page.screenshot({ path: `${SHOTS}/c7-phi.png` })
-  ok('tiền: 735,012.12 và 1,000.55 gõ, lưu, tải lại đúng')
+  ok('tiền: 735,012 và 1,250,000 gõ, lưu, tải lại đúng')
 
   // Dấu sao (0026)
   await page.goto(BASE); await page.getByTestId('bk-row').first().waitFor()

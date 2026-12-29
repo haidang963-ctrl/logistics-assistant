@@ -189,7 +189,7 @@ export function Cell({ r, f, readOnly, save, placeholder, list }: {
   }
   return (
     <input ref={ref} value={text} readOnly={readOnly} placeholder={readOnly ? '' : placeholder} {...combo(readOnly ? undefined : list)}
-      inputMode={money ? 'decimal' : undefined} maxLength={f === 'notes' ? 1000 : f === 'place' ? 200 : money ? 24 : 100}
+      inputMode={money ? 'numeric' : undefined} maxLength={f === 'notes' ? 1000 : f === 'place' ? 200 : money ? 20 : 100}
       aria-label={{ place: 'Nơi thu', amount: 'Số tiền', invoice_no: 'Số HĐ', notes: 'Ghi chú' }[f]}
       onChange={(e) => setText(money ? fmtMoney(moneyDigits(e.target.value)) : e.target.value)}
       onBlur={() => { if (!readOnly) commit() }}

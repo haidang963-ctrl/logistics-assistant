@@ -116,32 +116,19 @@ export async function loadRates(orgId: string): Promise<SupplierRate[]> {
   return (data ?? []) as unknown as SupplierRate[]
 }
 
-// Số trong app (Dang 29/12): phẩy ngăn hàng nghìn, chấm cho số lẻ, tối đa 2 số lẻ: 6,000,000 · 735,012.12
+// Số trong app (Dang 29/12): phẩy ngăn hàng nghìn, chấm cho số lẻ (mét, CBM, %). Tiền chỉ tròn đồng: 6,000,000
 export const fmtNum = (n: number, max = 2, min = 0) => n.toLocaleString('en-US', { maximumFractionDigits: max, minimumFractionDigits: min })
-/** Chữ tiền đang gõ hoặc dán → số dạng chữ: "735,012.12" → "735012.12". Kiểu cũ "4.500.000" vẫn hiểu là 4500000 (sau chấm quá 2 số = hàng nghìn) */
-export function moneyDigits(t: string): string {
-  if (/\..*,\d{1,2}\D*$/.test(t)) t = t.replace(/\./g, '').replace(',', '.') // dán kiểu 1.234,56
-  const p = t.replace(/[^\d.]/g, '').split('.')
-  if (p.length === 1) return p[0]
-  return p.length > 2 || p[1].length > 2 ? p.join('') : `${p[0] || '0'}.${p[1]}`
-}
-/** Tiền để hiện. Chữ đang gõ (từ moneyDigits) thì giữ nguyên phần lẻ gõ dở */
+/** Chữ tiền đang gõ hoặc dán → chỉ còn số: "4,500,000" và kiểu cũ "4.500.000" đều ra 4500000; dán "735,012.12" thì bỏ phần lẻ */
+export const moneyDigits = (t: string) => t.replace(/(\..*),\d{1,2}\D*$/, '$1').replace(/\.\d{1,2}\D*$/, '').replace(/\D/g, '')
 export const fmtMoney = (n: number | string | null | undefined) => {
   if (n === null || n === undefined || n === '') return ''
-  if (typeof n === 'string') {
-    const m = /^(\d+)(\.\d{0,2})?$/.exec(n)
-    if (m) return fmtNum(Number(m[1])) + (m[2] ?? '')
-  }
-  const v = Math.round(Number(n) * 100) / 100
-  return Number.isFinite(v) ? fmtNum(v, 2, Number.isInteger(v) ? 0 : 2) : ''
+  const v = Math.round(Number(n))
+  return Number.isFinite(v) ? fmtNum(v) : ''
 }
 export const fmtPct = (n: number | string | null | undefined) =>
   n === null || n === undefined || n === '' ? '' : `${String(Number(n))}%`
 /** Ô % và mét: bàn phím điện thoại có thể chỉ có dấu phẩy, tự đổi thành chấm */
 export const decimalText = (t: string) => t.replace(/,/g, '.').replace(/[^\d.]/g, '')
-/** Định dạng ô tiền trong Excel */
-export const moneyFmt = (v: unknown) => (typeof v === 'number' && !Number.isInteger(v) ? '#,##0.00' : '#,##0')
-
 function payload(d: RateDraft) {
   const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')))
   return {

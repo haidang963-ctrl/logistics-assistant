@@ -1,7 +1,7 @@
 // Bộ lọc tuyến / loại xe và xuất Excel danh sách cho trang Quotations (Dang 27/12).
 // Hai file tách riêng: giá NVT (giá mua, chỉ nội bộ) và báo giá khách (chỉ giá bán; không giá mua, lãi, ghi chú nội bộ).
 import { QUOTE_STATE_LABEL, quoteState, type Quote, type QuoteLine } from './quotes'
-import { STATE_LABEL, SURCHARGES, moneyFmt, norm, rateState, routeText, type SupplierRate } from './rates'
+import { STATE_LABEL, SURCHARGES, norm, rateState, routeText, type SupplierRate } from './rates'
 import { cbm, rateDims } from './cbm'
 import type { MasterItem } from './master'
 import { fmtDate, vnToday } from './time'
@@ -85,7 +85,7 @@ export async function downloadSheet(s: Sheet): Promise<void> {
     c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF183B56' } }
     c.alignment = { vertical: 'middle', wrapText: true }
   })
-  for (const r of s.rows) ws.addRow(r).eachCell((c) => { if (typeof c.value === 'number') c.numFmt = /\(m\)|CBM/.test(s.head[Number(c.col) - 1]) ? '0.0#' : /%/.test(s.head[Number(c.col) - 1]) ? '0.##' : moneyFmt(c.value) })
+  for (const r of s.rows) ws.addRow(r).eachCell((c) => { if (typeof c.value === 'number') c.numFmt = /\(m\)|CBM/.test(s.head[Number(c.col) - 1]) ? '0.0#' : /%/.test(s.head[Number(c.col) - 1]) ? '0.##' : '#,##0' })
   ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + s.rows.length, column: s.head.length } }
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))

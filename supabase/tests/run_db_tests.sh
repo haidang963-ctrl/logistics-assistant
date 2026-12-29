@@ -177,17 +177,6 @@ $PSQL -At -d la_dbtest -f acceptance/0026_check.sql | grep -c FAIL | grep -qx 2 
 for i in 1 2; do $PSQL -d la_dbtest -f migrations/20261229000026_star_shipment.sql >/dev/null 2>&1 || { echo "0026 must run twice"; exit 1; }; done
 $PSQL -At -d la_dbtest -f acceptance/0026_check.sql | grep -q FAIL && { echo "0026_check FAIL"; exit 1; }
 echo "✓ 0026: lùi, chạy lại 2 lần đúng; 0026_check PASS"
-# 0027: tiền 2 số lẻ; tiền cũ giữ nguyên, tổng kiểm dịch tự tính lại
-FEES() { $PSQL -At -d la_dbtest -c "select coalesce(sum(amount), 0)::numeric(16,2) || '|' || count(*) from port_fees"; }
-F0=$(FEES)
-$PSQL -d la_dbtest -c "insert into quarantine_lots (org_id, customer_name, filed_on, fee_kd, fee_ops) select id, '[TEST] KH', '2026-12-29', 735012.12, 100.5 from organizations limit 1" >/dev/null
-[ "$($PSQL -At -d la_dbtest -c "select total from quarantine_lots where fee_kd = 735012.12")" = "735112.62" ] || { echo "0027 decimals lost"; exit 1; }
-$PSQL -d la_dbtest -f rollback/20261229000027_money_decimals_down.sql >/dev/null
-$PSQL -At -d la_dbtest -f acceptance/0027_check.sql | grep -c FAIL | grep -qx 1 || { echo "0027_check must catch a missing migration"; exit 1; }
-for i in 1 2; do $PSQL -d la_dbtest -f migrations/20261229000027_money_decimals.sql >/dev/null 2>&1 || { echo "0027 must run twice"; exit 1; }; done
-$PSQL -At -d la_dbtest -f acceptance/0027_check.sql | grep -q FAIL && { echo "0027_check FAIL"; exit 1; }
-[ "$(FEES)" = "$F0" ] || { echo "0027 changed port fees"; exit 1; }
-echo "✓ 0027: giữ 2 số lẻ, lùi, chạy lại 2 lần, tiền cũ không đổi; 0027_check PASS"
 
 fresh la_dbtest
 OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/phase3c_test.sql | $PSQL -d la_dbtest 2>&1 || true)
@@ -510,11 +499,11 @@ $PSQL -d la_dbtest -f migrations/20261221000016_contacts_stages.sql >/dev/null
 echo "✓ 0016 on existing data: data untouched, Phase 6 + Brotex tests pass, rollback restores 0005 stage rules + grants; re-apply OK"
 
 # ===== Production one-file install: same as the migrations, applies on an empty database, final check has no FAIL =====
-EXPECT=$({ echo "-- TẤT CẢ migration 0001 → 0027 trong MỘT file, chỉ dùng cho database MỚI (Production)."; echo "-- Tạo tự động từ supabase/migrations (kiểm tra trong supabase/tests/run_db_tests.sh). Không sửa tay."; echo "-- Không chạy trên DEV (DEV đã có) và không chạy trên HUESA SMART FARM."; for f in migrations/*.sql; do echo; echo "-- ===== $(basename $f) ====="; cat "$f"; done; } | md5sum)
-[ "$(md5sum < production/all_migrations_0001_0027.sql)" = "$EXPECT" ] || { echo "production/all_migrations_0001_0027.sql is out of date"; exit 1; }
+EXPECT=$({ echo "-- TẤT CẢ migration 0001 → 0026 trong MỘT file, chỉ dùng cho database MỚI (Production)."; echo "-- Tạo tự động từ supabase/migrations (kiểm tra trong supabase/tests/run_db_tests.sh). Không sửa tay."; echo "-- Không chạy trên DEV (DEV đã có) và không chạy trên HUESA SMART FARM."; for f in migrations/*.sql; do echo; echo "-- ===== $(basename $f) ====="; cat "$f"; done; } | md5sum)
+[ "$(md5sum < production/all_migrations_0001_0026.sql)" = "$EXPECT" ] || { echo "production/all_migrations_0001_0026.sql is out of date"; exit 1; }
 sudo -u postgres dropdb --if-exists la_prodtest >/dev/null 2>&1; sudo -u postgres createdb la_prodtest
 $PSQL -d la_prodtest -f tests/supabase_stub.sql >/dev/null 2>&1
-$PSQL -d la_prodtest -f production/all_migrations_0001_0027.sql >/dev/null
+$PSQL -d la_prodtest -f production/all_migrations_0001_0026.sql >/dev/null
 $PSQL -At -d la_prodtest -f acceptance/prod_check_all.sql | grep -q '|FAIL|' && { echo "prod_check_all has FAIL"; exit 1; }
 sudo -u postgres dropdb la_prodtest
 echo "✓ Production one-file install up to date, applies on an empty database, final check passes"

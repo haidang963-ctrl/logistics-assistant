@@ -35,12 +35,12 @@ describe('rates', () => {
   })
   it('money: 4,500,000 format regardless of browser locale; digits back; percent with dot', () => {
     expect(fmtMoney(4500000)).toBe('4,500,000')
-    expect([fmtMoney(735012.12), fmtMoney(735012.1), fmtMoney('735012.'), fmtMoney('735012.1'), fmtMoney(-1200)]).toEqual(['735,012.12', '735,012.10', '735,012.', '735,012.1', '-1,200'])
+    expect([fmtMoney(735012.12), fmtMoney(-1200)]).toEqual(['735,012', '-1,200'])
     expect(fmtMoney('')).toBe('')
-    expect(['4,500,000 đ', '4.500.000 đ', '4.500', '735,012.12', '735,012.1', '735,012.', '.5', '1.234,56', '735,01', ''].map(moneyDigits)).toEqual(['4500000', '4500000', '4500', '735012.12', '735012.1', '735012.', '0.5', '1234.56', '73501', ''])
+    expect(['4,500,000 đ', '4.500.000 đ', '735,012.12', '735,012.', '1.234,56', '735,01', ''].map(moneyDigits)).toEqual(['4500000', '4500000', '735012', '735012', '1234', '73501', ''])
     // gõ từng phím, cả kiểu cũ dùng chấm
     const type = (s: string) => [...s].reduce((t, c) => fmtMoney(moneyDigits(t + c)), '')
-    expect([type('4500000'), type('4,500,000'), type('4.500.000'), type('735012.12')]).toEqual(['4,500,000', '4,500,000', '4,500,000', '735,012.12'])
+    expect([type('4500000'), type('4,500,000'), type('4.500.000')]).toEqual(['4,500,000', '4,500,000', '4,500,000'])
     expect(fmtPct(2.5)).toBe('2.5%')
   })
 })
