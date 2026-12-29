@@ -135,7 +135,7 @@ export function FeesTab({ ctx, b, units, trips, fees, setFees, missing, buy, can
 
 function Money({ name, value, disabled, onSave }: { name: string; value: number | null; disabled: boolean; onSave: (v: number | null) => void }) {
   const [t, setT] = useState<string | null>(null)
-  return <input className="i num" aria-label={name} inputMode="numeric" placeholder="—" maxLength={20} disabled={disabled} value={t ?? fmtMoney(value)}
+  return <input className="i num" aria-label={name} inputMode="decimal" placeholder="—" maxLength={20} disabled={disabled} value={t ?? fmtMoney(value)}
     onFocus={() => setT(fmtMoney(value))} onChange={(e) => setT(fmtMoney(moneyDigits(e.target.value)))}
     onBlur={() => { const d = moneyDigits(t ?? ''); if (t !== null) onSave(d === '' ? null : Number(d)); setT(null) }}
     onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />

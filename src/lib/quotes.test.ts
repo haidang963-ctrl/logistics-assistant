@@ -20,15 +20,15 @@ describe('quotes', () => {
     const rows = customerRows([line(2, { route_to: 'ICD', loading_charge: 300000 }), line(1, { fuel_pct: 5, off_route_charge: 500000 })])
     expect(PRINT_HEADER).toEqual(['STT', 'Tuyến (lấy → giao)', 'Loại xe', 'Đơn giá', 'PT xăng dầu (*)', 'PT hạ trái tuyến /chuyến',
       'PT kiểm hoá /lần', 'Neo xe /ngày', 'Nâng hạ /lần'])
-    expect(rows[0]).toEqual(['1', 'KCN Phước Đông → Cảng Cát Lái', '40HC', '4.500.000', '5% đơn giá', '500.000', '—', '—', '—'])
-    expect(rows[1][8]).toBe('300.000')
+    expect(rows[0]).toEqual(['1', 'KCN Phước Đông → Cảng Cát Lái', '40HC', '4,500,000', '5% đơn giá', '500,000', '—', '—', '—'])
+    expect(rows[1][8]).toBe('300,000')
     expect(rows[1][4]).toBe('—')
   })
   it('draft round trip + copy keeps lines, new dates', () => {
     const q = { quote_code: 'BG-2612-0001', customer_name: 'KH', quote_date: '2026-11-01', valid_to: '2026-11-30', vat_text: 'Chưa gồm VAT 8%',
       terms: 't', internal_notes: 'n', customer_quote_lines: [line(1, { fuel_pct: 2.5 })] } as unknown as Quote
     const d = quoteDraft(q)
-    expect(d.lines[0]).toMatchObject({ price: '4500000', fuel_pct: '2,5', off_route_charge: '' })
+    expect(d.lines[0]).toMatchObject({ price: '4500000', fuel_pct: '2.5', off_route_charge: '' })
     const c = copyDraft(q)
     expect(c.lines).toEqual(d.lines)
     expect(c.quote_date).not.toBe('2026-11-01')

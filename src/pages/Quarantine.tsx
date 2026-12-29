@@ -14,7 +14,7 @@ import {
   MISSING_TABLE_MSG, addQuarantine, pickCustomer, deleteQuarantine, exportQuarantineExcel, loadQuarantine, monthLabel, newRowDate,
   quarantineTotals, recentMonths, splitDone, updateQuarantine, type QuarantineField, type QuarantineLot,
 } from '../lib/quarantine'
-import { fmtMoney, moneyDigits } from '../lib/rates'
+import { fmtMoney, fmtNum, moneyDigits } from '../lib/rates'
 import { fmtDate, vnToday } from '../lib/time'
 
 const CUSTOMER_KEY = 'la-kd-customer'
@@ -154,7 +154,7 @@ export default function Quarantine() {
       ) : loading ? <Loading /> : !missing && (
         <>
           <div className="kd-sum" aria-label="Tổng tháng">
-            <div className="lo"><span>Tổng số lô</span><strong>{t.lots.toLocaleString('de-DE')}</strong></div>
+            <div className="lo"><span>Tổng số lô</span><strong>{fmtNum(t.lots)}</strong></div>
             <div className="tot"><span>Tổng tiền · {t.rows} lần nộp</span><strong>{fmtMoney(t.total) || '0'}</strong></div>
             <div><span>Phí KD (HĐ)</span><strong>{fmtMoney(t.feeKd) || '0'}</strong></div>
             <div><span>Phí DV OPS</span><strong>{fmtMoney(t.feeOps) || '0'}</strong></div>
@@ -170,7 +170,7 @@ export default function Quarantine() {
               <tbody>
                 <tr className="kd-sumrow">
                   <td /><td colSpan={2}>ĐANG LÀM · {t.rows} lần nộp</td>
-                  <td className="n big">{t.lots.toLocaleString('de-DE')}</td>
+                  <td className="n big">{fmtNum(t.lots)}</td>
                   <td className="n">{fmtMoney(t.feeKd) || '0'}</td><td className="n">{fmtMoney(t.feeOps) || '0'}</td>
                   <td className="n">{fmtMoney(t.feeAdvance) || '0'}</td><td className="n big tot">{fmtMoney(t.total) || '0'}</td>
                   <td />{!readOnly && <td />}
@@ -186,7 +186,7 @@ export default function Quarantine() {
                   <tr className="kd-sep"><td colSpan={cols}>Đã hoàn thành</td></tr>
                   <tr className="kd-sum2">
                     <td /><td colSpan={2}>ĐÃ XONG · {d.rows} lần nộp</td>
-                    <td className="n">{d.lots.toLocaleString('de-DE')}</td>
+                    <td className="n">{fmtNum(d.lots)}</td>
                     <td className="n">{fmtMoney(d.feeKd) || '0'}</td><td className="n">{fmtMoney(d.feeOps) || '0'}</td>
                     <td className="n">{fmtMoney(d.feeAdvance) || '0'}</td><td className="n">{fmtMoney(d.total) || '0'}</td>
                     <td />{!readOnly && <td />}
@@ -238,7 +238,7 @@ const LABELS: Partial<Record<QuarantineField, string>> = {
   lot_code: 'Mã số lô KD', lot_count: 'Số lô', fee_kd: 'Phí KD (HĐ)', fee_ops: 'Phí DV OPS', fee_advance: 'Phí chi hộ', notes: 'Ghi chú',
 }
 
-/** Một ô gõ thẳng; lưu khi rời ô. Tiền hiện 4.500.000. */
+/** Một ô gõ thẳng; lưu khi rời ô. Tiền hiện 4,500,000. */
 function Cell({ row, field, readOnly, placeholder, onSave }: {
   row: QuarantineLot; field: QuarantineField; readOnly: boolean; placeholder: string
   onSave: (f: QuarantineField, v: string | number | boolean | null) => void
@@ -266,8 +266,8 @@ function Cell({ row, field, readOnly, placeholder, onSave }: {
 
   return (
     <input ref={ref} aria-label={LABELS[field]} value={text} placeholder={readOnly ? '' : placeholder} readOnly={readOnly}
-      inputMode={isNum ? 'numeric' : undefined} maxLength={field === 'notes' ? 1000 : field === 'lot_code' ? 100 : 20}
-      onChange={(e) => setText(isMoney ? fmtMoney(moneyDigits(e.target.value)) : field === 'lot_count' ? moneyDigits(e.target.value) : e.target.value)}
+      inputMode={isMoney ? 'decimal' : isNum ? 'numeric' : undefined} maxLength={field === 'notes' ? 1000 : field === 'lot_code' ? 100 : 20}
+      onChange={(e) => setText(isMoney ? fmtMoney(moneyDigits(e.target.value)) : field === 'lot_count' ? e.target.value.replace(/\D/g, '') : e.target.value)}
       onBlur={() => { if (!readOnly) commit() }}
       onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
   )

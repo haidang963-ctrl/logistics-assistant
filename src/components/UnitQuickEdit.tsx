@@ -158,11 +158,11 @@ export default function UnitQuickEdit({ unit, code, onClose, onSaved, pricing }:
               <div className="field-label">Giá <span className="muted small">(không bắt buộc · VND, chưa VAT)</span></div>
               <div className="form-grid">
                 <Field label="Giá bán cho khách" hint={<button type="button" className="link-btn" onClick={fromQuote}>Lấy theo báo giá</button>}>
-                  <input aria-label="Giá bán" inputMode="numeric" value={fmtMoney(sell)} placeholder="—" onChange={(e) => setSell(moneyDigits(e.target.value))} />
+                  <input aria-label="Giá bán" inputMode="decimal" value={fmtMoney(sell)} placeholder="—" onChange={(e) => setSell(moneyDigits(e.target.value))} />
                 </Field>
                 {buy.map((b, i) => (
                   <Field key={b.key} label={b.label} hint={<button type="button" className="link-btn" onClick={() => cheapest(i)}>Giá NVT rẻ nhất</button>}>
-                    <input aria-label={b.trip ? `Giá mua ${PURPOSE_LABEL[b.trip.purpose]}` : 'Giá mua'} inputMode="numeric" value={fmtMoney(b.value)} placeholder="—"
+                    <input aria-label={b.trip ? `Giá mua ${PURPOSE_LABEL[b.trip.purpose]}` : 'Giá mua'} inputMode="decimal" value={fmtMoney(b.value)} placeholder="—"
                       onChange={(e) => setBuy((all) => all.map((x, k) => (k === i ? { ...x, value: moneyDigits(e.target.value) } : x)))} />
                   </Field>
                 ))}

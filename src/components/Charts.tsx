@@ -6,7 +6,7 @@ export const BLUE = '#257de0'
 export const ORANGE = '#f47230'
 export interface Serie { name: string; color: string; values: number[] }
 
-const fmt = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 1 })
+const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 1 })
 
 /** Vạch chia tròn số: 0, 10, 20… phủ hết giá trị (kể cả lãi âm) */
 export function niceTicks(min: number, max: number, count = 4): number[] {

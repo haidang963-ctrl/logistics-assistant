@@ -10,7 +10,7 @@ import { useOrg } from '../lib/auth'
 import CustomerQuotes from './CustomerQuotes'
 import { loadAllMaster, type MasterItem, type MasterLists } from '../lib/master'
 import {
-  NOT_MIGRATED, SURCHARGES, STATE_LABEL, blankRate, canSeeBuyPrice, cancelRate, fmtMoney, fmtPct, loadBuyPriceAccess,
+  NOT_MIGRATED, SURCHARGES, STATE_LABEL, blankRate, canSeeBuyPrice, cancelRate, decimalText, fmtMoney, fmtPct, loadBuyPriceAccess,
   loadRates, moneyDigits, rateDraft, rateState, routeText, saveRate, setBuyPriceAccess,
   type MemberAccess, type RateDraft, type RateState, type SupplierRate,
 } from '../lib/rates'
@@ -191,8 +191,8 @@ function SupplierRates({ rates, master, onChanged }: { rates: SupplierRate[]; ma
 
 function MoneyInput({ label, value, onChange, pct, required }: { label: string; value: string; onChange: (v: string) => void; pct?: boolean; required?: boolean }) {
   return pct
-    ? <input aria-label={label} inputMode="decimal" value={value} required={required} placeholder="%" onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ''))} />
-    : <input aria-label={label} inputMode="numeric" value={fmtMoney(value)} required={required} placeholder="—" onChange={(e) => onChange(moneyDigits(e.target.value))} />
+    ? <input aria-label={label} inputMode="decimal" value={value} required={required} placeholder="%" onChange={(e) => onChange(decimalText(e.target.value))} />
+    : <input aria-label={label} inputMode="decimal" value={fmtMoney(value)} required={required} placeholder="—" onChange={(e) => onChange(moneyDigits(e.target.value))} />
 }
 
 type Line = Pick<RateDraft, 'route_from' | 'route_to' | 'vehicle_type' | 'base_price' | 'fuel_pct' | 'off_route_charge' | 'inspection_charge' | 'waiting_charge' | 'loading_charge'> & { dims: DimText | null }

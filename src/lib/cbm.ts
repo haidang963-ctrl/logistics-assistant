@@ -1,7 +1,7 @@
 // Kích thước lòng thùng (mét) và CBM (Dang 29/12, migration 0025).
 // Loại xe giữ số chuẩn; giá nhà vận tải chỉ ghi số riêng khi xe của họ khác chuẩn (trống = theo loại xe).
 import type { MasterItem } from './master'
-import { norm } from './rates'
+import { fmtNum, norm } from './rates'
 
 export interface Dims { len_m?: number | null; width_m?: number | null; height_m?: number | null }
 export type DimKey = keyof Dims
@@ -16,13 +16,12 @@ export const hasDimColumns = (types: MasterItem[]) => !types.length || types.som
 
 export const cbm = (d: Dims | null | undefined): number | null =>
   d?.len_m && d.width_m && d.height_m ? Number(d.len_m) * Number(d.width_m) * Number(d.height_m) : null
-const vi = (n: number, min = 0, max = 2) => n.toLocaleString('de-DE', { minimumFractionDigits: min, maximumFractionDigits: max, useGrouping: false })
-export const cbmText = (d: Dims | null | undefined) => { const v = cbm(d); return v === null ? '' : `${vi(v, 1, 1)} CBM` }
-/** "6,2×2,1×2,2 m" */
-export const dimsText = (d: Dims | null | undefined) => (cbm(d) === null ? '' : `${DIMS.map((x) => vi(Number(d![x.key]))).join('×')} m`)
+export const cbmText = (d: Dims | null | undefined) => { const v = cbm(d); return v === null ? '' : `${fmtNum(v, 1, 1)} CBM` }
+/** "6.2 x 7.0 x 2.5 m" */
+export const dimsText = (d: Dims | null | undefined) => (cbm(d) === null ? '' : `${DIMS.map((x) => fmtNum(Number(d![x.key]), 2, 1)).join(' x ')} m`)
 
 export const dimDraft = (d: Dims | null | undefined): DimText =>
-  cbm(d) === null ? { ...NO_DIMS } : { len_m: vi(Number(d!.len_m)), width_m: vi(Number(d!.width_m)), height_m: vi(Number(d!.height_m)) }
+  cbm(d) === null ? { ...NO_DIMS } : { len_m: fmtNum(Number(d!.len_m), 2, 1), width_m: fmtNum(Number(d!.width_m), 2, 1), height_m: fmtNum(Number(d!.height_m), 2, 1) }
 const num = (s: string) => (/^\d+([.,]\d{0,2})?$/.test(s.trim()) ? Number(s.trim().replace(',', '.')) : NaN)
 /** Chữ đang gõ → số; dùng để hiện CBM ngay khi gõ. Thiếu ô hoặc sai thì CBM trống */
 export const dimLive = (t: DimText): Dims => ({ len_m: num(t.len_m) || null, width_m: num(t.width_m) || null, height_m: num(t.height_m) || null })
@@ -32,7 +31,7 @@ export function dimValues(t: DimText): { len_m: number | null; width_m: number |
   if (DIMS.some((x) => !t[x.key].trim())) throw new Error('Kích thước: nhập đủ Dài, Rộng, Cao, hoặc để trống cả ba.')
   for (const x of DIMS) {
     const n = num(t[x.key])
-    if (!(n > 0 && n <= x.max)) throw new Error(`Kích thước: ${x.label} phải là số mét, tối đa ${x.max} m, 2 số lẻ (ví dụ 6,2).`)
+    if (!(n > 0 && n <= x.max)) throw new Error(`Kích thước: ${x.label} phải là số mét, tối đa ${x.max} m, 2 số lẻ (ví dụ 6.2).`)
   }
   return { len_m: num(t.len_m), width_m: num(t.width_m), height_m: num(t.height_m) }
 }
