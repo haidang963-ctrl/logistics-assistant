@@ -114,7 +114,6 @@ export async function exportQuarantineExcel(customer: string, month: string, row
   const wb = new ExcelJS.Workbook()
   wb.creator = 'Logistics Assistant'
   const ws = wb.addWorksheet('Kiểm Dịch Y Tế', { views: [{ state: 'frozen', ySplit: 4 }] })
-  const money = '#,##0'
   ws.columns = [
     { width: 14 }, { width: 24 }, { width: 9 }, { width: 15 }, { width: 15 }, { width: 15 }, { width: 16 }, { width: 32 },
   ]
@@ -143,7 +142,7 @@ export async function exportQuarantineExcel(customer: string, month: string, row
     fill(sum2, 'FFEEF2F7')
     for (const r of done) ws.addRow(line(r)).font = { color: { argb: 'FF9CA3AF' } }
   }
-  for (const c of [3, 4, 5, 6, 7]) ws.getColumn(c).numFmt = c === 3 ? '#,##0' : money
+  for (const c of [3, 4, 5, 6, 7]) ws.getColumn(c).numFmt = '#,##0'
   const buf = await wb.xlsx.writeBuffer()
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))

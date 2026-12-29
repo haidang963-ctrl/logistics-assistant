@@ -283,23 +283,23 @@ try {
   await f2.getByLabel('Loại phí').click(); await page.getByRole('option', { name: 'Cược cont', exact: true }).click()
   await f2.getByLabel('Cược').waitFor()
   await f2.getByLabel('Số tiền').fill('2000000'); await page.keyboard.press('Tab')
-  await op.locator('.sum').getByText('2.500.000').waitFor()
-  await op.locator('.sum').getByText('2.000.000').waitFor()
+  await op.locator('.sum').getByText('2,500,000').waitFor()
+  await op.locator('.sum').getByText('2,000,000').waitFor()
   await op.getByLabel('Giá bán xe 1').fill('3500000'); await page.keyboard.press('Tab')
   await op.getByLabel('Giá mua xe 1').fill('3000000'); await page.keyboard.press('Tab')
-  await op.locator('.cuoc').getByText('500.000', { exact: true }).waitFor()
+  await op.locator('.cuoc').getByText('500,000', { exact: true }).waitFor()
   // Người khác trả: gõ tay tên, không tính nợ (0024)
   await op.getByRole('button', { name: 'Thêm khoản phí' }).click()
   const f3 = op.getByTestId('fee-row').nth(2)
   await f3.getByLabel('Loại phí').click(); await page.keyboard.type('Phí bốc xếp'); await page.keyboard.press('Tab') // gõ thẳng, không cần xoá chữ cũ
   await f3.getByLabel('Số tiền').fill('572000'); await page.keyboard.press('Tab')
-  await op.locator('.sum').getByText('3.072.000').waitFor() // đang là Mình chi
+  await op.locator('.sum').getByText('3,072,000').waitFor() // đang là Mình chi
   await f3.getByLabel('Ai trả').click(); await shot('ai-tra')
   await page.getByRole('option', { name: 'Gõ tên người khác…' }).click()
   must(await f3.getByLabel('Ai trả').evaluate((e) => e === document.activeElement && e.value === ''), 'bấm dòng gõ tay phải trỏ sẵn vào ô trống')
   await page.keyboard.type('MKN'); await page.keyboard.press('Enter')
   await f3.getByText('MKN trả').waitFor()
-  await op.locator('.sum').getByText('2.500.000').waitFor()
+  await op.locator('.sum').getByText('2,500,000').waitFor()
   must(await page.locator('#pf-payers option[value="MKN"]').count() === 1, 'không gợi ý lại tên đã gõ')
   must(await f3.locator('td').nth(4).locator('input, select').count() === 1 && await f3.locator('td').nth(1).locator('input, select').count() === 1, 'Ai trả / Loại phí chỉ một ô')
   const row3 = (await api('port_fees?amount=eq.572000'))[0]

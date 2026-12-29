@@ -33,11 +33,15 @@ describe('rates', () => {
     expect(res.exact).toEqual([])
     expect(res.similar.map((x) => x.id)).toEqual(['a'])
   })
-  it('money: 4.500.000 format regardless of browser locale; digits back; percent with comma', () => {
-    expect(fmtMoney(4500000)).toBe('4.500.000')
+  it('money: 4,500,000 format regardless of browser locale; digits back; percent with dot', () => {
+    expect(fmtMoney(4500000)).toBe('4,500,000')
+    expect([fmtMoney(735012.12), fmtMoney(-1200)]).toEqual(['735,012', '-1,200'])
     expect(fmtMoney('')).toBe('')
-    expect(moneyDigits('4.500.000 đ')).toBe('4500000')
-    expect(fmtPct(2.5)).toBe('2,5%')
+    expect(['4,500,000 đ', '4.500.000 đ', '735,012.12', '735,012.', '1.234,56', '735,01', ''].map(moneyDigits)).toEqual(['4500000', '4500000', '735012', '735012', '1234', '73501', ''])
+    // gõ từng phím, cả kiểu cũ dùng chấm
+    const type = (s: string) => [...s].reduce((t, c) => fmtMoney(moneyDigits(t + c)), '')
+    expect([type('4500000'), type('4,500,000'), type('4.500.000')]).toEqual(['4,500,000', '4,500,000', '4,500,000'])
+    expect(fmtPct(2.5)).toBe('2.5%')
   })
 })
 

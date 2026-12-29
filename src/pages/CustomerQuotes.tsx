@@ -15,7 +15,7 @@ import {
   loadQuote, loadQuoteParties, loadQuotes, logoFromFile, quoteDraft, quoteState, saveQuote, savePrintInfo, savePrintLogo, setQuoteStatus, suggestSell,
   type LineDraft, type PrintInfo, type Quote, type QuoteDraft, type QuoteState, type QuoteStatus,
 } from '../lib/quotes'
-import { SURCHARGES, fmtMoney, lookupRates, moneyDigits, type SupplierRate } from '../lib/rates'
+import { SURCHARGES, decimalText, fmtMoney, lookupRates, moneyDigits, type SupplierRate } from '../lib/rates'
 import OptSelect from '../components/OptSelect'
 import { downloadSheet, options, quoteLines, quotesSheet, routeOpt, typeOpt } from '../lib/quoteExcel'
 import { uniqNames } from '../lib/usedNames'
@@ -165,7 +165,7 @@ function PrintInfoDialog({ onClose }: { onClose: () => void }) {
 function MoneyCell({ label, value, onChange, pct, disabled }: { label: string; value: string; onChange: (v: string) => void; pct?: boolean; disabled?: boolean }) {
   return pct
     ? <input aria-label={label} className="cell-input" inputMode="decimal" value={value} disabled={disabled} placeholder="—"
-        onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ''))} />
+        onChange={(e) => onChange(decimalText(e.target.value))} />
     : <input aria-label={label} className="cell-input" inputMode="numeric" value={fmtMoney(value)} disabled={disabled} placeholder="—"
         onChange={(e) => onChange(moneyDigits(e.target.value))} />
 }
@@ -315,7 +315,7 @@ function QuoteEditor({ open, rates, master, vatTexts, onBack, onOpen }: {
               <button type="button" className="btn" onClick={() => setD({ ...d, lines: [...d.lines, { ...blankLine(), route_from: d.lines[d.lines.length - 1]?.route_from ?? '' }] })}>
                 <Icon name="plus" /> Thêm tuyến</button>
               {rates && <span className="muted small">Gợi ý giá bán: giá mua rẻ nhất +
-                <input aria-label="Lãi gợi ý %" className="cell-input pct" inputMode="decimal" value={pct} onChange={(e) => setPct(e.target.value.replace(/[^\d.,]/g, ''))} /> %
+                <input aria-label="Lãi gợi ý %" className="cell-input pct" inputMode="decimal" value={pct} onChange={(e) => setPct(decimalText(e.target.value))} /> %
                 <button type="button" className="btn btn-sm" onClick={fillSuggested}>Điền giá gợi ý</button> (làm tròn nghìn, chỉ điền ô còn trống)</span>}
               <span className="muted small">Ô phụ thu để trống = không áp dụng.</span>
             </div>

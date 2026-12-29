@@ -11,6 +11,7 @@ import { errorText } from '../lib/supabase'
 import { loadAnchors, orgHasBrotex, type BookingAnchor } from '../lib/brotex'
 import { exportBookingExcel } from '../lib/bookingExcel'
 import BrotexGatePicker from '../components/BrotexGatePicker'
+import Star from '../components/Star'
 import Status3 from '../components/Status3'
 import { ContLines, useProgress } from '../components/BookingProgress'
 import { loadAllMaster, type MasterLists } from '../lib/master'
@@ -102,6 +103,7 @@ export default function BookingList() {
   const refresh = (quiet: boolean) => { void loadPages(page, quiet); window.dispatchEvent(new Event('la-progress-reload')) }
   useAutoRefresh(() => refresh(true))
 
+  const onStar = (x: string, starred: boolean) => setRows((l) => l.map((r) => (r.id === x ? { ...r, starred } : r)))
   const loadMore = () => loadPages(page + 1)
 
   function setParam(k: string, v: string) {
@@ -179,7 +181,7 @@ export default function BookingList() {
                 <li key={b.id} className={`pg-card ${b.status === 'Cancelled' ? 'k-hc' : b.status === 'Delivered' || b.status === 'Completed' ? 'k-dg' : 'k-cg'}`}>
                   <Link to={`/bookings/${b.id}`} className="list-item">
                     <div className="li-top"><span className="li-title bk-cust-name">{b.customer_name}{b.packing_area ? ` - ${b.packing_area}` : ''}</span><Status3 status={b.status} /></div>
-                    <div className="li-line bk-code">{b.booking_code}</div>
+                    <div className="li-line bk-code">{b.booking_code}<Star b={b} onChange={onStar} onError={setError} /></div>
                     <div className="li-line bk-tuyen">{route(b) || 'Chưa có tuyến'}</div>
                     <div className="li-line bk-tuyen"><span><b>{vehicleMix(b, b.booking_units ?? [])}</b>{b.supplier_name && ` · ${b.supplier_name}`}</span></div>
                     <Dates b={b} />

@@ -63,9 +63,9 @@ try {
     await api('rpc/add_trip', { p_unit: x.id, p_purpose: 'pack', p_trip_at: `${vn(0)}T10:00:00+07:00`, p_supplier_name: 'NVT 2', p_driver_name: 'Tài Xế Một', p_driver_phone: '0900000001', p_truck_plate: '50H-000.01', p_notes: null })
   }
   const [{ id: quoteId }] = await api('customer_quotes?select=id')
-  const PAGES = [['/quotations', '3.812.345'], ['/quotations?phan=khach', 'KHÁCH NHẬP A'], [`/print/quote/${quoteId}`, '4.567.890'], ['/phi-cang', '572.000'], ['/kiem-dich', 'LO-NAY'], ['/calendar', 'HD'], ['/calendar?xem=tuan&nguoi=all'], ['/calendar?xem=ngay&nguoi=all', 'VIEC HOM NAY'],
+  const PAGES = [['/quotations', '3,812,345'], ['/quotations?phan=khach', 'KHÁCH NHẬP A'], [`/print/quote/${quoteId}`, '4,567,890'], ['/phi-cang', '572,000'], ['/kiem-dich', 'LO-NAY'], ['/calendar', 'HD'], ['/calendar?xem=tuan&nguoi=all'], ['/calendar?xem=ngay&nguoi=all', 'VIEC HOM NAY'],
     ['/reminders', 'VIEC HOM NAY'], ['/reports', 'KHÁCH NHẬP A'], ['/?q=ABCU1234567', 'KHÁCH NHẬP A'], ['/?customer=%5BTEST%5D%20BROTEX', 'BROTEX'], ['/?supplier=NVT%201', 'KHÁCH XUẤT B'], ['/?status=open'], ['/data'], ['/more']]
-  const PHONE = [['/', 'VIEC HOM NAY'], ['/bookings'], ['/bookings?q=ABCU1234567', 'KHÁCH NHẬP A'], ['/phi-cang', '572.000'], ['/kiem-dich', 'LO-NAY'], ['/calendar'], ['/calendar?phan=lich'], ['/reminders', 'VIEC HOM NAY'], ['/reports', 'KHÁCH NHẬP A']]
+  const PHONE = [['/', 'VIEC HOM NAY'], ['/bookings'], ['/bookings?q=ABCU1234567', 'KHÁCH NHẬP A'], ['/phi-cang', '572,000'], ['/kiem-dich', 'LO-NAY'], ['/calendar'], ['/calendar?phan=lich'], ['/reminders', 'VIEC HOM NAY'], ['/reports', 'KHÁCH NHẬP A']]
   // Ô ngày của Kiểm dịch lúc chỉ xem là chữ, lúc sửa là ô nhập: bỏ ngày ở hai bên
   // Chữ của trang; bỏ phần cố ý khác khi mất mạng (dải báo, nhắc sao lưu, dòng "chỉ xem", số chuông, nút Thêm dòng)
   const textOf = async (pg, href) => {
@@ -79,7 +79,7 @@ try {
       same = now && now === was && !/Đang tải/.test(now) ? same + 1 : 0
     }
     // Phí cảng: tên phí, người trả là ô chọn khi sửa → so mã shipment, số cont, số tiền, danh sách khách
-    if (href.startsWith('/phi-cang')) return [...new Set(now.match(/HD\d+-\d+|[A-Z]{4}\d{7}|\d{1,3}(?:\.\d{3})+|\[TEST\] [^[\]]{4}/g))].sort().join(' ')
+    if (href.startsWith('/phi-cang')) return [...new Set(now.match(/HD\d+-\d+|[A-Z]{4}\d{7}|\d{1,3}(?:,\d{3})+|\[TEST\] [^[\]]{4}/g))].sort().join(' ')
     return href.startsWith('/kiem-dich') ? now.replace(/\d\d\/\d\d\/\d{4}\|*/g, '').replace(/×/g, '') : now
   }
   // Bấm từng nút Excel, đọc lại file: lúc mất mạng phải giống từng ô lúc có mạng
@@ -151,7 +151,7 @@ try {
   for (const k in got) must(got[k] === wants.excel[k], `Excel ${k} khác lúc có mạng:\n${wants.excel[k].slice(0, 900)}\n${got[k].slice(0, 900)}`)
   const inA = await page.goto(`${BASE}/?q=ABCU1234567`).then(() => page.locator('a.cus').first().getAttribute('href'))
   await page.goto(BASE + inA); await page.getByTestId('open-booking').getByRole('tab', { name: /Chi phí/ }).click()
-  await page.waitForFunction(() => /Lãi cước xe/.test(document.querySelector('[data-testid=open-booking]').textContent) && /3\.812\.345/.test([...document.querySelectorAll('[data-testid=open-booking] input')].map((x) => x.value).join(' ') + document.querySelector('[data-testid=open-booking]').textContent))
+  await page.waitForFunction(() => /Lãi cước xe/.test(document.querySelector('[data-testid=open-booking]').textContent) && /3,812,345/.test([...document.querySelectorAll('[data-testid=open-booking] input')].map((x) => x.value).join(' ') + document.querySelector('[data-testid=open-booking]').textContent))
   await page.goto(`${BASE}/backup`); await page.screenshot({ path: `${SHOTS}/off-backup.png` })
   await page.goto(`${BASE}/kiem-dich`); await page.locator('main select').nth(1).selectOption(last.slice(0, 7)) // đổi tháng ngay trên trang
   await page.waitForFunction(() => /LO-TRUOC/.test(document.querySelector('main').textContent + [...document.querySelectorAll('main input')].map((x) => x.value)))

@@ -70,6 +70,7 @@ export const FIELD_LABEL: Record<string, string> = {
   packing_area: 'Khu vực đóng hàng',
   inspection: 'Kiểm hoá',
   // Màn hình booking laptop (0021)
+  starred: 'Dấu sao',
   need_co: 'Xin CO',
   need_quarantine: 'Kiểm dịch',
   transport_type_other: 'Loại hình (gõ tay)',

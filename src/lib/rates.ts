@@ -26,6 +26,10 @@ export interface SupplierRate {
   conditions: string | null
   effective_date: string | null
   expiry_date: string | null
+  /** 0025: lòng thùng riêng của nhà vận tải này (mét); trống = theo loại xe */
+  len_m?: number | null
+  width_m?: number | null
+  height_m?: number | null
   cancelled: boolean
   cancel_reason: string | null
   created_at: string
@@ -112,16 +116,19 @@ export async function loadRates(orgId: string): Promise<SupplierRate[]> {
   return (data ?? []) as unknown as SupplierRate[]
 }
 
-/** Digits of a money text ("4.500.000" → "4500000") */
-export const moneyDigits = (t: string) => t.replace(/[^\d]/g, '')
+// Số trong app (Dang 29/12): phẩy ngăn hàng nghìn, chấm cho số lẻ (mét, CBM, %). Tiền chỉ tròn đồng: 6,000,000
+export const fmtNum = (n: number, max = 2, min = 0) => n.toLocaleString('en-US', { maximumFractionDigits: max, minimumFractionDigits: min })
+/** Chữ tiền đang gõ hoặc dán → chỉ còn số: "4,500,000" và kiểu cũ "4.500.000" đều ra 4500000; dán "735,012.12" thì bỏ phần lẻ */
+export const moneyDigits = (t: string) => t.replace(/(\..*),\d{1,2}\D*$/, '$1').replace(/\.\d{1,2}\D*$/, '').replace(/\D/g, '')
 export const fmtMoney = (n: number | string | null | undefined) => {
   if (n === null || n === undefined || n === '') return ''
   const v = Math.round(Number(n))
-  return Number.isFinite(v) ? v.toLocaleString('de-DE') : '' // 4.500.000 (fixed, not the browser locale)
+  return Number.isFinite(v) ? fmtNum(v) : ''
 }
 export const fmtPct = (n: number | string | null | undefined) =>
-  n === null || n === undefined || n === '' ? '' : `${String(Number(n)).replace('.', ',')}%`
-
+  n === null || n === undefined || n === '' ? '' : `${String(Number(n))}%`
+/** Ô % và mét: bàn phím điện thoại có thể chỉ có dấu phẩy, tự đổi thành chấm */
+export const decimalText = (t: string) => t.replace(/,/g, '.').replace(/[^\d.]/g, '')
 function payload(d: RateDraft) {
   const num = (v: string) => (v.trim() === '' ? null : Number(v.replace(',', '.')))
   return {
@@ -141,9 +148,9 @@ function friendly(e: { code?: string; message?: string }): Error {
 }
 
 /** New price (group null) or "Cập nhật giá" of the current version of a group */
-export async function saveRate(orgId: string, d: RateDraft, current?: SupplierRate): Promise<void> {
+export async function saveRate(orgId: string, d: RateDraft, current?: SupplierRate, dims?: { len_m: number | null; width_m: number | null; height_m: number | null }): Promise<void> {
   const { error } = await supabase.rpc('save_supplier_rate' as never, {
-    p_org: orgId, p_group: current?.rate_group_id ?? null, p_expected_version: current?.version_no ?? null, p_rate: payload(d),
+    p_org: orgId, p_group: current?.rate_group_id ?? null, p_expected_version: current?.version_no ?? null, p_rate: { ...payload(d), ...dims },
   } as never)
   if (error) throw friendly(error)
 }

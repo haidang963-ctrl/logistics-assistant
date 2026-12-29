@@ -105,6 +105,14 @@ export async function loadTripSuppliers(orgId: string) {
   return data ?? []
 }
 
+/** Dấu sao (0026). Không đổi version nên không đụng người đang sửa shipment đó */
+export async function setStar(id: string, starred: boolean) {
+  if (isOffline()) throw new Error('Đang mất mạng, chưa lưu được dấu sao.')
+  const { data, error } = await supabase.from('bookings').update({ starred }).eq('id', id).select('id')
+  if (error) throw error
+  if (!data?.length) throw new Error('Không lưu được dấu sao: shipment đã bị xoá hoặc bạn không có quyền sửa.')
+}
+
 export async function listBookings(orgId: string, f: BookingFilter, page = 0): Promise<{ rows: BookingListRow[]; more: boolean }> {
   if (!isOffline()) return fetchBookings(orgId, f, page)
   return { rows: page ? [] : await listOffline(orgId, f), more: false }

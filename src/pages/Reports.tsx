@@ -18,7 +18,7 @@ import { addMonths } from '../lib/calendar'
 
 type Tab = 'volume' | 'money' | 'brotex' | 'ontime'
 interface Table { name: string; header: string[]; rows: (string | number)[][] }
-const fmtN = (n: number) => n.toLocaleString('vi-VN')
+const fmtN = (n: number) => n.toLocaleString('en-US')
 
 export default function Reports() {
   const org = useOrg()
@@ -128,7 +128,7 @@ export default function Reports() {
       ontime: ontime.filter((x) => x.kind !== 'all').slice(0, 6).map((x) => ({ label: x.label, value: x.onTimePct, tip: `Trễ ${x.late} / ${x.total} việc` })),
     }
   }, [data, from, to])
-  const mil = (n: number) => (n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: Math.abs(n) < 100e6 ? 1 : 0 })
+  const mil = (n: number) => (n / 1e6).toLocaleString('en-US', { maximumFractionDigits: Math.abs(n) < 100e6 ? 1 : 0 })
 
   return (
     <section className="rep">
@@ -146,7 +146,7 @@ export default function Reports() {
           <div className="card"><span>Shipment</span><b>{fmtN(totals.bookings)}</b><small>{fmtN(totals.units)} xe / cont</small></div>
           {data.money && <>
             <div className="card"><span>Doanh thu (triệu)</span><b>{mil(totals.sell)}</b><small className={totals.missing ? 'warn-text' : ''}>{totals.missing ? `chưa tính ${fmtN(totals.missing)} xe thiếu giá` : 'giá bán, đủ giá mọi xe'}</small></div>
-            <div className="card"><span>Lãi (triệu)</span><b className={totals.profit < 0 ? 'danger-text' : ''}>{mil(totals.profit)}</b><small>{totals.sell ? `${(totals.profit / totals.sell * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}% doanh thu` : '—'}</small></div>
+            <div className="card"><span>Lãi (triệu)</span><b className={totals.profit < 0 ? 'danger-text' : ''}>{mil(totals.profit)}</b><small>{totals.sell ? `${(totals.profit / totals.sell * 100).toLocaleString('en-US', { maximumFractionDigits: 1 })}% doanh thu` : '—'}</small></div>
           </>}
           <div className="card"><span>Đúng hạn</span><b>{chart.all ? `${chart.all.onTimePct}%` : '—'}</b><small>{chart.all ? `${fmtN(chart.all.late)} / ${fmtN(chart.all.total)} việc trễ` : 'chưa có việc nào'}</small></div>
         </div>

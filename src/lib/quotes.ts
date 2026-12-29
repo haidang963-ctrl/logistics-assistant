@@ -82,7 +82,7 @@ const txt = (v: number | string | null | undefined) => (v === null || v === unde
 export function quoteDraft(q: Quote): QuoteDraft {
   const lines = [...(q.customer_quote_lines ?? [])].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0)).map((l) => ({
     route_from: l.route_from ?? '', route_to: l.route_to ?? '', vehicle_type: l.vehicle_type ?? '', price: txt(l.price),
-    fuel_pct: l.fuel_pct === null ? '' : String(Number(l.fuel_pct)).replace('.', ','), off_route_charge: txt(l.off_route_charge),
+    fuel_pct: l.fuel_pct === null ? '' : String(Number(l.fuel_pct)), off_route_charge: txt(l.off_route_charge),
     inspection_charge: txt(l.inspection_charge), waiting_charge: txt(l.waiting_charge), loading_charge: txt(l.loading_charge),
   }))
   return { customer_name: q.customer_name, quote_date: q.quote_date, valid_to: q.valid_to ?? '', vat_text: q.vat_text ?? '',

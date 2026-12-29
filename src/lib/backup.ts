@@ -60,7 +60,7 @@ const LABEL: Record<string, string> = {
   packing_area: 'Khu vực đóng hàng', seq: 'STT', driver_name: 'Tài xế', driver_phone: 'SĐT tài xế', truck_plate: 'Biển số xe',
   trailer_plate: 'Biển số mooc', container_no: 'Số cont', seal_no: 'Số seal', pickup_at: 'Giờ lấy hàng', delivery_at: 'Giờ giao hàng',
   cont_stage: 'Giai đoạn cont', packed_at: 'Đóng xong lúc', delivered_at: 'Giao xong lúc', inspection: 'Kiểm hoá', sell_price: 'Giá bán',
-  need_co: 'Xin CO', need_quarantine: 'Kiểm dịch', transport_type_other: 'Loại hình (gõ tay)',
+  starred: 'Dấu sao', need_co: 'Xin CO', need_quarantine: 'Kiểm dịch', transport_type_other: 'Loại hình (gõ tay)',
   trip_no: 'Lần', purpose: 'Mục đích', trip_at: 'Thời điểm', state: 'Tình trạng',
   kind: 'Loại', title: 'Tiêu đề', due_at: 'Deadline', remind_at: 'Thời điểm nhắc', remind_before_min: 'Nhắc trước (phút)',
   source: 'Nguồn', priority: 'Ưu tiên', snooze_count: 'Số lần hoãn', snoozed_at: 'Hoãn lúc', completed_at: 'Hoàn thành lúc',
@@ -77,6 +77,7 @@ const LABEL: Record<string, string> = {
   filed_on: 'Ngày nộp KD', lot_code: 'Mã số lô KD', lot_count: 'Số lô', fee_kd: 'Phí KD (HĐ)', fee_ops: 'Phí DV OPS',
   fee_advance: 'Phí chi hộ', total: 'Tổng', done: 'Xong',
   paid_on: 'Ngày chi', fee_kind: 'Loại phí', place: 'Nơi thu', payer: 'Ai trả', payer_name: 'Tên người trả', fee_name: 'Tên phí khác', amount: 'Số tiền', invoice_no: 'Số HĐ',
+  len_m: 'Dài (m)', width_m: 'Rộng (m)', height_m: 'Cao (m)',
   collected: 'Đã thu khách', deposit_state: 'Cược', refunded_on: 'Ngày hoàn',
 }
 export const labelOf = (key: string) => LABEL[key] ?? key

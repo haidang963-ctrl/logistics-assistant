@@ -1,5 +1,13 @@
 # BẮT ĐẦU PHIÊN MỚI (Claude Duet hoặc phiên khác) – đọc file này TRƯỚC, đọc file khác chỉ khi cần
 
+## Bàn giao 29/12 (1): kích thước + CBM, dấu sao shipment + kiểu số mới (migration 0025, 0026)
+
+- **0025** `20261229000025_vehicle_dimensions.sql`: Dài / Rộng / Cao lòng thùng (mét) ở `vehicle_types` (số chuẩn, nhập ở Data → Loại xe; cont 20 / 40 / 40HC điền sẵn nếu trống) và `supplier_rates` (chỉ ghi khi xe của nhà vận tải khác chuẩn, trống = theo loại xe). Tính và hiện ở `src/lib/cbm.ts`, ô nhập `DimsInput.tsx`. Bảng giá: dòng phụ dưới Loại xe; Excel giá NVT thêm 4 cột. Phiếu báo giá gửi khách không có CBM.
+- **0026** `20261229000026_star_shipment.sql`: `bookings.starred`, sao nằm trên mã shipment ở laptop, cạnh mã ở điện thoại (`Star.tsx`), chung cả tổ chức, chỉ người được sửa mới bấm được. Trigger `bookings_touch` bỏ qua khi chỉ bấm sao, nên không báo xung đột cho người đang sửa.
+- Kiểu số toàn app (Dang 29/12): phẩy ngăn hàng nghìn, chấm cho số lẻ (mét, CBM, %): 6,000,000 · 6.2 x 2.1 x 2.2 m. Tiền chỉ tròn đồng (Dang: chưa cần phần lẻ). Hàm ở `rates.ts` (`fmtMoney`, `fmtNum`, `moneyDigits`, `decimalText`); gõ kiểu cũ 4.500.000 vẫn hiểu đúng. Trong file Excel dấu hiện theo cài đặt Windows của máy mở file.
+- `e2e/phase3c.mjs` đã cũ từ trước (dò phần gợi ý giá không còn trong form shipment), chưa sửa.
+- Database chưa chạy 0025 / 0026 thì app vẫn chạy, chỉ ẩn ô kích thước và sao. Dang chạy DEV trước, Production sau khi duyệt. PR #36 đã gộp.
+
 ## Bàn giao 28/12 (8): xem giá và tải Excel khi mất mạng (không migration)
 
 - Dang 28/12 ĐỔI LUẬT: lưu cả giá mua, báo giá, lãi trên máy (thay quy định 21/12). Lịch sử thay đổi và danh sách quyền vẫn không lưu. Đăng xuất là xoá hết.

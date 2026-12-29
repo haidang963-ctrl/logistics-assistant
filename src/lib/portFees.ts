@@ -5,6 +5,7 @@ import { isOffline, offlineSpans } from './offlineData'
 import { isMissingTable, monthRange } from './quarantine'
 import { supabase } from './supabase'
 import { fmtDate, vnToday } from './time'
+import { fmtNum } from './rates'
 
 export type PortFee = PortFeeRow & {
   bookings?: { booking_code: string; customer_name: string } | null
@@ -186,7 +187,7 @@ export async function exportPortExcel(title: string, fileName: string, rows: Por
   ws.columns = [14, 16, 22, 16, 24, 16, 13, 15, 14, 12, 12, 12, 30].map((width) => ({ width }))
   ws.addRow([title]).font = { bold: true, size: 14 }
   const t = portTotals(rows)
-  ws.addRow([`Mình đã chi ${t.paid.toLocaleString('de-DE')} · Khách còn nợ ${t.owed.toLocaleString('de-DE')} · Cược đang giữ ${t.holding.toLocaleString('de-DE')} · Khách tự trả ${t.customerPaid.toLocaleString('de-DE')}${t.otherPaid ? ` · Người khác trả ${t.otherPaid.toLocaleString('de-DE')}` : ''}`])
+  ws.addRow([`Mình đã chi ${fmtNum(t.paid)} · Khách còn nợ ${fmtNum(t.owed)} · Cược đang giữ ${fmtNum(t.holding)} · Khách tự trả ${fmtNum(t.customerPaid)}${t.otherPaid ? ` · Người khác trả ${fmtNum(t.otherPaid)}` : ''}`])
   const head = ws.addRow(['Ngày chi', 'Shipment', 'Khách', 'Cont', 'Loại phí', 'Nơi thu', 'Ai trả', 'Số tiền', 'Số HĐ', 'Đã thu khách', 'Cược', 'Ngày hoàn', 'Ghi chú'])
   head.font = { bold: true }
   const sum = ws.addRow([`SUM · Mình chi`, '', '', '', '', '', '', t.paid, '', '', '', '', ''])

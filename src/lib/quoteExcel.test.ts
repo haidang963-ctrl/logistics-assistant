@@ -36,7 +36,9 @@ describe('lọc và xuất Excel báo giá', () => {
   it('Excel: tiền là số, đủ cột; file khách không có ghi chú nội bộ', () => {
     const a = ratesSheet([rate({})], '', '2026-12-27')
     expect(a.file).toBe('GIA-NVT_NOI-BO_2026-12-27.xlsx')
-    expect(a.rows[0].slice(0, 7)).toEqual(['[TEST] NVT', 'KCN A', 'CẢNG CÁT LÁI', 'Tải 5T', 2_200_000, 'Chưa VAT', 2.5])
+    expect(a.rows[0].slice(0, 11)).toEqual(['[TEST] NVT', 'KCN A', 'CẢNG CÁT LÁI', 'Tải 5T', null, null, null, null, 2_200_000, 'Chưa VAT', 2.5])
+    const c = ratesSheet([rate({}), rate({ len_m: 6.1, width_m: 2, height_m: 2.1 })], '', '2026-12-27', [{ id: 't', name: 'TẢI 5T', active: true, version: 1, len_m: 6.2, width_m: 2.1, height_m: 2.2 }])
+    expect(c.rows.map((r) => r.slice(4, 8))).toEqual([[6.2, 2.1, 2.2, 28.6], [6.1, 2, 2.1, 25.6]])
     const b = quotesSheet([quote], { route: '', type: '' }, '', '2026-12-27')
     expect(b.rows.map((r) => [r[0], r[6], r[7], r[8]])).toEqual([['BG-2612-0001', 'CẢNG CÁT LÁI', 'Tải 5T', 3_000_000], ['BG-2612-0001', 'CẢNG CÁT LÁI', 'Tải 2T', 3_000_000], ['BG-2612-0001', 'ĐỨC HÒA', 'Tải 5T', 3_000_000]])
     expect(JSON.stringify(b)).not.toMatch(/BÍ MẬT|giá mua|lãi/i)

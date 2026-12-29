@@ -6,6 +6,7 @@ import { ContLines, ProgressCell, useProgress } from '../components/BookingProgr
 import BrotexGatePicker from '../components/BrotexGatePicker'
 import { DateInput } from '../components/DateTimeInputs'
 import Icon from '../components/Icon'
+import Star from '../components/Star'
 import Status3 from '../components/Status3'
 import OpenBooking from '../components/board/OpenBooking'
 import '../components/board/board.css'
@@ -83,6 +84,7 @@ export default function BookingBoard() {
     probe0021().then(setHas21).catch(() => {})
   }, [org.orgId, loadLists])
 
+  const onStar = (x: string, starred: boolean) => setRows((l) => l.map((r) => (r.id === x ? { ...r, starred } : r)))
   // Chỉ nhận kết quả của lần tải mới nhất
   const seqNo = useRef(0)
   const loadPages = useCallback(async (pages: number, quiet = false) => {
@@ -170,7 +172,7 @@ export default function BookingBoard() {
       const us = r.booking_units ?? [], to = `/bookings/${r.id}${loc.search}`
       view.push(
         <div key={r.id} className={`g row${g.key === 'run' ? '' : ' done'}`} data-testid="bk-row" onClick={(e) => { if (!(e.target as HTMLElement).closest('a') && !window.getSelection()?.toString()) nav(to) }}>
-          <div><div className="code">{r.booking_code}</div><Status3 status={r.status} /></div>
+          <div><div className="code"><Star b={r} onChange={onStar} onError={setError} />{r.booking_code}</div><Status3 status={r.status} /></div>
           <div className="min"><Link to={to} className="cus">{r.customer_name}{r.packing_area ? ` - ${r.packing_area}` : ''}</Link>
             <small>{route(r) || '—'}</small><small className="ngay">{r.transport_type === 'Import' ? 'Pickup' : 'Đóng'} {shortDT(bookingPackAt(r, us))} · Giao {shortDT(bookingDeliverAt(us))}{r.supplier_name?.trim() && <> · <span className="nvt">Nhà vận tải: <b>{r.supplier_name}</b></span></>}</small>
             {/* Ghi chú và nhà vận tải thấy ngay khi chưa mở (Dang 28/12) */}

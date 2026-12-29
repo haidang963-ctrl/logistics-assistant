@@ -29,6 +29,10 @@ export interface MasterItem {
   contact_phone?: string | null
   /** locations, migration 0016: link bản đồ */
   map_url?: string | null
+  /** vehicle_types, migration 0025: lòng thùng chuẩn (mét) */
+  len_m?: number | null
+  width_m?: number | null
+  height_m?: number | null
   version: number
 }
 
@@ -63,6 +67,7 @@ export async function saveMaster(orgId: string, kind: MasterKind, item: Partial<
     const v = item[k]?.trim() || null
     if (v !== null || k in item) fields[k] = v
   }
+  if (kind === 'vehicle_type' && 'len_m' in item) Object.assign(fields, { len_m: item.len_m ?? null, width_m: item.width_m ?? null, height_m: item.height_m ?? null })
   if (typeof fields.map_url === 'string' && !isMapUrl(fields.map_url))
     throw new Error('Vị trí phải là link bắt đầu bằng https:// (ví dụ link chia sẻ từ Google Maps), không có khoảng trắng.')
 
