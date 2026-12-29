@@ -149,6 +149,34 @@ $PSQL -At -d la_dbtest -f acceptance/0024_check.sql | grep -c FAIL | grep -qx 3 
 $PSQL -d la_dbtest -f $M24 >/dev/null
 $PSQL -At -d la_dbtest -f acceptance/0024_check.sql | grep -q FAIL && { echo "0024_check FAIL after re-apply"; exit 1; }
 echo "✓ 0024: chạy 2 lần, lùi giữ tên trong Ghi chú, chạy lại đúng; 0024_check PASS"
+# 0025: kích thước lòng thùng; chạy 2 lần được, chỉ điền cont đang trống; lùi giữ nguyên giá
+M25=migrations/20261229000025_vehicle_dimensions.sql
+$PSQL -d la_dbtest -f rollback/20261229000025_vehicle_dimensions_down.sql >/dev/null
+$PSQL -At -d la_dbtest -f acceptance/0025_check.sql 2>/dev/null | grep -q FAIL || { echo "0025_check must catch a missing migration"; exit 1; }
+$PSQL -d la_dbtest -c "with o as (select id from organizations limit 1) insert into vehicle_types (org_id, name) select o.id, n from o, unnest(array['Cont 20','CONT 40','Cont 40HC','40''GP','Cont 20RF','Tải 2T','Tải 20T']) n on conflict do nothing" >/dev/null
+RATES() { $PSQL -At -d la_dbtest -c "select md5(coalesce(string_agg(concat_ws('|', id, version_no, supplier_name, base_price, is_current, expiry_date), ',' order by id), '')) from supplier_rates"; }
+R0=$(RATES)
+$PSQL -d la_dbtest -f $M25 >/dev/null
+$PSQL -d la_dbtest -c "update vehicle_types set len_m = 12.00 where name = 'CONT 40'" >/dev/null
+$PSQL -d la_dbtest -f $M25 >/dev/null 2>&1 || { echo "0025 must run twice"; exit 1; }
+GOT=$($PSQL -At -d la_dbtest -c "select string_agg(name || '=' || coalesce(len_m || 'x' || width_m || 'x' || height_m, '-'), ',' order by name collate \"C\") from vehicle_types where name in ('Cont 20','CONT 40','Cont 40HC','40''GP','Cont 20RF','Tải 2T','Tải 20T')")
+[ "$GOT" = "40'GP=12.03x2.35x2.39,CONT 40=12.00x2.35x2.39,Cont 20=5.90x2.35x2.39,Cont 20RF=-,Cont 40HC=12.03x2.35x2.69,Tải 20T=-,Tải 2T=-" ] || { echo "0025 container sizes wrong: $GOT"; exit 1; }
+OUT=$($PSQL -d la_dbtest -f tests/phase17_test.sql 2>&1 || true); echo "$OUT" | grep -E "PASSED|ERROR"
+echo "$OUT" | grep -q "ALL PHASE 17 DATABASE TESTS PASSED" || { echo "Phase 17 (0025 kích thước) FAILED"; exit 1; }
+$PSQL -At -d la_dbtest -f acceptance/0025_check.sql | grep -q FAIL && { echo "0025_check FAIL"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261229000025_vehicle_dimensions_down.sql >/dev/null
+[ "$(RATES)" = "$R0" ] || { echo "0025 rollback changed prices"; exit 1; }
+$PSQL -d la_dbtest -f $M25 >/dev/null
+$PSQL -At -d la_dbtest -f acceptance/0025_check.sql | grep -q FAIL && { echo "0025_check FAIL after re-apply"; exit 1; }
+echo "✓ 0025: chạy 2 lần, chỉ điền cont đang trống, lùi / chạy lại không đổi giá; 0025_check PASS"
+# 0026: dấu sao
+OUT=$($PSQL -d la_dbtest -f tests/phase18_test.sql 2>&1 || true); echo "$OUT" | grep -E "PASSED|ERROR"
+echo "$OUT" | grep -q "ALL PHASE 18 DATABASE TESTS PASSED" || { echo "Phase 18 (0026 dấu sao) FAILED"; exit 1; }
+$PSQL -d la_dbtest -f rollback/20261229000026_star_shipment_down.sql >/dev/null
+$PSQL -At -d la_dbtest -f acceptance/0026_check.sql | grep -c FAIL | grep -qx 2 || { echo "0026_check must catch a missing migration"; exit 1; }
+for i in 1 2; do $PSQL -d la_dbtest -f migrations/20261229000026_star_shipment.sql >/dev/null 2>&1 || { echo "0026 must run twice"; exit 1; }; done
+$PSQL -At -d la_dbtest -f acceptance/0026_check.sql | grep -q FAIL && { echo "0026_check FAIL"; exit 1; }
+echo "✓ 0026: lùi, chạy lại 2 lần đúng; 0026_check PASS"
 
 fresh la_dbtest
 OUT=$(cat tests/supabase_stub.sql migrations/*.sql tests/phase3c_test.sql | $PSQL -d la_dbtest 2>&1 || true)
@@ -471,11 +499,11 @@ $PSQL -d la_dbtest -f migrations/20261221000016_contacts_stages.sql >/dev/null
 echo "✓ 0016 on existing data: data untouched, Phase 6 + Brotex tests pass, rollback restores 0005 stage rules + grants; re-apply OK"
 
 # ===== Production one-file install: same as the migrations, applies on an empty database, final check has no FAIL =====
-EXPECT=$({ echo "-- TẤT CẢ migration 0001 → 0024 trong MỘT file, chỉ dùng cho database MỚI (Production)."; echo "-- Tạo tự động từ supabase/migrations (kiểm tra trong supabase/tests/run_db_tests.sh). Không sửa tay."; echo "-- Không chạy trên DEV (DEV đã có) và không chạy trên HUESA SMART FARM."; for f in migrations/*.sql; do echo; echo "-- ===== $(basename $f) ====="; cat "$f"; done; } | md5sum)
-[ "$(md5sum < production/all_migrations_0001_0024.sql)" = "$EXPECT" ] || { echo "production/all_migrations_0001_0024.sql is out of date"; exit 1; }
+EXPECT=$({ echo "-- TẤT CẢ migration 0001 → 0026 trong MỘT file, chỉ dùng cho database MỚI (Production)."; echo "-- Tạo tự động từ supabase/migrations (kiểm tra trong supabase/tests/run_db_tests.sh). Không sửa tay."; echo "-- Không chạy trên DEV (DEV đã có) và không chạy trên HUESA SMART FARM."; for f in migrations/*.sql; do echo; echo "-- ===== $(basename $f) ====="; cat "$f"; done; } | md5sum)
+[ "$(md5sum < production/all_migrations_0001_0026.sql)" = "$EXPECT" ] || { echo "production/all_migrations_0001_0026.sql is out of date"; exit 1; }
 sudo -u postgres dropdb --if-exists la_prodtest >/dev/null 2>&1; sudo -u postgres createdb la_prodtest
 $PSQL -d la_prodtest -f tests/supabase_stub.sql >/dev/null 2>&1
-$PSQL -d la_prodtest -f production/all_migrations_0001_0024.sql >/dev/null
+$PSQL -d la_prodtest -f production/all_migrations_0001_0026.sql >/dev/null
 $PSQL -At -d la_prodtest -f acceptance/prod_check_all.sql | grep -q '|FAIL|' && { echo "prod_check_all has FAIL"; exit 1; }
 sudo -u postgres dropdb la_prodtest
 echo "✓ Production one-file install up to date, applies on an empty database, final check passes"

@@ -7,6 +7,8 @@ import { useOrg } from '../lib/auth'
 import { useUsedNames, withUsed } from '../lib/usedNames'
 import { isMapUrl, loadMaster, MASTER_LABEL, saveMaster, type MasterItem, type MasterKind } from '../lib/master'
 import { errorText } from '../lib/supabase'
+import DimsInput from '../components/DimsInput'
+import { cbmText, dimDraft, dimsText, dimValues, hasDimColumns } from '../lib/cbm'
 import MasterInput from '../components/MasterInput'
 import BackupPanel from '../components/BackupPanel'
 import { blankDriver, driverDraft, licenseExpired, loadDrivers, saveDriver, type Driver, type DriverDraft } from '../lib/drivers'
@@ -78,6 +80,7 @@ function MasterList({ kind }: { kind: MasterKind }) {
               {i.map_url && <a className="btn btn-sm li-map" href={i.map_url} target="_blank" rel="noopener noreferrer"><Icon name="pin" size={14} /> Bản đồ</a>}
               <button className="list-item" onClick={() => org.canEdit && setEditing(i)} disabled={!org.canEdit}>
                 <div className="li-top"><span className="li-title">{i.name}</span>{!i.active && <span className="tag">Ngưng dùng</span>}</div>
+                {kind === 'vehicle_type' && 'len_m' in i && <div className="li-line"><span>{cbmText(i) ? `${cbmText(i)} · ${dimsText(i)}` : 'Chưa có kích thước'}</span></div>}
                 {[i.company_name, i.contact_name, i.contact_phone, i.phone, i.email, i.address, i.notes].some(Boolean) && (
                   <div className="li-line"><span>{[i.company_name, [i.contact_name, i.contact_phone].filter(Boolean).join(' '), i.phone, i.email, i.address, i.notes].filter(Boolean).join(' · ')}</span></div>
                 )}
@@ -87,19 +90,20 @@ function MasterList({ kind }: { kind: MasterKind }) {
         </ul>
       )}
       {editing && (
-        <MasterEdit kind={kind} item={editing} party={party} onClose={() => setEditing(null)}
+        <MasterEdit kind={kind} item={editing} party={party} withDims={kind === 'vehicle_type' && hasDimColumns(items ?? [])} onClose={() => setEditing(null)}
           onSaved={() => { setEditing(null); load() }} />
       )}
     </div>
   )
 }
 
-function MasterEdit({ kind, item, party, onClose, onSaved }: {
-  kind: MasterKind; item: Partial<MasterItem>; party: boolean; onClose: () => void; onSaved: () => void
+function MasterEdit({ kind, item, party, withDims, onClose, onSaved }: {
+  kind: MasterKind; item: Partial<MasterItem>; party: boolean; withDims: boolean; onClose: () => void; onSaved: () => void
 }) {
   const org = useOrg()
   const toast = useToast()
   const [f, setF] = useState<Partial<MasterItem>>(item)
+  const [dims, setDims] = useState(() => dimDraft(item))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const set = (k: keyof MasterItem) => (e: { target: { value: string } }) => setF((x) => ({ ...x, [k]: e.target.value }))
@@ -117,7 +121,7 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
     setBusy(true)
     setError('')
     try {
-      await saveMaster(org.orgId, kind, f)
+      await saveMaster(org.orgId, kind, withDims ? { ...f, ...dimValues(dims) } : f)
       toast('Đã lưu lên máy chủ.')
       onSaved()
     } catch (err) {
@@ -155,6 +159,7 @@ function MasterEdit({ kind, item, party, onClose, onSaved }: {
               <Field label="SĐT người liên hệ"><input type="tel" inputMode="tel" value={f.contact_phone ?? ''} onChange={set('contact_phone')} maxLength={30} /></Field>
               {mapField}
             </>}
+            {withDims && <DimsInput value={dims} onChange={(v) => { setDims(v); setError('') }} hint="Lòng thùng, tính bằng mét. Giá nhà vận tải của loại xe này tự hiện CBM." />}
             <Field label="Ghi chú" className="span-all"><input value={f.notes ?? ''} onChange={set('notes')} /></Field>
             {item.id && (
               <label className="check span-all">

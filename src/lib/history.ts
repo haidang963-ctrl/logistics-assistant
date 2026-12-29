@@ -9,7 +9,7 @@ const HIDDEN_FIELDS = new Set(['customer_id', 'supplier_id', 'pickup_location_id
   // nhắc việc: đã có dòng Trạng thái, khỏi lặp
   'completed_by', 'completed_at', 'snoozed_at', 'snooze_count'])
 const REMINDER_STATUS: Record<string, string> = { open: 'Đang mở', done: 'Đã xong', cancelled: 'Đã huỷ' }
-const YES_NO = new Set(['inspection', 'need_co', 'need_quarantine'])
+const YES_NO = new Set(['inspection', 'need_co', 'need_quarantine', 'starred'])
 
 function showValue(field: string | null, v: string | null): string {
   if (v === null || v === '') return '(trống)'

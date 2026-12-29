@@ -2,6 +2,8 @@
 // Hai file tách riêng: giá NVT (giá mua, chỉ nội bộ) và báo giá khách (chỉ giá bán; không giá mua, lãi, ghi chú nội bộ).
 import { QUOTE_STATE_LABEL, quoteState, type Quote, type QuoteLine } from './quotes'
 import { STATE_LABEL, SURCHARGES, norm, rateState, routeText, type SupplierRate } from './rates'
+import { cbm, rateDims } from './cbm'
+import type { MasterItem } from './master'
 import { fmtDate, vnToday } from './time'
 
 type RouteLike = Pick<SupplierRate, 'route_from' | 'route_to'>
@@ -45,12 +47,13 @@ export interface Sheet { name: string; title: string; note: string; file: string
 const EXTRA_HEAD = SURCHARGES.map((s) => (s.pct ? `${s.label} (%)` : `${s.label} ${s.unit}`))
 const extras = (r: Pick<SupplierRate, (typeof SURCHARGES)[number]['key']>): CellV[] => SURCHARGES.map((s) => (r[s.key] == null ? null : Number(r[s.key])))
 
-export function ratesSheet(rates: SupplierRate[], note: string, today = vnToday()): Sheet {
+export function ratesSheet(rates: SupplierRate[], note: string, today = vnToday(), types: MasterItem[] = []): Sheet {
+  const size = (r: SupplierRate): CellV[] => { const d = rateDims(r, types), v = cbm(d); return v === null ? [null, null, null, null] : [Number(d!.len_m), Number(d!.width_m), Number(d!.height_m), Math.round(v * 10) / 10] }
   return {
     name: 'Giá nhà vận tải', title: 'BẢNG GIÁ NHÀ VẬN TẢI · NỘI BỘ, KHÔNG GỬI KHÁCH', note, file: `GIA-NVT_NOI-BO_${today}.xlsx`,
-    head: ['Nhà vận tải', 'Điểm lấy hàng', 'Điểm giao hàng', 'Loại xe', 'Đơn giá', 'VAT', ...EXTRA_HEAD, 'Hiệu lực từ', 'Đến ngày', 'Trạng thái', 'Điều kiện'],
-    widths: [24, 32, 36, 12, 14, 13, 12, 15, 13, 12, 12, 13, 13, 15, 36],
-    rows: rates.map((r) => [r.supplier_name, r.route_from, r.route_to, r.vehicle_type, Number(r.base_price), r.vat_included ? 'Đã gồm VAT' : 'Chưa VAT', ...extras(r),
+    head: ['Nhà vận tải', 'Điểm lấy hàng', 'Điểm giao hàng', 'Loại xe', 'Dài (m)', 'Rộng (m)', 'Cao (m)', 'CBM', 'Đơn giá', 'VAT', ...EXTRA_HEAD, 'Hiệu lực từ', 'Đến ngày', 'Trạng thái', 'Điều kiện'],
+    widths: [24, 32, 36, 12, 8, 8, 8, 8, 14, 13, 12, 15, 13, 12, 12, 13, 13, 15, 36],
+    rows: rates.map((r) => [r.supplier_name, r.route_from, r.route_to, r.vehicle_type, ...size(r), Number(r.base_price), r.vat_included ? 'Đã gồm VAT' : 'Chưa VAT', ...extras(r),
       r.effective_date ? fmtDate(r.effective_date) : '', r.expiry_date ? fmtDate(r.expiry_date) : 'Chưa hạn', STATE_LABEL[rateState(r, today)], r.conditions]),
   }
 }

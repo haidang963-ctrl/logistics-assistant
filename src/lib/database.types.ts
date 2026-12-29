@@ -73,6 +73,8 @@ export type BookingRow = Audit & {
   packing_area?: string | null
   /** Loại hình gõ tay khi transport_type = 'Other' (migration 0021) */
   transport_type_other?: string | null
+  /** Dấu sao, 0026 */
+  starred?: boolean
 }
 
 export type BookingUnitRow = Audit & {

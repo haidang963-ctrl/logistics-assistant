@@ -26,6 +26,10 @@ export interface SupplierRate {
   conditions: string | null
   effective_date: string | null
   expiry_date: string | null
+  /** 0025: lòng thùng riêng của nhà vận tải này (mét); trống = theo loại xe */
+  len_m?: number | null
+  width_m?: number | null
+  height_m?: number | null
   cancelled: boolean
   cancel_reason: string | null
   created_at: string
@@ -141,9 +145,9 @@ function friendly(e: { code?: string; message?: string }): Error {
 }
 
 /** New price (group null) or "Cập nhật giá" of the current version of a group */
-export async function saveRate(orgId: string, d: RateDraft, current?: SupplierRate): Promise<void> {
+export async function saveRate(orgId: string, d: RateDraft, current?: SupplierRate, dims?: { len_m: number | null; width_m: number | null; height_m: number | null }): Promise<void> {
   const { error } = await supabase.rpc('save_supplier_rate' as never, {
-    p_org: orgId, p_group: current?.rate_group_id ?? null, p_expected_version: current?.version_no ?? null, p_rate: payload(d),
+    p_org: orgId, p_group: current?.rate_group_id ?? null, p_expected_version: current?.version_no ?? null, p_rate: { ...payload(d), ...dims },
   } as never)
   if (error) throw friendly(error)
 }

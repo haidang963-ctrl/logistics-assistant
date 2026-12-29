@@ -1679,3 +1679,20 @@ input.pick:not(:focus) { padding-right: 24px !important; background: url("data:i
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; overflow-wrap: anywhere; }
 .gc b { color: #9a3412; margin-right: 4px; }
 .pg-card .gc { font-size: 14px; line-height: 20px; padding: 5px 10px; }
+
+/* Kích thước lòng thùng + CBM (Dang 29/12): Data → Loại xe, form giá nhà vận tải */
+.dims { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; align-items: start; padding: 10px 12px; border: 1px solid #c9dbef; border-radius: 8px; background: #eef4fb; }
+.form-grid .dims { grid-column: 1 / -1; }
+.dims-cbm { display: block; padding: 8px 0; font-weight: 700; font-size: 17px; white-space: nowrap; }
+.dims-hint { grid-column: 1 / -1; }
+.table .sub b { color: var(--text); }
+@media (max-width: 480px) { .dims { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dims .field:nth-child(4) { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: 10px; } .dims-cbm { padding: 0; } }
+
+/* Dấu sao shipment quan trọng (Dang 29/12): nhạt → vàng cam */
+.sao { display: inline-grid; place-items: center; width: 28px; height: 28px; margin: -6px 0; padding: 0; border: 0; border-radius: 6px; background: none; color: #b6bfca; cursor: pointer; vertical-align: middle; }
+.sao svg { fill: none; stroke: currentColor; }
+.sao:hover:not(:disabled) { color: #f59e0b; background: #fff7ed; }
+.sao.on { color: #f59e0b; } .sao.on svg { fill: currentColor; }
+.bb .row .code { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sao:disabled { cursor: default; } .sao:focus-visible { outline: 2px solid var(--blue); }
+@media (max-width: 700px) { .sao { width: 44px; height: 44px; margin: -12px 0 -12px 0; } .sao svg { width: 22px; height: 22px; } .li-line.bk-code { overflow: visible; } }

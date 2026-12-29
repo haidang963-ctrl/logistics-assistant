@@ -8,7 +8,7 @@ import { useToast } from '../components/toast'
 import { Card, ConfirmDialog, Dialog, EmptyState, ErrorBox, Field, Loading, PageHeader } from '../components/ui'
 import { useOrg } from '../lib/auth'
 import CustomerQuotes from './CustomerQuotes'
-import { loadAllMaster, type MasterLists } from '../lib/master'
+import { loadAllMaster, type MasterItem, type MasterLists } from '../lib/master'
 import {
   NOT_MIGRATED, SURCHARGES, STATE_LABEL, blankRate, canSeeBuyPrice, cancelRate, fmtMoney, fmtPct, loadBuyPriceAccess,
   loadRates, moneyDigits, rateDraft, rateState, routeText, saveRate, setBuyPriceAccess,
@@ -19,6 +19,8 @@ import { downloadSheet, lineMatch, options, ratesSheet, routeOpt, sortRates, typ
 import { useUsedNames, withUsed } from '../lib/usedNames'
 import { errorText } from '../lib/supabase'
 import { useReconnect } from '../lib/hooks'
+import DimsInput from '../components/DimsInput'
+import { NO_DIMS, cbm, cbmText, dimDraft, dimLive, dimsText, dimValues, hasDimColumns, rateDims, sameDims, typeDims, type DimText } from '../lib/cbm'
 import { fmtDate, fmtDateTime, vnToday } from '../lib/time'
 
 type Tab = 'supplier' | 'customer' | 'access'
@@ -83,8 +85,14 @@ function stateTag(st: RateState) {
   return <span className={cls} data-testid="rate-state">{STATE_LABEL[st]}</span>
 }
 
-function RateTable({ rates, onOpen, testId }: {
-  rates: SupplierRate[]; onOpen?: (r: SupplierRate) => void; testId?: string
+/** CBM và kích thước dưới tên loại xe */
+function Size({ r, types }: { r: SupplierRate; types: MasterItem[] }) {
+  const d = rateDims(r, types)
+  return d && <span className="sub" data-testid="rate-cbm"><b>{cbmText(d)}</b> · {dimsText(d)}</span>
+}
+
+function RateTable({ rates, types, onOpen, testId }: {
+  rates: SupplierRate[]; types: MasterItem[]; onOpen?: (r: SupplierRate) => void; testId?: string
 }) {
   const today = vnToday()
   return (
@@ -100,11 +108,11 @@ function RateTable({ rates, onOpen, testId }: {
             <tr key={r.id} className={onOpen ? 'clickable' : ''} onClick={() => onOpen?.(r)}>
               <td><strong>{r.supplier_name}</strong></td>
               <td style={{ minWidth: 220 }}>{routeText(r) || '—'}</td>
-              <td className="tight">{r.vehicle_type || '—'}</td>
+              <td className="tight">{r.vehicle_type || '—'}<Size r={r} types={types} /></td>
               <td className="tight mono" style={{ textAlign: 'right' }}><strong>{fmtMoney(r.base_price)}</strong>
                 <span className="sub">{r.vat_included ? 'đã gồm VAT' : 'chưa VAT'}</span></td>
               <Surcharges r={r} />
-              <td className="tight small">{r.effective_date ? fmtDate(r.effective_date) : '…'} – {r.expiry_date ? fmtDate(r.expiry_date) : 'chưa hạn'}</td>
+              <td className="tight small">{r.effective_date ? fmtDate(r.effective_date) : '…'}<span className="sub">đến: {r.expiry_date ? fmtDate(r.expiry_date) : 'chưa hạn'}</span></td>
               <td className="tight">{stateTag(rateState(r, today))}</td>
             </tr>
           ))}
@@ -145,7 +153,7 @@ function SupplierRates({ rates, master, onChanged }: { rates: SupplierRate[]; ma
   async function excel() {
     setBusy(true); setError('')
     try {
-      await downloadSheet(ratesSheet(shown, [`Xuất ngày ${fmtDate(today)}`, `${shown.length} giá`, supplier, labelOf(all.route, route), labelOf(all.type, type), q.trim() && `tìm "${q.trim()}"`].filter(Boolean).join(' · ')))
+      await downloadSheet(ratesSheet(shown, [`Xuất ngày ${fmtDate(today)}`, `${shown.length} giá`, supplier, labelOf(all.route, route), labelOf(all.type, type), q.trim() && `tìm "${q.trim()}"`].filter(Boolean).join(' · '), today, master.vehicle_type))
     } catch (e) { setError(errorText(e)) } finally { setBusy(false) }
   }
   return (
@@ -173,7 +181,7 @@ function SupplierRates({ rates, master, onChanged }: { rates: SupplierRate[]; ma
       </div>
       {error && <ErrorBox>{error}</ErrorBox>}
       {shown.length === 0 ? current.length ? <EmptyState icon="tag" title="Không có giá khớp bộ lọc">Bỏ bớt bộ lọc hoặc bấm "Xoá lọc".</EmptyState> : <EmptyState icon="tag" title="Chưa có giá">Bấm "Thêm giá NVT" để nhập bảng giá nhà vận tải gửi.</EmptyState>
-        : <RateTable rates={shown} onOpen={setOpen} testId="rate-table" />}
+        : <RateTable rates={shown} types={master.vehicle_type} onOpen={setOpen} testId="rate-table" />}
       {adding && <RateDialog master={master} onClose={() => setAdding(false)} onSaved={() => { setAdding(false); onChanged() }} />}
       {open && <RateDetail rate={open} history={rates.filter((r) => r.rate_group_id === open.rate_group_id)} master={master}
         onClose={() => setOpen(null)} onChanged={() => { setOpen(null); onChanged() }} />}
@@ -187,10 +195,10 @@ function MoneyInput({ label, value, onChange, pct, required }: { label: string; 
     : <input aria-label={label} inputMode="numeric" value={fmtMoney(value)} required={required} placeholder="—" onChange={(e) => onChange(moneyDigits(e.target.value))} />
 }
 
-type Line = Pick<RateDraft, 'route_from' | 'route_to' | 'vehicle_type' | 'base_price' | 'fuel_pct' | 'off_route_charge' | 'inspection_charge' | 'waiting_charge' | 'loading_charge'>
+type Line = Pick<RateDraft, 'route_from' | 'route_to' | 'vehicle_type' | 'base_price' | 'fuel_pct' | 'off_route_charge' | 'inspection_charge' | 'waiting_charge' | 'loading_charge'> & { dims: DimText | null }
 const blankLine = (): Line => {
   const b = blankRate()
-  return { route_from: '', route_to: '', vehicle_type: '', base_price: '', fuel_pct: b.fuel_pct, off_route_charge: '', inspection_charge: '', waiting_charge: '', loading_charge: '' }
+  return { route_from: '', route_to: '', vehicle_type: '', base_price: '', fuel_pct: b.fuel_pct, off_route_charge: '', inspection_charge: '', waiting_charge: '', loading_charge: '', dims: null }
 }
 
 /** New prices (several routes of one supplier at once) or "Cập nhật giá" (one route, creates a new version). */
@@ -199,7 +207,10 @@ function RateDialog({ master, current, onClose, onSaved }: { master: MasterLists
   const toast = useToast()
   const start = current ? { ...rateDraft(current), effective_date: vnToday(), expiry_date: '' } : blankRate()
   const [head, setHead] = useState({ supplier_name: start.supplier_name, vat_included: start.vat_included, effective_date: start.effective_date, expiry_date: start.expiry_date, conditions: start.conditions })
-  const [lines, setLines] = useState<Line[]>(current ? [start] : [blankLine()])
+  // dims null = theo kích thước chuẩn của loại xe
+  const [lines, setLines] = useState<Line[]>(current ? [{ ...start, dims: cbm(current) === null ? null : dimDraft(current) }] : [blankLine()])
+  const withDims = hasDimColumns(master.vehicle_type)
+  const std = (l: Line) => typeDims(master.vehicle_type, l.vehicle_type)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const setLine = (i: number, p: Partial<Line>) => setLines((ls) => ls.map((l, k) => (k === i ? { ...l, ...p } : l)))
@@ -210,10 +221,19 @@ function RateDialog({ master, current, onClose, onSaved }: { master: MasterLists
     const ready = lines.filter((l) => l.base_price)
     if (!head.supplier_name.trim()) return setError('Chưa chọn nhà vận tải.')
     if (!ready.length) return setError('Chưa nhập đơn giá.')
+    // Trùng số chuẩn thì không ghi riêng, để sau này sửa chuẩn là giá này theo
+    let sizes: (ReturnType<typeof dimValues> | undefined)[]
+    try {
+      sizes = ready.map((l) => {
+        if (!withDims) return undefined
+        const own = dimValues(l.dims ?? NO_DIMS)
+        return sameDims(own, std(l)) ? dimValues(NO_DIMS) : own
+      })
+    } catch (err) { return setError(errorText(err)) }
     setBusy(true)
     setError('')
     try {
-      for (const l of ready) await saveRate(org.orgId, { ...blankRate(), ...head, ...l }, current)
+      for (const [k, l] of ready.entries()) await saveRate(org.orgId, { ...blankRate(), ...head, ...l }, current, sizes[k])
       toast(current ? 'Đã cập nhật giá (giá cũ vẫn giữ trong lịch sử).' : `Đã lưu ${ready.length} giá.`)
       onSaved()
     } catch (err) {
@@ -244,7 +264,12 @@ function RateDialog({ master, current, onClose, onSaved }: { master: MasterLists
               <div className="form-grid cols-3">
                 <MasterInput label="Điểm lấy hàng" value={l.route_from} list={master.location} onChange={(v) => setLine(i, { route_from: v })} />
                 <MasterInput label="Điểm giao hàng" value={l.route_to} list={master.location} onChange={(v) => setLine(i, { route_to: v })} />
-                <MasterInput label="Loại xe/cont" value={l.vehicle_type} list={master.vehicle_type} onChange={(v) => setLine(i, { vehicle_type: v })} />
+                <MasterInput label="Loại xe/cont" value={l.vehicle_type} list={master.vehicle_type} onChange={(v) => setLine(i, { vehicle_type: v, dims: null })} />
+                {withDims && <DimsInput value={l.dims ?? dimDraft(std(l))} onChange={(dims) => setLine(i, { dims })} hint={
+                  !l.vehicle_type.trim() ? 'Lòng thùng. Chọn Loại xe thì tự điền.'
+                    : !std(l) ? <>Lòng thùng. Loại xe này chưa có kích thước chuẩn; nhập ở <b>Data → Loại xe</b> thì mọi giá cùng loại tự hiện.</>
+                    : l.dims && !sameDims(dimLive(l.dims), std(l)) ? <>Khác chuẩn của loại xe ({cbmText(std(l))}). <button type="button" className="link-btn" onClick={() => setLine(i, { dims: null })}>Dùng số chuẩn</button></>
+                    : 'Lòng thùng, tự điền theo Loại xe. Sửa ở đây nếu xe của nhà vận tải này khác chuẩn.'} />}
                 <Field label="Đơn giá (VND)" required><MoneyInput label="Đơn giá" required={i === 0} value={l.base_price} onChange={(v) => setLine(i, { base_price: v })} /></Field>
                 {SURCHARGES.map((s) => (
                   <Field key={s.key} label={`${s.label} (${s.pct ? '%' : 'VND'} ${s.pct ? '' : s.unit})`.replace(' )', ')')}>
@@ -281,6 +306,7 @@ function RateDetail({ rate, history, master, onClose, onChanged }: { rate: Suppl
     </ConfirmDialog>
   )
   const st = rateState(rate)
+  const size = rateDims(rate, master.vehicle_type)
   return (
     <Dialog title={`${rate.supplier_name} · ${routeText(rate) || 'chưa ghi tuyến'}`} onClose={onClose}
       footer={<>
@@ -288,7 +314,7 @@ function RateDetail({ rate, history, master, onClose, onChanged }: { rate: Suppl
         {org.canEdit && !rate.cancelled && <button type="button" className="btn btn-danger" onClick={() => setCancelling(true)}>Huỷ giá</button>}
         {org.canEdit && <button type="button" className="btn btn-primary" onClick={() => setEditing(true)}>Cập nhật giá</button>}
       </>}>
-      <p style={{ marginTop: 0 }}>{rate.vehicle_type || 'Mọi loại xe'} · {stateTag(st)}{rate.cancel_reason ? <span className="muted small"> · Lý do huỷ: {rate.cancel_reason}</span> : null}</p>
+      <p style={{ marginTop: 0 }}>{[rate.vehicle_type || 'Mọi loại xe', cbmText(size), dimsText(size)].filter(Boolean).join(' · ')} · {stateTag(st)}{rate.cancel_reason ? <span className="muted small"> · Lý do huỷ: {rate.cancel_reason}</span> : null}</p>
       {rate.conditions && <p className="small">Điều kiện: {rate.conditions}</p>}
       <h3 className="small" style={{ margin: '12px 0 6px' }}>Lịch sử giá ({history.length})</h3>
       <div className="table-scroll"><table className="table" data-testid="rate-history">
